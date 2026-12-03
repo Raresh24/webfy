@@ -23,7 +23,7 @@ describe("api skeleton", () => {
   });
 
   it("echo route is 404 unless ENABLE_TEST_ROUTES is \"1\", even on webfy.localhost", async () => {
-    const off = { ...env, ENABLE_TEST_ROUTES: undefined, ROOT_DOMAIN: "webfy.localhost" };
+    const off = { ...env, ENABLE_TEST_ROUTES: undefined };
     const res = await worker.fetch(
       new Request("http://localhost/health/echo", {
         method: "POST",

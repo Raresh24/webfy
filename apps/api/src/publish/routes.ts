@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { renderSite, validateForPublish } from "@webfy/renderer";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
-import { requireUser } from "../auth/session";
 import { deletePrefix, deployPrefix, putDeployFiles, siteUrl } from "./storage";
 
 const KEEP_DEPLOYS = 10;
@@ -31,19 +30,27 @@ async function ownedSite(env: Env, id: string, userId: string): Promise<SiteRow>
   return row;
 }
 
-/** Keep the newest KEEP_DEPLOYS deploys plus the active one. Never throws. */
-async function prune(env: Env, siteId: string, activeId: string): Promise<void> {
+/** Keep the newest KEEP_DEPLOYS deploys plus whichever deploy is active right now. Never throws. */
+async function prune(env: Env, siteId: string): Promise<void> {
   try {
     const { results } = await env.DB.prepare(
       "SELECT id FROM deploys WHERE site_id = ? ORDER BY created_at DESC, id DESC",
     )
       .bind(siteId)
       .all<{ id: string }>();
-    const stale = results.slice(KEEP_DEPLOYS).filter((r) => r.id !== activeId);
-    for (const { id } of stale) {
+    for (const { id } of results.slice(KEEP_DEPLOYS)) {
       try {
+        // The row goes first, and the guard reads the active deploy in the same statement, so a
+        // Restore that lands mid-prune cannot lose its files. Orphaned objects are harmless; a row
+        // pointing at no files is not.
+        const del = await env.DB.prepare(
+          `DELETE FROM deploys WHERE id = ? AND site_id = ?
+             AND id NOT IN (SELECT active_deploy_id FROM sites WHERE id = ? AND active_deploy_id IS NOT NULL)`,
+        )
+          .bind(id, siteId, siteId)
+          .run();
+        if ((del.meta.changes ?? 0) === 0) continue;
         await deletePrefix(env.SITES, deployPrefix(siteId, id));
-        await env.DB.prepare("DELETE FROM deploys WHERE id = ? AND site_id = ?").bind(id, siteId).run();
       } catch (e) {
         console.error("prune failed", siteId, id, e);
       }
@@ -53,8 +60,8 @@ async function prune(env: Env, siteId: string, activeId: string): Promise<void> 
   }
 }
 
+/** Mounted inside `sites` (src/sites/routes.ts), which already applies `requireUser` once per request. */
 export const publish = new Hono<AppEnv>();
-publish.use("*", requireUser);
 
 publish.post("/:id/publish", async (c) => {
   const user = c.var.user!;
@@ -109,7 +116,7 @@ publish.post("/:id/publish", async (c) => {
     throw new HttpError(500, "publish_failed");
   }
 
-  await prune(c.env, site.id, deployId);
+  await prune(c.env, site.id);
 
   return c.json(
     {

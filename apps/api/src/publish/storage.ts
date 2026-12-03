@@ -26,10 +26,11 @@ export async function putDeployFiles(
 
 /** Deletes every object whose key starts with `prefix` (paginated list, batches of up to 1000). */
 export async function deletePrefix(bucket: R2Bucket, prefix: string): Promise<void> {
-  let truncated = true;
-  while (truncated) {
+  if (!prefix.endsWith("/")) throw new Error(`deletePrefix: prefix must end with "/": ${prefix}`);
+  for (;;) {
     const page = await bucket.list({ prefix, limit: 1000 });
-    if (page.objects.length > 0) await bucket.delete(page.objects.map((o) => o.key));
-    truncated = page.truncated;
+    if (page.objects.length === 0) return;
+    await bucket.delete(page.objects.map((o) => o.key));
+    if (!page.truncated) return;
   }
 }

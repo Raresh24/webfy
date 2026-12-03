@@ -5,6 +5,7 @@ import type { SiteDocument } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
 import { requireUser } from "../auth/session";
+import { publish } from "../publish/routes";
 import { deletePrefix, siteUrl } from "../publish/storage";
 
 export type SiteSummary = {
@@ -138,3 +139,6 @@ sites.delete("/:id", async (c) => {
   ]);
   return c.body(null, 204);
 });
+
+// Publish and deploy routes share this router so the session lookup runs once per request.
+sites.route("/", publish);

@@ -4,7 +4,6 @@ export interface Env {
   DB: D1Database;
   SITES: R2Bucket;
   SITES_URL_TEMPLATE: string;
-  ROOT_DOMAIN: string;
   ADMIN_TOKEN: string;
   TURNSTILE_SECRET: string;
   APP_ORIGIN: string;

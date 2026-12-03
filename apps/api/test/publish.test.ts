@@ -166,6 +166,47 @@ describe("publish", () => {
     expect(list.deploys.filter((d) => d.active).length).toBe(1);
   });
 
+  it("does not prune a deploy that Restore made active just before the prune ran", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-race");
+    const first = ((await (await publish(u, id)).json()) as PubRes).deploy;
+    for (let i = 0; i < 9; i++) await publish(u, id); // 10 deploys, first is the oldest
+    const realPrepare = env.DB.prepare.bind(env.DB);
+    const spy = vi.spyOn(env.DB, "prepare").mockImplementation((sql: string) => {
+      const stmt = realPrepare(sql);
+      if (!sql.startsWith("SELECT id FROM deploys WHERE site_id = ?")) return stmt;
+      // Simulate a concurrent Restore landing right before prune looks at the list.
+      return {
+        bind: (...args: unknown[]) => ({
+          all: async () => {
+            await realPrepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(first.id, id).run();
+            return stmt.bind(...args).all();
+          },
+        }),
+      } as unknown as D1PreparedStatement;
+    });
+    await publish(u, id); // 11th: prune would normally drop `first`
+    spy.mockRestore();
+    const list = (await (await api(u.cookie, "GET", `/sites/${id}/deploys`)).json()) as { deploys: Deploy[] };
+    expect(list.deploys.some((d) => d.id === first.id && d.active)).toBe(true);
+    expect((await keysOf(`sites/${id}/deploys/${first.id}/`)).length).toBeGreaterThan(0);
+  });
+
+  it("looks the session up once per request", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-once");
+    const realPrepare = env.DB.prepare.bind(env.DB);
+    let lookups = 0;
+    const spy = vi.spyOn(env.DB, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes("FROM sessions s JOIN users u")) lookups++;
+      return realPrepare(sql);
+    });
+    await api(u.cookie, "GET", `/sites/${id}/deploys`);
+    await publish(u, id);
+    spy.mockRestore();
+    expect(lookups).toBe(2);
+  });
+
   it("limits demo users to 10 publishes per hour", async () => {
     const d = await demoUser();
     const res = await api(d.cookie, "POST", "/sites", { name: "Demo" });
