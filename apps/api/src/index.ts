@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import type { AppEnv, Env } from "./env";
 import { admin } from "./admin/routes";
 import { auth } from "./auth/routes";
+import { cleanupExpiredDemos } from "./cron/cleanup";
 import { onError, onNotFound } from "./errors";
 
 export const app = new Hono<AppEnv>();
@@ -25,12 +26,12 @@ app.post("/health/echo", async (c) => {
   return c.json(await c.req.json());
 });
 
-async function scheduled(
+function scheduled(
   _controller: ScheduledController,
-  _env: Env,
-  _ctx: ExecutionContext,
-): Promise<void> {
-  // Filled in by the demo cleanup task.
+  env: Env,
+  ctx: ExecutionContext,
+): void {
+  ctx.waitUntil(cleanupExpiredDemos(env, Date.now()));
 }
 
 export default { fetch: app.fetch, scheduled };

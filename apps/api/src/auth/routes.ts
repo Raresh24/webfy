@@ -3,10 +3,12 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { HttpError } from "../errors";
 import { getCookie } from "hono/cookie";
+import { verifyTurnstile } from "./turnstile";
 import { hashPassword, verifyPassword } from "./password";
 import {
   clearSessionCookie,
   createSession,
+  DEMO_TTL_MS,
   REAL_SESSION_TTL_MS,
   requireUser,
   SESSION_COOKIE,
@@ -22,6 +24,11 @@ const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
   password: z.string().min(1).max(200),
 });
+
+const demoSchema = z.object({ turnstileToken: z.string().min(1) });
+
+const DEMO_STARTS_PER_HOUR = 3;
+const HOUR_MS = 60 * 60 * 1000;
 
 // Fixed hash (valid format, random salt/hash) so unknown emails still cost one PBKDF2 run.
 const DUMMY_HASH =
@@ -87,6 +94,40 @@ auth.post("/login", async (c) => {
   const session = await createSession(c.env, row.id, REAL_SESSION_TTL_MS);
   c.header("Set-Cookie", session.cookie);
   return c.json({ user: { id: row.id, email: row.email, isDemo: false } });
+});
+
+auth.post("/demo", async (c) => {
+  const { turnstileToken } = demoSchema.parse(await c.req.json());
+  const ip = c.req.header("CF-Connecting-IP") ?? null;
+  const db = c.env.DB;
+
+  // Captcha first: failed captchas must not count against the IP's quota.
+  if (!(await verifyTurnstile(c.env.TURNSTILE_SECRET, turnstileToken, ip))) {
+    throw new HttpError(403, "captcha_failed");
+  }
+
+  const key = ip ?? "unknown";
+  const now = Date.now();
+  const recent = await db
+    .prepare("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = ? AND at > ?")
+    .bind(key, now - HOUR_MS)
+    .first<{ n: number }>();
+  if ((recent?.n ?? 0) >= DEMO_STARTS_PER_HOUR) throw new HttpError(429, "too_many_demos");
+
+  const id = crypto.randomUUID();
+  const expiresAt = now + DEMO_TTL_MS;
+  await db.batch([
+    db.prepare("INSERT INTO demo_starts (ip, at) VALUES (?, ?)").bind(key, now),
+    db
+      .prepare(
+        "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES (?, NULL, NULL, 1, ?, ?)",
+      )
+      .bind(id, now, expiresAt),
+  ]);
+
+  const session = await createSession(c.env, id, DEMO_TTL_MS, now);
+  c.header("Set-Cookie", session.cookie);
+  return c.json({ user: { id, email: null, isDemo: true }, expiresAt }, 201);
 });
 
 auth.post("/logout", async (c) => {

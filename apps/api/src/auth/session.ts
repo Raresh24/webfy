@@ -7,6 +7,7 @@ export type SessionUser = { id: string; email: string | null; isDemo: boolean };
 
 export const REAL_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEMO_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+export const DEMO_TTL_MS = DEMO_SESSION_TTL_MS;
 export const SESSION_COOKIE = "webfy_session";
 
 function base64url(bytes: Uint8Array): string {
@@ -23,10 +24,11 @@ export async function createSession(
   env: Env,
   userId: string,
   ttlMs: number,
+  now: number = Date.now(),
 ): Promise<{ id: string; cookie: string }> {
   const id = base64url(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
-    .bind(id, userId, Date.now() + ttlMs)
+    .bind(id, userId, now + ttlMs)
     .run();
   return { id, cookie: sessionCookie(id, ttlMs) };
 }

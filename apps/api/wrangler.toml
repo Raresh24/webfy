@@ -13,3 +13,6 @@ ROOT_DOMAIN = "webfy.localhost"
 APP_ORIGIN = "http://localhost:5173"
 
 # Secrets (set with `wrangler secret put`, or .dev.vars locally): ADMIN_TOKEN, TURNSTILE_SECRET
+
+[triggers]
+crons = ["17 * * * *"]
