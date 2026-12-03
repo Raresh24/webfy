@@ -70,3 +70,35 @@ describe("errorMessage overrides", () => {
     expect(errorMessage("invalid_request")).toBe("Something went wrong. Please try again.");
   });
 });
+
+describe("api publishing", () => {
+  it("publish sends a body-less POST with no Content-Type", async () => {
+    const fn = mockFetch(201, { deploy: { id: "d1" }, url: "http://x.webfy.localhost:8788" });
+    await api.publish("s1");
+    const [url, init] = fn.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:8787/sites/s1/publish");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeUndefined();
+    expect(init.headers).toBeUndefined();
+    expect(init.credentials).toBe("include");
+  });
+
+  it("activateDeploy posts to the activate path", async () => {
+    const fn = mockFetch(200, { deploy: { id: "d1" } });
+    await api.activateDeploy("s1", "d1");
+    expect((fn.mock.calls[0] as [string])[0]).toBe("http://localhost:8787/sites/s1/deploys/d1/activate");
+  });
+
+  it("keeps the invalid_site error list on ApiError.details", async () => {
+    mockFetch(422, { error: "invalid_site", errors: [{ path: "pages.0.slug", message: "Slug is taken" }] });
+    const err = await api.publish("s1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).details).toEqual([{ path: "pages.0.slug", message: "Slug is taken" }]);
+  });
+
+  it("maps publish errors to friendly copy", () => {
+    expect(errorMessage("too_many_publishes")).toBe("You've published a lot in the last hour. Try again a bit later.");
+    expect(errorMessage("publish_failed")).toBe("Publishing failed. Your live site wasn't changed. Please try again.");
+    expect(errorMessage("invalid_site")).toBe("This site has problems that block publishing.");
+  });
+});

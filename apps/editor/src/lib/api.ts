@@ -1,9 +1,15 @@
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
+export interface ValidationIssue {
+  path: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
+    public readonly details?: ValidationIssue[],
   ) {
     super(code);
     this.name = "ApiError";
@@ -21,6 +27,16 @@ export interface SiteSummary {
   slug: string;
   name: string;
   updatedAt: number;
+  url: string;
+  publishedAt: number | null;
+}
+
+export interface Deploy {
+  id: string;
+  createdAt: number;
+  fileCount: number;
+  bytes: number;
+  active: boolean;
 }
 
 async function request<T>(path: string, method: string, body?: unknown): Promise<T> {
@@ -32,13 +48,20 @@ async function request<T>(path: string, method: string, body?: unknown): Promise
   });
   if (!res.ok) {
     let code = "unknown";
+    let details: ValidationIssue[] | undefined;
     try {
-      const data = (await res.json()) as { error?: unknown };
+      const data = (await res.json()) as { error?: unknown; errors?: unknown };
       if (typeof data.error === "string") code = data.error;
+      if (Array.isArray(data.errors)) {
+        details = data.errors.filter(
+          (e): e is ValidationIssue =>
+            typeof e === "object" && e !== null && typeof (e as ValidationIssue).path === "string" && typeof (e as ValidationIssue).message === "string",
+        );
+      }
     } catch {
       // non-JSON error body; keep "unknown"
     }
-    throw new ApiError(res.status, code);
+    throw new ApiError(res.status, code, details);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -56,4 +79,14 @@ export const api = {
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
   createSite: (name: string, slug?: string) =>
     request<{ site: SiteSummary }>("/sites", "POST", slug ? { name, slug } : { name }),
+  // Body-less POSTs: no body and no Content-Type header (the request helper omits both).
+  publish: (siteId: string) =>
+    request<{ deploy: Deploy; url: string }>(`/sites/${encodeURIComponent(siteId)}/publish`, "POST"),
+  listDeploys: (siteId: string) =>
+    request<{ deploys: Deploy[] }>(`/sites/${encodeURIComponent(siteId)}/deploys`, "GET"),
+  activateDeploy: (siteId: string, deployId: string) =>
+    request<{ deploy: Deploy }>(
+      `/sites/${encodeURIComponent(siteId)}/deploys/${encodeURIComponent(deployId)}/activate`,
+      "POST",
+    ),
 };

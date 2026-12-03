@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
 import { errorMessage } from "../lib/errors";
+import SiteRow from "../components/SiteRow";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
 
@@ -34,6 +35,11 @@ export default function Dashboard() {
     };
   }, [navigate]);
 
+  function onUnauthorized() {
+    if (user?.isDemo) navigate("/try", { replace: true, state: { message: "Your demo has ended." } });
+    else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+  }
+
   async function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!user) return;
@@ -46,8 +52,7 @@ export default function Dashboard() {
       setSlug("");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        if (user.isDemo) navigate("/try", { replace: true, state: { message: "Your demo has ended." } });
-        else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+        onUnauthorized();
         return;
       }
       if (err instanceof ApiError && err.code === "demo_limit") {
@@ -82,9 +87,12 @@ export default function Dashboard() {
       ) : (
         <ul className="sites">
           {sites.map((s) => (
-            <li key={s.id}>
-              <strong>{s.name}</strong> <span className="muted">{s.slug}</span>
-            </li>
+            <SiteRow
+              key={s.id}
+              site={s}
+              onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
+              onUnauthorized={onUnauthorized}
+            />
           ))}
         </ul>
       )}
