@@ -1,0 +1,59 @@
+import type { Section } from "@webfy/schema";
+import { RenderError, type RenderContext, type SectionDefinition } from "../types";
+import { escapeAttr } from "../escape";
+import { footer, type FooterProps } from "./footer";
+import { hero, type HeroProps } from "./hero";
+import { navbar, type NavbarProps } from "./navbar";
+import { text, type TextProps } from "./text";
+
+export interface SectionPropsMap {
+  navbar: NavbarProps;
+  hero: HeroProps;
+  text: TextProps;
+  footer: FooterProps;
+}
+export type SectionType = keyof SectionPropsMap;
+export type PropsOf<K extends SectionType> = SectionPropsMap[K];
+
+export const SECTION_TYPES: { readonly [K in SectionType]: SectionDefinition<PropsOf<K>> } = {
+  navbar,
+  hero,
+  text,
+  footer,
+};
+
+export function isSectionType(type: string): type is SectionType {
+  return Object.prototype.hasOwnProperty.call(SECTION_TYPES, type);
+}
+
+function renderWith<P>(def: SectionDefinition<P>, section: Section, ctx: RenderContext): string {
+  const parsed = def.propsSchema.safeParse(section.props);
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message))
+      .join("; ");
+    throw new RenderError("invalid_props", section.id, `Invalid ${def.label.toLowerCase()} settings: ${detail}`);
+  }
+  const variant = def.variants.includes(section.variant) ? section.variant : (def.variants[0] ?? "");
+  const html = def.render(parsed.data, variant, ctx);
+  // Tag the root element so the editor preview can map clicks back to sections.
+  return html.replace(/^<([a-z]+)/, `<$1 data-wf-section="${escapeAttr(section.id)}"`);
+}
+
+/** Validate a section's props and render it to an HTML string. */
+export function renderSection(section: Section, ctx: RenderContext): string {
+  const type = section.type;
+  if (!isSectionType(type)) {
+    throw new RenderError("unknown_section", section.id, `Unknown section type "${type}"`);
+  }
+  switch (type) {
+    case "navbar":
+      return renderWith(SECTION_TYPES.navbar, section, ctx);
+    case "hero":
+      return renderWith(SECTION_TYPES.hero, section, ctx);
+    case "text":
+      return renderWith(SECTION_TYPES.text, section, ctx);
+    case "footer":
+      return renderWith(SECTION_TYPES.footer, section, ctx);
+  }
+}
