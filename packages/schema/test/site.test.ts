@@ -119,4 +119,19 @@ describe("SiteDocumentSchema", () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
+
+  describe("page title", () => {
+    const withTitle = (title: string) => {
+      const d = createEmptySite("T");
+      d.pages[0]!.title = title;
+      return SiteDocumentSchema.safeParse(d);
+    };
+    it("rejects a blank title", () => expect(withTitle("   ").success).toBe(false));
+    it("rejects a title over 60 characters", () => expect(withTitle("x".repeat(61)).success).toBe(false));
+    it("accepts 60 characters", () => expect(withTitle("x".repeat(60)).success).toBe(true));
+    it("trims the title", () => {
+      const r = withTitle(" About ");
+      expect(r.success && r.data.pages[0]!.title).toBe("About");
+    });
+  });
 });

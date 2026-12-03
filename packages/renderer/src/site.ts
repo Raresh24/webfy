@@ -3,6 +3,7 @@ import { BASE_CSS } from "./css";
 import { sha256Hex } from "./hash";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
+import { STYLE_CSS, sectionBackground } from "./style";
 import { themeCss } from "./theme";
 
 export interface RenderedFile {
@@ -30,29 +31,36 @@ function hashed(base: string, ext: string, body: string): string {
   return `assets/${base}.${sha256Hex(body).slice(0, 8)}.${ext}`;
 }
 
-/** Render a validated site document to the static files that get published. Throws RenderError on bad sections. */
-export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): RenderedFile[] {
+/** The site stylesheet: theme, base, the sections in use, and section styles only when a section uses one. */
+export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean }): string {
   const used = new Set<string>();
-  let hasNavbar = false;
+  let usesBackground = false;
   for (const page of doc.pages) {
     for (const s of page.sections) {
       if (isSectionType(s.type)) {
         used.add(s.type);
-        if (s.type === "navbar") hasNavbar = true;
+        if (sectionBackground(s.style) !== "default") usesBackground = true;
       }
     }
   }
-  const css = [
+  return [
     themeCss(doc.theme),
     BASE_CSS,
     ...Object.values(SECTION_TYPES)
       .filter((def) => used.has(def.type))
       .map((def) => def.css),
+    usesBackground ? STYLE_CSS : "",
     NOT_FOUND_CSS,
     opts.isDemo ? DEMO_BADGE_CSS : "",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Render a validated site document to the static files that get published. Throws RenderError on bad sections. */
+export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): RenderedFile[] {
+  const hasNavbar = doc.pages.some((page) => page.sections.some((s) => s.type === "navbar"));
+  const css = renderSiteCss(doc, opts);
   const cssPath = hashed("site", "css", css);
   const jsPath = hasNavbar ? hashed("site", "js", SITE_JS) : null;
   const assets = { css: cssPath, js: jsPath };
@@ -94,7 +102,7 @@ export function validateForPublish(input: unknown): ValidateResult {
     }
   };
   if (!parsed.success) {
-    for (const i of parsed.error.issues) add(i.path.join("."), i.message);
+    for (const i of parsed.error.issues) add(i.path.map(String).join("."), i.message);
   }
   const pages = isObj(input) && Array.isArray(input.pages) ? input.pages : [];
   pages.forEach((page, pi) => {
@@ -109,7 +117,7 @@ export function validateForPublish(input: unknown): ValidateResult {
       const res = SECTION_TYPES[section.type].propsSchema.safeParse(section.props);
       if (!res.success) {
         const detail = res.error.issues
-          .map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message))
+          .map((i) => (i.path.length ? `${i.path.map(String).join(".")}: ${i.message}` : i.message))
           .join("; ");
         add(`${base}.props`, detail);
       }

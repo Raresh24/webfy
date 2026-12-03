@@ -18,7 +18,7 @@ export const SectionSchema = z.object({
 export const PageSchema = z.object({
   id: z.string().min(1),
   slug: z.string(),
-  title: z.string(),
+  title: z.string().trim().min(1).max(60),
   seo: z.object({ description: z.string().optional() }),
   sections: z.array(SectionSchema),
 });
