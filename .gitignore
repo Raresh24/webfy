@@ -1,0 +1,6 @@
+node_modules/
+.superpowers/
+.wrangler/
+dist/
+.dev.vars
+.env
