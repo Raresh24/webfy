@@ -6,6 +6,7 @@ export class HttpError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
+    public readonly extra: Record<string, unknown> = {},
   ) {
     super(code);
     this.name = "HttpError";
@@ -14,7 +15,7 @@ export class HttpError extends Error {
 
 export const onError: ErrorHandler<AppEnv> = (err, c) => {
   if (err instanceof HttpError) {
-    return c.json({ error: err.code }, err.status as 400);
+    return c.json({ ...err.extra, error: err.code }, err.status as 400);
   }
   if (err instanceof SyntaxError || err instanceof ZodError) {
     return c.json({ error: "invalid_request" }, 400);

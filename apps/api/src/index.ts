@@ -4,6 +4,7 @@ import type { AppEnv, Env } from "./env";
 import { admin } from "./admin/routes";
 import { auth } from "./auth/routes";
 import { cleanupExpiredDemos } from "./cron/cleanup";
+import { sites } from "./sites/routes";
 import { onError, onNotFound } from "./errors";
 
 export const app = new Hono<AppEnv>();
@@ -17,6 +18,7 @@ app.notFound(onNotFound);
 
 app.route("/admin", admin);
 app.route("/auth", auth);
+app.route("/sites", sites);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
