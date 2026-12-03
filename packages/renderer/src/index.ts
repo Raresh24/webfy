@@ -22,3 +22,6 @@ export type { NavbarProps } from "./sections/navbar";
 export type { HeroProps } from "./sections/hero";
 export type { TextProps } from "./sections/text";
 export type { FooterProps } from "./sections/footer";
+export { sha256Hex } from "./hash";
+export { renderSite, validateForPublish, SITE_JS, type RenderedFile, type PublishError, type ValidateResult } from "./site";
+export { DEMO_BADGE_TEXT } from "./page";
