@@ -29,3 +29,4 @@ export { renderSiteCss } from "./site";
 export type { FieldDef } from "./fields";
 export { SECTION_BACKGROUNDS, sectionBackground, STYLE_CSS, type SectionBackground } from "./style";
 export { fieldAttr } from "./sections/shared";
+export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts } from "./preview";

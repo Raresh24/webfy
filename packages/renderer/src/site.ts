@@ -32,7 +32,7 @@ function hashed(base: string, ext: string, body: string): string {
 }
 
 /** The site stylesheet: theme, base, the sections in use, and section styles only when a section uses one. */
-export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean }): string {
+export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean; allSections?: boolean }): string {
   const used = new Set<string>();
   let usesBackground = false;
   for (const page of doc.pages) {
@@ -42,6 +42,10 @@ export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean }): str
         if (sectionBackground(s.style) !== "default") usesBackground = true;
       }
     }
+  }
+  if (opts.allSections) {
+    for (const type of Object.keys(SECTION_TYPES)) used.add(type);
+    usesBackground = true;
   }
   return [
     themeCss(doc.theme),

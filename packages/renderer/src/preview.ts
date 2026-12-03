@@ -1,0 +1,50 @@
+import type { Section, SiteDocument } from "@webfy/schema";
+import { escapeAttr, escapeHtml } from "./escape";
+import { renderSection } from "./sections/index";
+import { renderSiteCss } from "./site";
+import { RenderError, makeRenderContext, type RenderContext } from "./types";
+
+export const PREVIEW_CSS = `[data-wf-section]{cursor:default}
+[data-wf-section]:hover{outline:2px solid rgba(79,107,255,.45);outline-offset:-2px}
+[data-wf-selected]{outline:2px solid #4F6BFF;outline-offset:-2px}
+[data-wf-field]{cursor:text}
+[data-wf-field]:hover{outline:1px dashed rgba(79,107,255,.6);outline-offset:2px}
+[contenteditable]:focus{outline:2px solid #4F6BFF;outline-offset:2px}
+.wf-invalid{padding:2.5rem 1.5rem;text-align:center;color:#5b6070;font:500 14px/1.5 system-ui,sans-serif;background:repeating-linear-gradient(135deg,#f3f4f8,#f3f4f8 12px,#e9ebf2 12px,#e9ebf2 24px)}
+.wf-invalid p{margin:0}
+html{scroll-behavior:auto}
+.wf-navbar{position:relative}`;
+
+function invalidMessage(err: RenderError, section: Section): string {
+  return err.code === "invalid_props"
+    ? "This section has invalid settings. Select it to fix them."
+    : `Unknown section "${section.type}"`;
+}
+
+/** Like renderSection, but a RenderError becomes a selectable placeholder instead of throwing. */
+export function renderSectionSafe(section: Section, ctx: RenderContext): string {
+  try {
+    return renderSection(section, ctx);
+  } catch (err) {
+    if (!(err instanceof RenderError)) throw err;
+    return `<section class="wf-section wf-invalid" data-wf-section="${escapeAttr(section.id)}" data-wf-invalid="${escapeAttr(err.code)}"><div class="wf-container"><p>${escapeHtml(invalidMessage(err, section))}</p></div></section>`;
+  }
+}
+
+export interface PreviewParts {
+  css: string;
+  sections: { id: string; html: string }[];
+}
+
+export function renderPreviewParts(doc: SiteDocument, pageId: string): PreviewParts {
+  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
+  const css = [renderSiteCss(doc, { isDemo: false, allSections: true }), PREVIEW_CSS].join("\n");
+  if (!page) return { css, sections: [] };
+  const ctx = makeRenderContext(doc, page, { isDemo: false, mode: "preview" });
+  return { css, sections: page.sections.map((s) => ({ id: s.id, html: renderSectionSafe(s, ctx) })) };
+}
+
+export function renderPreviewHtml(doc: SiteDocument, pageId: string): string {
+  const { css, sections } = renderPreviewParts(doc, pageId);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><style data-wf-preview-css>${css}</style></head><body><main data-wf-preview-main>${sections.map((s) => s.html).join("\n")}</main></body></html>`;
+}
