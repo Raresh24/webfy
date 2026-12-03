@@ -63,6 +63,7 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
     try {
       const { deploy } = await api.activateDeploy(site.id, deployId);
       setDeploys((prev) => prev && prev.map((d) => ({ ...d, active: d.id === deploy.id })));
+      onChange({ ...site, publishedAt: deploy.createdAt });
     } catch (err) {
       fail(err);
     } finally {

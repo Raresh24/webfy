@@ -170,7 +170,7 @@ describe("Dashboard", () => {
     it("lists versions in a disclosure and Restore calls activateDeploy with the right ids", async () => {
       vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
       vi.mocked(api.listDeploys).mockResolvedValue({ deploys: [deploy("d2", true), deploy("d1", false, Date.now() - 3 * 24 * 3600_000)] });
-      vi.mocked(api.activateDeploy).mockResolvedValue({ deploy: deploy("d1", true) });
+      vi.mocked(api.activateDeploy).mockResolvedValue({ deploy: deploy("d1", true, Date.now() - 3 * 24 * 3600_000) });
       renderApp();
       await userEvent.click(await screen.findByText("Versions"));
       expect(api.listDeploys).toHaveBeenCalledWith("s1");
@@ -180,6 +180,9 @@ describe("Dashboard", () => {
       expect(api.activateDeploy).toHaveBeenCalledWith("s1", "d1");
       // after restoring, d1 is active and d2 is restorable
       expect(await screen.findByText("Live")).toBeInTheDocument();
+      // and the row's "Published X" follows the restored deploy
+      expect(screen.getByText("Published 3 days ago")).toBeInTheDocument();
+      expect(screen.queryByText("Published 2 hours ago")).not.toBeInTheDocument();
     });
 
     it("shows a restore error", async () => {
