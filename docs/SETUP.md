@@ -1,0 +1,227 @@
+# Webfy setup guide
+
+This guide gets Webfy running on your Mac, then on your own free Cloudflare account. Every step says what to type or click, and what you should see. Take it one step at a time. If something looks different, stop and ask Claude. Check the Troubleshooting section at the bottom first.
+
+You will use the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter). Lines that look like code are typed there, then you press Enter.
+
+> **Known limitation until the domain is bought: do not register on the deployed editor yet.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not keep the login cookie between them. If you register there anyway, the account is created and the invite code is used up, but you are never logged in, and logging in afterwards loops back to the login page. The real fix comes with the bought domain (`app.` and `api.` of the same domain) in Plan 2. Until then, deploying only proves two things: the API answers on `/health`, and the editor page loads. Everything (including login) works fully on your own Mac in Part 1.
+
+---
+
+## Part 1: Run it on your Mac
+
+### 1. Install Node 22
+
+1. Go to https://nodejs.org and download the installer for **version 22** (the LTS one is fine, as long as it starts with 22 or higher). Open it and click through.
+2. Close Terminal and open it again. Type:
+   ```
+   node --version
+   ```
+   You should see something like `v22.x.x` (or higher).
+
+Prefer Homebrew? `brew install node@22` works too.
+
+### 2. Turn on pnpm
+
+pnpm is the tool that installs the project's pieces. It comes with Node.
+
+```
+corepack enable
+pnpm --version
+```
+You should see a version number like `10.28.0`. If `corepack enable` says "permission denied", type `sudo corepack enable` and enter your Mac password (you will not see it as you type).
+
+### 3. Get the code and install
+
+If you do not have the project folder yet:
+```
+git clone <the repository address Claude gives you> webfy
+cd webfy
+```
+If you already have it, just `cd` into the folder. Then:
+```
+pnpm install
+```
+You should see a progress list ending with "Done". It takes a minute.
+
+### 4. Create your local settings
+
+These two files hold fake local secrets. They are ignored by git.
+
+```
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+cp apps/editor/.env.example apps/editor/.env
+```
+Nothing is printed. That is normal. The admin password for local use is `dev-admin`. The Turnstile values are Cloudflare's official test keys, which always pass.
+
+### 5. Create the local database
+
+```
+pnpm --filter api exec wrangler d1 migrations apply DB --local
+```
+It asks "About to apply 1 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with `0001_init.sql` and a green check mark.
+
+### 6. Start everything
+
+```
+pnpm dev
+```
+You should see two things start: the API on `http://localhost:8787` and the editor on `http://localhost:5173`. Leave this Terminal window open. Open http://localhost:5173 in your browser. You should see the Webfy editor.
+
+Check the API: open http://localhost:8787/health. You should see `{"ok":true}`.
+
+### 7. Make an invite code
+
+Registration needs an invite code. Open a **second** Terminal window (Cmd+N) and type:
+```
+curl -X POST http://localhost:8787/admin/invites -H "Authorization: Bearer dev-admin"
+```
+You should see something like `{"codes":["K7P3XQ9M2D"]}`. That code is your invite. For several at once, add `-H "Content-Type: application/json" -d '{"count":5}'` (up to 20).
+
+Now go to http://localhost:5173, choose to register, and use the code.
+
+Stop the servers any time with Ctrl+C in the first window.
+
+For local development use Chrome (the browser this was tested in: register, create a site, reload, log out all work on `http://localhost`). Safari has not been tested; if login does not stick in Safari, switch to Chrome or Firefox rather than changing any code.
+
+---
+
+## Part 2: Deploy to Cloudflare
+
+Everything here is free (Cloudflare free plan). No card is needed.
+
+### 1. Create a Cloudflare account
+
+1. Go to https://dash.cloudflare.com/sign-up, enter your email and a password, click **Sign up**.
+2. Open the confirmation email and click the link.
+
+You should land on the Cloudflare dashboard.
+
+### 2. Log in from the Terminal
+
+In the project folder:
+```
+pnpm --filter api exec wrangler login
+```
+A browser tab opens. Click **Allow**. Back in Terminal you should see "Successfully logged in".
+
+### 3. Create the production database
+
+```
+pnpm --filter api exec wrangler d1 create webfy
+```
+You should see a block ending with a `database_id = "xxxxxxxx-xxxx-..."` line. Copy that long id.
+
+Open `apps/api/wrangler.toml` in any editor (for example TextEdit, or ask Claude to do it). Find the line `database_id = "PASTE-YOUR-D1-ID-HERE"` (inside the `[[env.production.d1_databases]]` part, near the bottom) and replace the text in quotes with your id. Leave the other `database_id` (all zeros) alone. Save.
+
+If Wrangler asks to add the database to your config automatically, say **no**.
+
+### 4. Create the tables in production
+
+```
+pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+```
+Type `y` when asked. You should see `0001_init.sql` with a green check mark.
+
+### 5. Create the Turnstile widget (the bot check)
+
+1. In the dashboard, click **Turnstile** in the left menu, then **Add widget**.
+2. Name: `webfy`. Under **Hostnames** add `webfy-editor.pages.dev` (if you later find the Pages name was taken, use the real one). You can also add `localhost`.
+3. Widget mode: **Managed**. Click **Create**.
+4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere.
+
+Keep both keys handy. You will paste the **Secret Key** in step 6 and use the **Site Key** in step 9.
+
+### 6. Set the secrets
+
+**ADMIN_TOKEN** is your admin password for creating invites. Make up a long random one (you can generate one with `openssl rand -hex 24`) and keep it somewhere safe, such as a password manager.
+
+```
+pnpm --filter api exec wrangler secret put ADMIN_TOKEN --env production
+```
+Paste the value when asked (nothing shows as you paste) and press Enter. If it asks "There doesn't seem to be a Worker called webfy-api. Do you want to create one?", answer `y`. You should see "Success! Uploaded secret ADMIN_TOKEN".
+
+**TURNSTILE_SECRET** is the Secret Key from the Turnstile widget you just created in step 5:
+```
+pnpm --filter api exec wrangler secret put TURNSTILE_SECRET --env production
+```
+
+### 7. Deploy the API
+
+```
+pnpm --filter api exec wrangler deploy --env production
+```
+The first time, Wrangler may ask you to pick a `workers.dev` subdomain name. Choose one. At the end you should see a line like:
+```
+https://webfy-api.YOURNAME.workers.dev
+```
+Copy that address. Now open `apps/api/wrangler.toml` again and in `[env.production.vars]` replace `YOUR-SUBDOMAIN` in `ROOT_DOMAIN` so it matches, for example `webfy-api.YOURNAME.workers.dev` (no `https://`). Save and deploy once more:
+```
+pnpm --filter api exec wrangler deploy --env production
+```
+
+Important: `ROOT_DOMAIN` must never be `webfy.localhost` in production. That value turns on a test-only route. Deploying with `--env production` always uses the safe production values from the file.
+
+Check it: open `https://webfy-api.YOURNAME.workers.dev/health`. You should see `{"ok":true}`.
+
+### 8. Create the Pages project for the editor
+
+```
+pnpm --filter api exec wrangler pages project create webfy-editor --production-branch main
+```
+You should see "Successfully created the 'webfy-editor' project" and an address like `https://webfy-editor.pages.dev`. If the address differs (a name was taken), make sure `APP_ORIGIN` in `wrangler.toml` and the Turnstile hostname match it, then redeploy the API (step 7).
+
+### 9. Build and deploy the editor
+
+The editor needs to know where the API is and the Turnstile Site Key. Type this as one block, replacing the two placeholders:
+
+```
+VITE_API_URL=https://webfy-api.YOURNAME.workers.dev \
+VITE_TURNSTILE_SITE_KEY=YOUR_SITE_KEY \
+pnpm --filter editor build
+pnpm --filter api exec wrangler pages deploy ../editor/dist --project-name webfy-editor --branch main
+```
+The build should end with "built in ...s". The deploy should end with a `https://....pages.dev` address. Open it. You should see the Webfy editor.
+
+### 10. Create an invite in production
+
+```
+curl -X POST https://webfy-api.YOURNAME.workers.dev/admin/invites -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
+```
+You should see `{"codes":["..."]}`. Do not use the code to register on the deployed editor yet (see the known limitation at the top).
+
+**You are done with Part 2 when:** `https://webfy-api.YOURNAME.workers.dev/health` returns `{"ok":true}` and the editor page on `pages.dev` loads.
+
+### Before going live: check CPU time
+
+Passwords are hashed with PBKDF2 (100,000 rounds), which is CPU-heavy, and the free Workers plan has a small CPU limit per request. When the domain exists and you do your first real login in production, watch it live:
+```
+pnpm --filter api exec wrangler tail --env production
+```
+Log in once and look at the CPU time shown for the request. If requests fail with **error 1102 (Worker exceeded CPU time limit)**, the fix is the Workers Paid plan ($5/month). Do **not** lower the number of PBKDF2 rounds to make it fit.
+
+---
+
+## When the domain is bought
+
+(Placeholder. This section will be filled in with Plan 2: connect `app.` and `api.` of the new domain, update `ROOT_DOMAIN` and `APP_ORIGIN`, and the login limitation goes away.)
+
+---
+
+## Troubleshooting
+
+**`command not found: node` or `pnpm`.** Close Terminal and open it again after installing. Then redo steps 1 and 2 of Part 1.
+
+**`Cannot find module` or odd errors after pulling new code.** Run `pnpm install` again.
+
+**`Address already in use` on `pnpm dev`.** Something else uses port 8787 or 5173, often an earlier `pnpm dev` still running. Press Ctrl+C in that window or close it, then try again.
+
+**Wrangler says you are not logged in, or "Authentication error".** Run `pnpm --filter api exec wrangler login` again.
+
+**`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2 step 4.
+
+**`/health` shows an error page on workers.dev.** Check that `database_id` in `[env.production]` is your real id and that you deployed with `--env production`. Run `pnpm --filter api exec wrangler tail --env production` to watch live errors, then reload the page.
+
+**The deployed editor loads but registration or the bot check fails.** First see the known limitation at the top (cross-site cookies). If the bot check itself fails, make sure the Turnstile widget lists your exact Pages hostname and that `VITE_TURNSTILE_SITE_KEY` was set when you built (rebuild and redeploy the editor if you changed it).
+
+**Browser error mentioning CORS.** `APP_ORIGIN` in `wrangler.toml` must exactly equal the editor address (`https://...pages.dev`, no trailing slash). Fix it, then redeploy the API.

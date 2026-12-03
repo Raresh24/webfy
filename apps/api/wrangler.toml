@@ -1,0 +1,42 @@
+name = "webfy-api-dev"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "webfy"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+ROOT_DOMAIN = "webfy.localhost"
+APP_ORIGIN = "http://localhost:5173"
+
+# Secrets (set with `wrangler secret put`, or .dev.vars locally): ADMIN_TOKEN, TURNSTILE_SECRET
+
+[triggers]
+crons = ["17 * * * *"]
+
+# ---------------------------------------------------------------------------
+# Production (used by `wrangler deploy --env production`, see docs/SETUP.md)
+# Wrangler does NOT inherit bindings, vars or crons into env sections, so they
+# are repeated here. ROOT_DOMAIN must never be "webfy.localhost" in production
+# (that value switches on a test-only /health/echo route).
+# ---------------------------------------------------------------------------
+[env.production]
+name = "webfy-api"
+
+[env.production.vars]
+# Until the real domain exists: your API's workers.dev hostname (no https://)
+ROOT_DOMAIN = "webfy-api.YOUR-SUBDOMAIN.workers.dev"
+# Your editor's Pages URL (with https://, no trailing slash)
+APP_ORIGIN = "https://webfy-editor.pages.dev"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "webfy"
+database_id = "PASTE-YOUR-D1-ID-HERE"
+migrations_dir = "migrations"
+
+[env.production.triggers]
+crons = ["17 * * * *"]

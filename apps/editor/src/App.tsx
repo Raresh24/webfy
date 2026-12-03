@@ -1,0 +1,16 @@
+import { Route, Routes } from "react-router";
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import TryDemo from "./pages/TryDemo";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/try" element={<TryDemo />} />
+    </Routes>
+  );
+}

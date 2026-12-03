@@ -1,0 +1,43 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import worker from "../src/index";
+
+const call = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
+
+describe("api skeleton", () => {
+  it("GET /health returns ok", async () => {
+    const res = await call("/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("malformed JSON becomes 400 invalid_request", async () => {
+    const res = await call("/health/echo", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{not json",
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_request" });
+  });
+
+  it("unknown route returns 404 not_found", async () => {
+    const res = await call("/nope");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found" });
+  });
+
+  it("applies CORS for APP_ORIGIN with credentials", async () => {
+    const res = await call("/health", { headers: { origin: "http://localhost:5173" } });
+    expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+    expect(res.headers.get("access-control-allow-credentials")).toBe("true");
+  });
+
+  it("migration created the tables", async () => {
+    const { results } = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','invites','sessions','sites','demo_starts')",
+    ).all();
+    expect(results).toHaveLength(5);
+  });
+});
