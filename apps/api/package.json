@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@webfy/renderer": "workspace:*",
     "@webfy/schema": "workspace:*",
     "hono": "^4.13.0",
     "zod": "^4.0.0"

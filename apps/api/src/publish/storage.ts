@@ -1,0 +1,35 @@
+import type { RenderedFile } from "@webfy/renderer";
+import type { Env } from "../env";
+
+export const siteUrl = (env: Pick<Env, "SITES_URL_TEMPLATE">, slug: string): string =>
+  env.SITES_URL_TEMPLATE.replace("{slug}", slug);
+
+export const deployPrefix = (siteId: string, deployId: string): string =>
+  `sites/${siteId}/deploys/${deployId}/`;
+
+/** Uploads every file in parallel. Rejects if any upload fails (caller cleans up). */
+export async function putDeployFiles(
+  bucket: R2Bucket,
+  siteId: string,
+  deployId: string,
+  files: RenderedFile[],
+): Promise<void> {
+  const prefix = deployPrefix(siteId, deployId);
+  const results = await Promise.allSettled(
+    files.map((f) =>
+      bucket.put(prefix + f.path, f.body, { httpMetadata: { contentType: f.contentType } }),
+    ),
+  );
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw (failed as PromiseRejectedResult).reason;
+}
+
+/** Deletes every object whose key starts with `prefix` (paginated list, batches of up to 1000). */
+export async function deletePrefix(bucket: R2Bucket, prefix: string): Promise<void> {
+  let truncated = true;
+  while (truncated) {
+    const page = await bucket.list({ prefix, limit: 1000 });
+    if (page.objects.length > 0) await bucket.delete(page.objects.map((o) => o.key));
+    truncated = page.truncated;
+  }
+}

@@ -45,7 +45,7 @@ const api = (cookie: string, method: string, path: string, body?: unknown) =>
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
 
-type Site = { id: string; slug: string; name: string; updatedAt: number; document: { name: string; version: number } };
+type Site = { id: string; slug: string; name: string; updatedAt: number; url: string; publishedAt: number | null; document: { name: string; version: number } };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -66,7 +66,14 @@ describe("sites", () => {
 
     const list = (await (await api(u.cookie, "GET", "/sites")).json()) as { sites: Site[] };
     expect(list.sites).toHaveLength(1);
-    expect(list.sites[0]).toEqual({ id: site.id, slug: "my-site-1", name: "My Site", updatedAt: site.updatedAt });
+    expect(list.sites[0]).toEqual({
+      id: site.id,
+      slug: "my-site-1",
+      name: "My Site",
+      updatedAt: site.updatedAt,
+      url: "http://my-site-1.webfy.localhost:8788",
+      publishedAt: null,
+    });
 
     const got = (await (await api(u.cookie, "GET", `/sites/${site.id}`)).json()) as { site: Site };
     expect(got.site).toEqual(site);
