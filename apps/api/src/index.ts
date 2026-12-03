@@ -22,7 +22,9 @@ app.use("*", async (c, next) => {
   if (origin !== undefined && origin !== c.env.APP_ORIGIN) {
     throw new HttpError(403, "forbidden_origin");
   }
-  if (c.req.raw.body !== null) {
+  // Browsers send "Content-Length: 0" on empty POSTs (e.g. logout); that is not a body.
+  const hasBody = c.req.raw.body !== null && c.req.header("Content-Length") !== "0";
+  if (hasBody) {
     const type = c.req.header("Content-Type") ?? "";
     if (!type.toLowerCase().startsWith("application/json")) {
       throw new HttpError(415, "unsupported_media_type");

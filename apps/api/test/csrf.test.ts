@@ -49,6 +49,15 @@ describe("cross-site protection on state-changing routes", () => {
     expect(res.status).toBe(401);
   });
 
+  it("treats Content-Length: 0 as body-less (browsers send it on empty POSTs such as logout)", async () => {
+    const res = await call("/auth/logout", {
+      method: "POST",
+      headers: { origin: ORIGIN, "content-length": "0" },
+      body: "",
+    });
+    expect(res.status).toBe(204);
+  });
+
   it("allows body-less requests without Origin (logout) and does not touch GET", async () => {
     expect((await call("/auth/logout", { method: "POST" })).status).toBe(204);
     const get = await call("/health", { headers: { origin: "https://evil.example" } });
