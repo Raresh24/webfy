@@ -96,6 +96,19 @@ describe("sites worker", () => {
     }
   });
 
+  it("case-folds file paths without adding a trailing slash", async () => {
+    const r = await get("alice.webfy.localhost", "/Assets/Site.ABCD1234.CSS?v=1", { redirect: "manual" });
+    expect(r.status).toBe(301);
+    const loc = r.headers.get("location")!;
+    expect(loc).toBe("http://alice.webfy.localhost/assets/site.abcd1234.css?v=1");
+    const res = await get("alice.webfy.localhost", "/assets/site.abcd1234.css");
+    expect(res.status).toBe(200);
+    const r2 = await get("alice.webfy.localhost", "/About.html", { redirect: "manual" });
+    expect(r2.headers.get("location")).toBe("http://alice.webfy.localhost/about.html");
+    const r3 = await get("alice.webfy.localhost", "/About/", { redirect: "manual" });
+    expect(r3.headers.get("location")).toBe("http://alice.webfy.localhost/about/");
+  });
+
   it("re-encodes ? and # in redirect paths", async () => {
     const r = await get("alice.webfy.localhost", "/A%3Fb?k=v", { redirect: "manual" });
     expect(r.status).toBe(301);

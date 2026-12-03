@@ -110,7 +110,7 @@ export default {
             url.origin +
             "/" +
             segments.map(encodeURIComponent).join("/") +
-            (segments.length > 0 ? "/" : "") +
+            (segments.length > 0 && (trailing || needsSlash) ? "/" : "") +
             url.search,
         },
       });
