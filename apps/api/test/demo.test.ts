@@ -164,4 +164,75 @@ describe("cleanupExpiredDemos", () => {
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = 'old-ip'")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = '10.1.1.1'")).toBe(1);
   });
+
+  async function publishedDemo(ip: string, slug: string) {
+    mockSiteverify(true);
+    const res = await startDemo(ip);
+    vi.restoreAllMocks();
+    const { user } = (await res.json()) as { user: { id: string } };
+    const cookie = `__Host-webfy_session=${/__Host-webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!}`;
+    const created = await call("/sites", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Demo", slug }),
+    });
+    const siteId = ((await created.json()) as { site: { id: string } }).site.id;
+    const pub = await call(`/sites/${siteId}/publish`, { method: "POST", headers: { cookie } });
+    expect(pub.status).toBe(201);
+    return { userId: user.id, siteId };
+  }
+  const keys = async (prefix: string) => (await env.SITES.list({ prefix })).objects.length;
+  const n = async (sql: string, ...b: unknown[]) =>
+    (await env.DB.prepare(sql).bind(...b).first<{ n: number }>())!.n;
+  const expire = (userId: string) =>
+    env.DB.prepare("UPDATE users SET expires_at = ? WHERE id = ?").bind(Date.now() - 1000, userId).run();
+
+  it("removes published files, deploys and publish_log of expired demos; leaves real sites; prunes old publish_log", async () => {
+    const demo = await publishedDemo("10.2.2.1", "demo-pub-1");
+    const other = await publishedDemo("10.2.2.2", "demo-pub-2"); // stays unexpired
+    expect(await keys(`sites/${demo.siteId}/`)).toBeGreaterThan(0);
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO publish_log (user_id, at) VALUES (?, ?)").bind(other.userId, now - 3_700_000).run();
+    await expire(demo.userId);
+
+    expect(await cleanupExpiredDemos(env, Date.now())).toEqual({ deletedUsers: 1 });
+
+    expect(await keys(`sites/${demo.siteId}/`)).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", demo.siteId)).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ?", demo.userId)).toBe(0);
+    // unexpired user's site untouched; its old log row pruned, recent one kept
+    expect(await keys(`sites/${other.siteId}/`)).toBeGreaterThan(0);
+    expect(await n("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", other.siteId)).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ? AND at < ?", other.userId, now - 3_600_000)).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ?", other.userId)).toBe(1);
+  });
+
+  it("keeps a user whose R2 cleanup fails, and retries on the next run", async () => {
+    const bad = await publishedDemo("10.2.3.1", "demo-fail-1");
+    const good = await publishedDemo("10.2.3.2", "demo-fail-2");
+    await expire(bad.userId);
+    await expire(good.userId);
+
+    const realList = env.SITES.list.bind(env.SITES);
+    vi.spyOn(env.SITES, "list").mockImplementation(async (opts) => {
+      if (opts?.prefix?.startsWith(`sites/${bad.siteId}/`)) throw new Error("r2 down");
+      return realList(opts);
+    });
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await cleanupExpiredDemos(env, Date.now())).toEqual({ deletedUsers: 1 });
+    expect(errSpy).toHaveBeenCalled();
+    vi.restoreAllMocks();
+
+    expect(await n("SELECT COUNT(*) AS n FROM users WHERE id = ?", bad.userId)).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM sites WHERE id = ?", bad.siteId)).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", bad.siteId)).toBe(1);
+    expect(await keys(`sites/${bad.siteId}/`)).toBeGreaterThan(0);
+    expect(await n("SELECT COUNT(*) AS n FROM users WHERE id = ?", good.userId)).toBe(0);
+    expect(await keys(`sites/${good.siteId}/`)).toBe(0);
+
+    expect(await cleanupExpiredDemos(env, Date.now())).toEqual({ deletedUsers: 1 });
+    expect(await n("SELECT COUNT(*) AS n FROM users WHERE id = ?", bad.userId)).toBe(0);
+    expect(await keys(`sites/${bad.siteId}/`)).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", bad.siteId)).toBe(0);
+  });
 });
