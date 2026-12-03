@@ -1,0 +1,15 @@
+name = "webfy-api"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "webfy"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+ROOT_DOMAIN = "webfy.localhost"
+APP_ORIGIN = "http://localhost:5173"
+
+# Secrets (set with `wrangler secret put`, or .dev.vars locally): ADMIN_TOKEN, TURNSTILE_SECRET
