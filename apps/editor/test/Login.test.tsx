@@ -26,4 +26,18 @@ describe("Login page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong email or password.");
   });
+
+  it("shows the redirect message and a form-specific invalid_request message", async () => {
+    vi.mocked(api.login).mockRejectedValue(new ApiError(400, "invalid_request"));
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/login", state: { message: "Your session ended. Please sign in again." } }]}>
+        <Login />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Your session ended. Please sign in again.");
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
+    await userEvent.type(screen.getByLabelText("Password"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter your email and password.");
+  });
 });

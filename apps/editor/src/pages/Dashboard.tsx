@@ -3,6 +3,8 @@ import { useNavigate } from "react-router";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 
+const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
@@ -43,12 +45,17 @@ export default function Dashboard() {
       setName("");
       setSlug("");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        if (user.isDemo) navigate("/try", { replace: true, state: { message: "Your demo has ended." } });
+        else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+        return;
+      }
       if (err instanceof ApiError && err.code === "demo_limit") {
         setError("Demo accounts can have one site. Create an account to build more.");
       } else if (err instanceof ApiError && err.code === "invalid_slug") {
         setError("Address must be 3-32 characters: lowercase letters, digits and inner hyphens.");
       } else {
-        setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
+        setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
       }
     } finally {
       setBusy(false);
@@ -66,7 +73,7 @@ export default function Dashboard() {
     <main className="dashboard">
       <header>
         <h1>Your sites</h1>
-        <span className="muted">{user.email}</span>
+        <span className="muted">{user.email ?? "Demo guest"}</span>
         <button type="button" className="link" onClick={onLogout}>Log out</button>
       </header>
       {user.isDemo && <p className="banner">Demo — deleted after 24 hours</p>}
@@ -90,7 +97,7 @@ export default function Dashboard() {
         {!user.isDemo && (
           <label>
             Address
-            <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-site" />
+            <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-site" required />
           </label>
         )}
         {error && <p role="alert" className="error">{error}</p>}

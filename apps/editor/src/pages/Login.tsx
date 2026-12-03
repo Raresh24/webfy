@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError, api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 
+const FORM_MESSAGES = { invalid_request: "Enter your email and password." };
+
 export default function Login() {
   const navigate = useNavigate();
+  const notice = (useLocation().state as { message?: string } | null)?.message;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +21,7 @@ export default function Login() {
       await api.login(email, password);
       navigate("/");
     } catch (err) {
-      setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
+      setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
     } finally {
       setBusy(false);
     }
@@ -27,6 +30,7 @@ export default function Login() {
   return (
     <main className="card">
       <h1>Log in</h1>
+      {notice && <p role="status" className="muted">{notice}</p>}
       <form onSubmit={onSubmit}>
         <label>
           Email

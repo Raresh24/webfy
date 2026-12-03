@@ -3,6 +3,10 @@ import { Link, useNavigate } from "react-router";
 import { ApiError, api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 
+const FORM_MESSAGES = {
+  invalid_request: "Check your email, and use a password of at least 8 characters.",
+};
+
 export default function Register() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -19,7 +23,7 @@ export default function Register() {
       await api.register(email, password, inviteCode);
       navigate("/");
     } catch (err) {
-      setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
+      setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
     } finally {
       setBusy(false);
     }

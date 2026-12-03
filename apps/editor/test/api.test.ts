@@ -55,8 +55,18 @@ describe("errorMessage", () => {
     ["email_taken", "An account with this email already exists."],
     ["slug_taken", "That address is taken."],
     ["too_many_demos", "Too many demos from your network. Try again in an hour."],
+    ["captcha_failed", "Verification failed. Please try again."],
     ["whatever", "Something went wrong. Please try again."],
   ])("%s", (code, msg) => {
     expect(errorMessage(code)).toBe(msg);
+  });
+});
+
+describe("errorMessage overrides", () => {
+  it("uses a per-form override for invalid_request and falls back otherwise", () => {
+    const o = { invalid_request: "Enter your email and password." };
+    expect(errorMessage("invalid_request", o)).toBe("Enter your email and password.");
+    expect(errorMessage("invalid_credentials", o)).toBe("Wrong email or password.");
+    expect(errorMessage("invalid_request")).toBe("Something went wrong. Please try again.");
   });
 });
