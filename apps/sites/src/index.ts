@@ -1,0 +1,154 @@
+import type { Env } from "./env";
+
+// Keep in sync with RESERVED_SLUGS in @webfy/schema (Plan 1).
+const RESERVED_SLUGS = ["app", "api", "www", "admin", "mail"];
+
+const CSP =
+  "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
+
+const TYPES: Record<string, string> = {
+  html: "text/html; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  svg: "image/svg+xml",
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+  ico: "image/x-icon",
+  txt: "text/plain; charset=utf-8",
+  json: "application/json; charset=utf-8",
+};
+
+const NOT_PUBLISHED =
+  "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Not published</title></head><body><p>This site hasn't been published yet.</p></body></html>";
+
+function plain(status: number, body: string, extra: Record<string, string> = {}) {
+  return new Response(body, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8", ...extra },
+  });
+}
+
+function slugFromHost(hostHeader: string, rootDomain: string): string | null {
+  const host = hostHeader.toLowerCase().replace(/:\d+$/, "");
+  const suffix = "." + rootDomain.toLowerCase();
+  if (!host.endsWith(suffix)) return null;
+  const label = host.slice(0, -suffix.length);
+  if (!label || label.includes(".")) return null;
+  return label;
+}
+
+function contentType(key: string, obj: R2Object): string {
+  const meta = obj.httpMetadata?.contentType;
+  if (meta) return meta;
+  const last = key.split("/").pop() ?? "";
+  const ext = last.includes(".") ? last.split(".").pop()!.toLowerCase() : "";
+  return TYPES[ext] ?? "application/octet-stream";
+}
+
+function deployHeaders(path: string, isDemo: boolean): Headers {
+  const h = new Headers();
+  h.set("Content-Security-Policy", CSP);
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set(
+    "Cache-Control",
+    path.startsWith("assets/")
+      ? "public, max-age=31536000, immutable"
+      : "public, max-age=0, must-revalidate",
+  );
+  if (isDemo) h.set("X-Robots-Tag", "noindex");
+  return h;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const slug = slugFromHost(url.hostname, env.ROOT_DOMAIN);
+    if (!slug || RESERVED_SLUGS.includes(slug)) return plain(404, "Not found");
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return plain(405, "Method not allowed", { Allow: "GET, HEAD" });
+    }
+
+    const site = await env.DB.prepare(
+      "SELECT s.id AS id, s.active_deploy_id AS deployId, u.is_demo AS isDemo FROM sites s JOIN users u ON u.id = s.owner_id WHERE s.slug = ?",
+    )
+      .bind(slug)
+      .first<{ id: string; deployId: string | null; isDemo: number }>();
+    if (!site || !site.deployId) {
+      return new Response(request.method === "HEAD" ? null : NOT_PUBLISHED, {
+        status: 404,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    }
+
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      return plain(400, "Bad request");
+    }
+    if (pathname.includes("\0") || pathname.split("/").includes("..")) {
+      return plain(400, "Bad request");
+    }
+
+    const redirect = (to: string) =>
+      new Response(null, {
+        status: 301,
+        headers: { Location: to + url.search },
+      });
+
+    const lower = pathname.toLowerCase();
+    if (lower !== pathname) return redirect(encodeURI(lower));
+    pathname = lower;
+
+    const segments = pathname.split("/").filter((s) => s !== "");
+    const last = segments[segments.length - 1] ?? "";
+    let path: string;
+    if (pathname.endsWith("/")) {
+      path = [...segments, "index.html"].join("/");
+    } else if (!last.includes(".")) {
+      return redirect(encodeURI(pathname) + "/");
+    } else {
+      path = segments.join("/");
+    }
+
+    const prefix = `sites/${site.id}/deploys/${site.deployId}/`;
+    const isDemo = site.isDemo === 1;
+    let status = 200;
+    let key = prefix + path;
+    let obj = await env.SITES.get(key);
+    if (!obj) {
+      status = 404;
+      path = "404.html";
+      key = prefix + path;
+      obj = await env.SITES.get(key);
+      if (!obj) {
+        return new Response(request.method === "HEAD" ? null : "Not found", {
+          status: 404,
+          headers: deployHeaders(path, isDemo),
+        });
+      }
+    }
+
+    const headers = deployHeaders(path, isDemo);
+    headers.set("Content-Type", contentType(key, obj));
+    headers.set("ETag", obj.httpEtag);
+
+    if (status === 200) {
+      const inm = request.headers.get("If-None-Match");
+      if (inm && inm.split(",").some((t) => t.trim() === obj.httpEtag || t.trim() === `W/${obj.httpEtag}`)) {
+        obj.body.cancel();
+        return new Response(null, { status: 304, headers });
+      }
+    }
+    return new Response(request.method === "HEAD" ? null : obj.body, {
+      status,
+      headers,
+    });
+  },
+} satisfies ExportedHandler<Env>;
