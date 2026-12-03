@@ -8,7 +8,7 @@ export type SessionUser = { id: string; email: string | null; isDemo: boolean };
 export const REAL_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEMO_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 export const DEMO_TTL_MS = DEMO_SESSION_TTL_MS;
-export const SESSION_COOKIE = "webfy_session";
+export const SESSION_COOKIE = "__Host-webfy_session";
 
 function base64url(bytes: Uint8Array): string {
   let s = "";

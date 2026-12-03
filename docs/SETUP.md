@@ -160,7 +160,7 @@ Copy that address. Now open `apps/api/wrangler.toml` again and in `[env.producti
 pnpm --filter api exec wrangler deploy --env production
 ```
 
-Important: `ROOT_DOMAIN` must never be `webfy.localhost` in production. That value turns on a test-only route. Deploying with `--env production` always uses the safe production values from the file.
+Important: `ENABLE_TEST_ROUTES` must never be set in production. It turns on a test-only route (the production section of the file leaves it out). Deploying with `--env production` always uses the safe production values from the file.
 
 Check it: open `https://webfy-api.YOURNAME.workers.dev/health`. You should see `{"ok":true}`.
 

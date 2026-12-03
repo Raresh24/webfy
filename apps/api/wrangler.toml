@@ -11,6 +11,7 @@ migrations_dir = "migrations"
 [vars]
 ROOT_DOMAIN = "webfy.localhost"
 APP_ORIGIN = "http://localhost:5173"
+ENABLE_TEST_ROUTES = "1"
 
 # Secrets (set with `wrangler secret put`, or .dev.vars locally): ADMIN_TOKEN, TURNSTILE_SECRET
 
@@ -20,8 +21,8 @@ crons = ["17 * * * *"]
 # ---------------------------------------------------------------------------
 # Production (used by `wrangler deploy --env production`, see docs/SETUP.md)
 # Wrangler does NOT inherit bindings, vars or crons into env sections, so they
-# are repeated here. ROOT_DOMAIN must never be "webfy.localhost" in production
-# (that value switches on a test-only /health/echo route).
+# are repeated here. ENABLE_TEST_ROUTES must never be set in production
+# (it switches on a test-only /health/echo route).
 # ---------------------------------------------------------------------------
 [env.production]
 name = "webfy-api"

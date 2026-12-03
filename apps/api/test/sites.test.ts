@@ -18,9 +18,9 @@ async function realUser(): Promise<{ cookie: string; id: string }> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email: `sites${++counter}@x.com`, password: "password1", inviteCode: code }),
   });
-  const sid = /webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
+  const sid = /__Host-webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
   const { user } = (await res.json()) as { user: { id: string } };
-  return { cookie: `webfy_session=${sid}`, id: user.id };
+  return { cookie: `__Host-webfy_session=${sid}`, id: user.id };
 }
 
 async function demoUser(): Promise<{ cookie: string; id: string }> {
@@ -33,9 +33,9 @@ async function demoUser(): Promise<{ cookie: string; id: string }> {
     body: JSON.stringify({ turnstileToken: "tok" }),
   });
   vi.restoreAllMocks();
-  const sid = /webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
+  const sid = /__Host-webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
   const { user } = (await res.json()) as { user: { id: string } };
-  return { cookie: `webfy_session=${sid}`, id: user.id };
+  return { cookie: `__Host-webfy_session=${sid}`, id: user.id };
 }
 
 const api = (cookie: string, method: string, path: string, body?: unknown) =>

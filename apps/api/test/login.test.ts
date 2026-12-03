@@ -23,7 +23,7 @@ async function registerUser(email: string, password = "password1"): Promise<void
 }
 
 const login = (email: string, password: string) => call("/auth/login", json({ email, password }));
-const sidOf = (res: Response) => /webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
+const sidOf = (res: Response) => /__Host-webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
 const me = (cookie?: string) => call("/auth/me", cookie ? { headers: { cookie } } : undefined);
 
 describe("auth login/logout/me", () => {
@@ -69,7 +69,7 @@ describe("auth login/logout/me", () => {
   it("GET /auth/me returns the user with a valid cookie, 401 without", async () => {
     await registerUser("m1@x.com");
     const sid = sidOf(await login("m1@x.com", "password1"));
-    const ok = await me(`webfy_session=${sid}`);
+    const ok = await me(`__Host-webfy_session=${sid}`);
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { user: { email: string } }).user.email).toBe("m1@x.com");
     const none = await me();
@@ -80,14 +80,14 @@ describe("auth login/logout/me", () => {
   it("logout deletes the session, clears the cookie, and the cookie stops working", async () => {
     await registerUser("o1@x.com");
     const sid = sidOf(await login("o1@x.com", "password1"));
-    const out = await call("/auth/logout", { method: "POST", headers: { cookie: `webfy_session=${sid}` } });
+    const out = await call("/auth/logout", { method: "POST", headers: { cookie: `__Host-webfy_session=${sid}` } });
     expect(out.status).toBe(204);
     const set = out.headers.get("set-cookie")!;
     expect(set).toContain("Max-Age=0");
     expect(set).toContain("HttpOnly");
     expect(set).not.toContain("Domain=");
     expect(await env.DB.prepare("SELECT id FROM sessions WHERE id = ?").bind(sid).first()).toBeNull();
-    expect((await me(`webfy_session=${sid}`)).status).toBe(401);
+    expect((await me(`__Host-webfy_session=${sid}`)).status).toBe(401);
   });
 
   it("logout is idempotent without a session", async () => {
@@ -97,7 +97,7 @@ describe("auth login/logout/me", () => {
   });
 
   it("garbage cookie gives 401, not 500", async () => {
-    for (const c of ["webfy_session=garbage", "webfy_session=", "webfy_session=%E0%A4%A"]) {
+    for (const c of ["__Host-webfy_session=garbage", "__Host-webfy_session=", "__Host-webfy_session=%E0%A4%A"]) {
       const res = await me(c);
       expect(res.status).toBe(401);
       expect(await res.json()).toEqual({ error: "unauthorized" });
@@ -108,7 +108,7 @@ describe("auth login/logout/me", () => {
     await registerUser("e1@x.com");
     const sid = sidOf(await login("e1@x.com", "password1"));
     await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").bind(Date.now() - 1000, sid).run();
-    expect((await me(`webfy_session=${sid}`)).status).toBe(401);
+    expect((await me(`__Host-webfy_session=${sid}`)).status).toBe(401);
   });
 
   it("rejects a session whose user has expired", async () => {
@@ -117,6 +117,6 @@ describe("auth login/logout/me", () => {
     ).bind(Date.now() - 5000, Date.now() - 1000).run();
     await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('s-demo2', 'demo2', ?)")
       .bind(Date.now() + 100000).run();
-    expect((await me("webfy_session=s-demo2")).status).toBe(401);
+    expect((await me("__Host-webfy_session=s-demo2")).status).toBe(401);
   });
 });

@@ -44,7 +44,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // Test-only route, available only in the local/test environment.
 app.post("/health/echo", async (c) => {
-  if (c.env.ROOT_DOMAIN !== "webfy.localhost") return c.notFound();
+  if (c.env.ENABLE_TEST_ROUTES !== "1") return c.notFound();
   return c.json(await c.req.json());
 });
 

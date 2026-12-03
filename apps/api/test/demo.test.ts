@@ -50,8 +50,8 @@ describe("POST /auth/demo", () => {
       .first<{ expires_at: number }>();
     expect(sess!.expires_at).toBe(body.expiresAt);
 
-    const sid = /webfy_session=([^;]+)/.exec(cookie)![1]!;
-    const me = await call("/auth/me", { headers: { cookie: `webfy_session=${sid}` } });
+    const sid = /__Host-webfy_session=([^;]+)/.exec(cookie)![1]!;
+    const me = await call("/auth/me", { headers: { cookie: `__Host-webfy_session=${sid}` } });
     expect(me.status).toBe(200);
     expect(((await me.json()) as { user: { isDemo: boolean } }).user.isDemo).toBe(true);
 
@@ -128,7 +128,7 @@ describe("cleanupExpiredDemos", () => {
     mockSiteverify(true);
     const res = await startDemo("10.1.1.1");
     const { user } = (await res.json()) as { user: { id: string } };
-    const sid = /webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
+    const sid = /__Host-webfy_session=([^;]+)/.exec(res.headers.get("set-cookie")!)![1]!;
     const now = Date.now();
 
     await env.DB.prepare(
@@ -147,7 +147,7 @@ describe("cleanupExpiredDemos", () => {
     await env.DB.prepare("INSERT INTO demo_starts (ip, at) VALUES ('old-ip', ?)").bind(now - 3_700_000).run();
 
     await env.DB.prepare("UPDATE users SET expires_at = ? WHERE id = ?").bind(now - 1000, user.id).run();
-    expect((await call("/auth/me", { headers: { cookie: `webfy_session=${sid}` } })).status).toBe(401);
+    expect((await call("/auth/me", { headers: { cookie: `__Host-webfy_session=${sid}` } })).status).toBe(401);
 
     const result = await cleanupExpiredDemos(env, Date.now());
     expect(result).toEqual({ deletedUsers: 1 });
