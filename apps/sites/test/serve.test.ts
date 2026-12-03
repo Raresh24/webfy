@@ -78,13 +78,34 @@ describe("sites worker", () => {
     expect(await ok.text()).toBe("<h1>about</h1>");
     const r = await get("alice.webfy.localhost", "/about?x=1", { redirect: "manual" });
     expect(r.status).toBe(301);
-    expect(r.headers.get("location")).toBe("/about/?x=1");
+    expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/about/?x=1");
   });
 
   it("redirects uppercase paths to lowercase, keeping the query", async () => {
     const r = await get("alice.webfy.localhost", "/About/?a=B", { redirect: "manual" });
     expect(r.status).toBe(301);
-    expect(r.headers.get("location")).toBe("/about/?a=B");
+    expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/about/?a=B");
+  });
+
+  it("never redirects off-site (no protocol-relative Location)", async () => {
+    for (const p of ["//evil.com/x", "/%2Fevil.com/x", "//EVIL.com/X", "/\\evil.com/x"]) {
+      const r = await get("alice.webfy.localhost:8788", p + "?q=1", { redirect: "manual" });
+      expect(r.status, p).toBe(301);
+      const loc = r.headers.get("location")!;
+      expect(loc, p).toBe("http://alice.webfy.localhost:8788/evil.com/x/?q=1");
+    }
+  });
+
+  it("re-encodes ? and # in redirect paths", async () => {
+    const r = await get("alice.webfy.localhost", "/A%3Fb?k=v", { redirect: "manual" });
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/a%3Fb/?k=v");
+  });
+
+  it("treats a direct /404.html request as a 404", async () => {
+    const res = await get("alice.webfy.localhost", "/404.html");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("<h1>nope</h1>");
   });
 
   it("serves assets with immutable caching and a css content type", async () => {

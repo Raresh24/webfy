@@ -1,7 +1,6 @@
+import { RESERVED_SLUGS } from "@webfy/schema";
 import type { Env } from "./env";
 
-// Keep in sync with RESERVED_SLUGS in @webfy/schema (Plan 1).
-const RESERVED_SLUGS = ["app", "api", "www", "admin", "mail"];
 
 const CSP =
   "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
@@ -96,23 +95,30 @@ export default {
       return plain(400, "Bad request");
     }
 
-    const redirect = (to: string) =>
+    const lower = pathname.toLowerCase();
+    const segments = lower.split("/").filter((s) => s !== "");
+    const last = segments[segments.length - 1] ?? "";
+    const trailing = lower.endsWith("/");
+    const needsSlash = !trailing && segments.length > 0 && !last.includes(".");
+    // Redirect targets are absolute same-origin URLs built from re-encoded
+    // segments, so a leading "//" can never become a protocol-relative URL.
+    const redirect = () =>
       new Response(null, {
         status: 301,
-        headers: { Location: to + url.search },
+        headers: {
+          Location:
+            url.origin +
+            "/" +
+            segments.map(encodeURIComponent).join("/") +
+            (segments.length > 0 ? "/" : "") +
+            url.search,
+        },
       });
+    if (lower !== pathname || needsSlash) return redirect();
 
-    const lower = pathname.toLowerCase();
-    if (lower !== pathname) return redirect(encodeURI(lower));
-    pathname = lower;
-
-    const segments = pathname.split("/").filter((s) => s !== "");
-    const last = segments[segments.length - 1] ?? "";
     let path: string;
-    if (pathname.endsWith("/")) {
+    if (trailing || segments.length === 0) {
       path = [...segments, "index.html"].join("/");
-    } else if (!last.includes(".")) {
-      return redirect(encodeURI(pathname) + "/");
     } else {
       path = segments.join("/");
     }
@@ -121,7 +127,7 @@ export default {
     const isDemo = site.isDemo === 1;
     let status = 200;
     let key = prefix + path;
-    let obj = await env.SITES.get(key);
+    let obj = path === "404.html" ? null : await env.SITES.get(key);
     if (!obj) {
       status = 404;
       path = "404.html";

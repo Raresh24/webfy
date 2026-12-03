@@ -83,6 +83,10 @@ importers:
         version: 4.1.12(jsdom@26.1.0)(vite@7.3.8)
 
   apps/sites:
+    dependencies:
+      '@webfy/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: ^1.10.0
