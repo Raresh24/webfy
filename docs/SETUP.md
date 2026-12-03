@@ -4,7 +4,7 @@ This guide gets Webfy running on your Mac, then on your own free Cloudflare acco
 
 You will use the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter). Lines that look like code are typed there, then you press Enter.
 
-> **Known limitation until the domain is bought: do not register on the deployed editor yet.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not keep the login cookie between them. If you register there anyway, the account is created and the invite code is used up, but you are never logged in, and logging in afterwards loops back to the login page. The real fix comes with the bought domain (`app.` and `api.` of the same domain) in Plan 2. Until then, deploying only proves two things: the API answers on `/health`, and the editor page loads. Everything (including login) works fully on your own Mac in Part 1.
+> **Known limitation until the domain is bought: do not register on the deployed editor yet.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not keep the login cookie between them. If you register there anyway, the account is created and the invite code is used up, but you are never logged in, and logging in afterwards loops back to the login page. The real fix comes with the bought domain (`app.` and `api.` of the same domain). Until then, deploying only proves two things: the API answers on `/health`, and the editor page loads. Everything (including login) works fully on your own Mac in Part 1.
 
 ---
 
@@ -57,16 +57,16 @@ Nothing is printed. That is normal. The admin password for local use is `dev-adm
 ### 5. Create the local database
 
 ```
-pnpm --filter api exec wrangler d1 migrations apply DB --local
+pnpm --filter api exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state
 ```
-It asks "About to apply 1 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with `0001_init.sql` and a green check mark.
+The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 2 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with the migration files and a green check mark.
 
 ### 6. Start everything
 
 ```
 pnpm dev
 ```
-You should see two things start: the API on `http://localhost:8787` and the editor on `http://localhost:5173`. Leave this Terminal window open. Open http://localhost:5173 in your browser. You should see the Webfy editor.
+You should see three things start: the API on `http://localhost:8787`, the sites server on `http://localhost:8788` and the editor on `http://localhost:5173`. Leave this Terminal window open. Open http://localhost:5173 in your browser. You should see the Webfy editor.
 
 Check the API: open http://localhost:8787/health. You should see `{"ok":true}`.
 
@@ -79,6 +79,13 @@ curl -X POST http://localhost:8787/admin/invites -H "Authorization: Bearer dev-a
 You should see something like `{"codes":["K7P3XQ9M2D"]}`. That code is your invite. For several at once, add `-H "Content-Type: application/json" -d '{"count":5}'` (up to 20).
 
 Now go to http://localhost:5173, choose to register, and use the code.
+
+### 8. Publish your first site
+
+1. In the editor, create a site (for example name `Cafe`, address `cafe`).
+2. Click **Publish** on the site. After a moment a link appears under the site name.
+3. Open `http://cafe.webfy.localhost:8788` (replace `cafe` with your address) in **Chrome**. You should see the starter site with its menu bar and the big top section. Chrome opens `*.localhost` addresses on your own Mac automatically. Safari and Firefox may not, so use Chrome.
+4. Change nothing and click **Publish** again, then open **Versions** under the site. You should see two entries (the newest marked **Live**); click **Restore** on the older one to go back to it.
 
 Stop the servers any time with Ctrl+C in the first window.
 
@@ -121,7 +128,15 @@ If Wrangler asks to add the database to your config automatically, say **no**.
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 ```
-Type `y` when asked. You should see `0001_init.sql` with a green check mark.
+Type `y` when asked. You should see `0001_init.sql` and `0002_deploys.sql` with green check marks. (If you set things up with Plan 1 earlier and only `0002_deploys.sql` is new, see "Upgrading from Plan 1" below.)
+
+### 4b. Create the file storage for published sites
+
+Published sites are stored in a Cloudflare R2 bucket. Create it once:
+```
+pnpm --filter api exec wrangler r2 bucket create webfy-sites
+```
+You should see "Created bucket 'webfy-sites'". If Cloudflare asks you to enable R2 first, follow the link, click through (the free plan is enough; a card may be requested for verification but you are not charged within the free limits).
 
 ### 5. Create the Turnstile widget (the bot check)
 
@@ -155,12 +170,9 @@ The first time, Wrangler may ask you to pick a `workers.dev` subdomain name. Cho
 ```
 https://webfy-api.YOURNAME.workers.dev
 ```
-Copy that address. Now open `apps/api/wrangler.toml` again and in `[env.production.vars]` replace `YOUR-SUBDOMAIN` in `ROOT_DOMAIN` so it matches, for example `webfy-api.YOURNAME.workers.dev` (no `https://`). Save and deploy once more:
-```
-pnpm --filter api exec wrangler deploy --env production
-```
+Copy that address. You will need it in step 9 as `VITE_API_URL`.
 
-Important: `ROOT_DOMAIN` must never be `webfy.localhost` in production. That value turns on a test-only route. Deploying with `--env production` always uses the safe production values from the file.
+Important: `ENABLE_TEST_ROUTES` must never be set in production. It turns on a test-only route (the production section of the file leaves it out). Deploying with `--env production` always uses the safe production values from the file.
 
 Check it: open `https://webfy-api.YOURNAME.workers.dev/health`. You should see `{"ok":true}`.
 
@@ -183,6 +195,20 @@ pnpm --filter api exec wrangler pages deploy ../editor/dist --project-name webfy
 ```
 The build should end with "built in ...s". The deploy should end with a `https://....pages.dev` address. Open it. You should see the Webfy editor.
 
+### 9b. Deploy the sites server
+
+This is the small Worker that serves the published sites from the bucket:
+```
+pnpm --filter sites exec wrangler deploy --env production
+```
+You should see a line ending in `workers.dev`. Make sure `database_id` in the `[env.production]` part of `apps/sites/wrangler.toml` is your real D1 id (the same one as for the API).
+
+The sites Worker reads `ROOT_DOMAIN` from `[env.production.vars]` in `apps/sites/wrangler.toml`. It must be your real root domain without `https://` (for example `webfy.app`; the placeholder is `webfy.example.com`). A site is served only when its address is `{slug}.ROOT_DOMAIN`, so until you set it, nothing is served in production. Deploy the sites Worker again after changing it.
+
+Then tell the API how published addresses look. In `apps/api/wrangler.toml`, under `[env.production.vars]`, set `SITES_URL_TEMPLATE` (for example `https://{slug}.YOUR-DOMAIN`) and deploy the API again (step 7).
+
+Note: serving sites on `https://{slug}.YOUR-DOMAIN` needs the domain you buy later. Until then published sites can only be viewed on your Mac (Part 1). The domain step, including the wildcard route `*.YOUR-DOMAIN/*` for the sites Worker, happens with Claude once the domain exists.
+
 ### 10. Create an invite in production
 
 ```
@@ -202,9 +228,27 @@ Log in once and look at the CPU time shown for the request. If requests fail wit
 
 ---
 
+## Upgrading from Plan 1
+
+Do this if you already ran Webfy from the Plan 1 code and now pull Plan 2.
+
+**Production.** Order matters:
+1. Apply the new migration **first**:
+   ```
+   pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+   ```
+   It lists `0002_deploys.sql`. Type `y`.
+2. Create the file storage if you have not (Part 2, step 4b).
+3. **Only then** deploy the API (Part 2, step 7). If you deploy the API before the migration, the dashboard returns a 500 error because the new code reads tables that do not exist yet.
+4. Deploy the sites Worker (Part 2, step 9b).
+
+**Local.** The commands in Part 1 now store the local database in `.wrangler/state` at the project root (`--persist-to ../../.wrangler/state`) so the API and the sites server share it. That is a new, **empty** database, so your old local accounts and sites are not in it. Run the migration step again (Part 1, step 5), start `pnpm dev`, create a new invite (Part 1, step 7) and register again.
+
+---
+
 ## When the domain is bought
 
-(Placeholder. This section will be filled in with Plan 2: connect `app.` and `api.` of the new domain, update `ROOT_DOMAIN` and `APP_ORIGIN`, and the login limitation goes away.)
+The domain is not bought yet. When it is, Claude does these with you: connect `app.` and `api.` of the new domain (the login limitation at the top then goes away), set `APP_ORIGIN` and `SITES_URL_TEMPLATE` in `apps/api/wrangler.toml`, set `ROOT_DOMAIN` in `apps/sites/wrangler.toml`, and add the wildcard route `*.YOUR-DOMAIN/*` for the sites Worker.
 
 ---
 
@@ -218,7 +262,7 @@ Log in once and look at the CPU time shown for the request. If requests fail wit
 
 **Wrangler says you are not logged in, or "Authentication error".** Run `pnpm --filter api exec wrangler login` again.
 
-**`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2 step 4.
+**`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local --persist-to ../../.wrangler/state` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2 step 4 (see also "Upgrading from Plan 1").
 
 **`/health` shows an error page on workers.dev.** Check that `database_id` in `[env.production]` is your real id and that you deployed with `--env production`. Run `pnpm --filter api exec wrangler tail --env production` to watch live errors, then reload the page.
 

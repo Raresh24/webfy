@@ -5,6 +5,9 @@ const MESSAGES: Record<string, string> = {
   slug_taken: "That address is taken.",
   too_many_demos: "Too many demos from your network. Try again in an hour.",
   captcha_failed: "Verification failed. Please try again.",
+  too_many_publishes: "You've published a lot in the last hour. Try again a bit later.",
+  invalid_site: "This site has problems that block publishing.",
+  publish_failed: "Publishing failed. Your live site wasn't changed. Please try again.",
 };
 
 // `overrides` lets a form give its own wording for generic codes (e.g. invalid_request).

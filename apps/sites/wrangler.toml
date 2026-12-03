@@ -1,0 +1,38 @@
+name = "webfy-sites-dev"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+# Same D1 database as the API worker (shared migrations live in apps/api/migrations)
+[[d1_databases]]
+binding = "DB"
+database_name = "webfy"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../api/migrations"
+
+[[r2_buckets]]
+binding = "SITES"
+bucket_name = "webfy-sites"
+
+[vars]
+ROOT_DOMAIN = "webfy.localhost"
+
+# ---------------------------------------------------------------------------
+# Production (wrangler deploy --env production). Bindings and vars are not
+# inherited into env sections, so they are repeated here.
+# Route (add once the domain exists): pattern "*.ROOT_DOMAIN/*"
+# ---------------------------------------------------------------------------
+[env.production]
+name = "webfy-sites"
+
+[env.production.vars]
+ROOT_DOMAIN = "webfy.example.com"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "webfy"
+database_id = "PASTE-YOUR-D1-ID-HERE"
+migrations_dir = "../api/migrations"
+
+[[env.production.r2_buckets]]
+binding = "SITES"
+bucket_name = "webfy-sites"

@@ -22,6 +22,20 @@ describe("api skeleton", () => {
     expect(await res.json()).toEqual({ error: "invalid_request" });
   });
 
+  it("echo route is 404 unless ENABLE_TEST_ROUTES is \"1\", even on webfy.localhost", async () => {
+    const off = { ...env, ENABLE_TEST_ROUTES: undefined };
+    const res = await worker.fetch(
+      new Request("http://localhost/health/echo", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+      off,
+      {} as ExecutionContext,
+    );
+    expect(res.status).toBe(404);
+  });
+
   it("unknown route returns 404 not_found", async () => {
     const res = await call("/nope");
     expect(res.status).toBe(404);

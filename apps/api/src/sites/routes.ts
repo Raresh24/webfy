@@ -1,12 +1,21 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { SiteDocumentSchema, SiteNameSchema, createEmptySite, validateSlug } from "@webfy/schema";
+import { SiteDocumentSchema, SiteNameSchema, createStarterSite, validateSlug } from "@webfy/schema";
 import type { SiteDocument } from "@webfy/schema";
-import type { AppEnv } from "../env";
+import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
 import { requireUser } from "../auth/session";
+import { publish } from "../publish/routes";
+import { deletePrefix, siteUrl } from "../publish/storage";
 
-export type SiteSummary = { id: string; slug: string; name: string; updatedAt: number };
+export type SiteSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  updatedAt: number;
+  url: string;
+  publishedAt: number | null;
+};
 
 type SiteRow = {
   id: string;
@@ -14,6 +23,7 @@ type SiteRow = {
   name: string;
   document: string;
   updated_at: number;
+  published_at?: number | null;
 };
 
 const createSchema = z.object({
@@ -26,11 +36,13 @@ const updateSchema = z.object({
   baseUpdatedAt: z.number().int(),
 });
 
-const summary = (r: SiteRow): SiteSummary => ({
+const summary = (env: Env, r: SiteRow): SiteSummary => ({
   id: r.id,
   slug: r.slug,
   name: r.name,
   updatedAt: r.updated_at,
+  url: siteUrl(env, r.slug),
+  publishedAt: r.published_at ?? null,
 });
 
 const isUniqueViolation = (e: unknown): boolean =>
@@ -59,7 +71,7 @@ sites.post("/", async (c) => {
 
   const id = crypto.randomUUID();
   const now = Date.now();
-  const document = createEmptySite(name);
+  const document = createStarterSite(name);
   try {
     await c.env.DB.prepare(
       "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -70,27 +82,27 @@ sites.post("/", async (c) => {
     if (isUniqueViolation(e)) throw new HttpError(409, "slug_taken");
     throw e;
   }
-  return c.json({ site: { id, slug, name, updatedAt: now, document } }, 201);
+  return c.json({ site: { ...summary(c.env, { id, slug, name, document: "", updated_at: now }), document } }, 201);
 });
 
 sites.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
-    "SELECT id, slug, name, updated_at FROM sites WHERE owner_id = ? ORDER BY updated_at DESC, created_at DESC, id",
+    "SELECT s.id, s.slug, s.name, s.updated_at, d.created_at AS published_at FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.owner_id = ? ORDER BY s.updated_at DESC, s.created_at DESC, s.id",
   )
     .bind(c.var.user!.id)
     .all<SiteRow>();
-  return c.json({ sites: results.map(summary) });
+  return c.json({ sites: results.map((r) => summary(c.env, r)) });
 });
 
 sites.get("/:id", async (c) => {
   const row = await c.env.DB.prepare(
-    "SELECT id, slug, name, document, updated_at FROM sites WHERE id = ? AND owner_id = ?",
+    "SELECT s.id, s.slug, s.name, s.document, s.updated_at, d.created_at AS published_at FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.id = ? AND s.owner_id = ?",
   )
     .bind(c.req.param("id"), c.var.user!.id)
     .first<SiteRow>();
   if (!row) throw new HttpError(404, "not_found");
   const document = JSON.parse(row.document) as SiteDocument;
-  return c.json({ site: { ...summary(row), document } });
+  return c.json({ site: { ...summary(c.env, row), document } });
 });
 
 sites.put("/:id", async (c) => {
@@ -113,9 +125,20 @@ sites.put("/:id", async (c) => {
 });
 
 sites.delete("/:id", async (c) => {
-  const res = await c.env.DB.prepare("DELETE FROM sites WHERE id = ? AND owner_id = ?")
-    .bind(c.req.param("id"), c.var.user!.id)
-    .run();
-  if (res.meta.changes === 0) throw new HttpError(404, "not_found");
+  const id = c.req.param("id");
+  const userId = c.var.user!.id;
+  const owned = await c.env.DB.prepare("SELECT 1 AS x FROM sites WHERE id = ? AND owner_id = ?")
+    .bind(id, userId)
+    .first();
+  if (!owned) throw new HttpError(404, "not_found");
+  // Objects first: if this fails the site row remains and the delete can be retried.
+  await deletePrefix(c.env.SITES, `sites/${id}/`);
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM deploys WHERE site_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM sites WHERE id = ? AND owner_id = ?").bind(id, userId),
+  ]);
   return c.body(null, 204);
 });
+
+// Publish and deploy routes share this router so the session lookup runs once per request.
+sites.route("/", publish);

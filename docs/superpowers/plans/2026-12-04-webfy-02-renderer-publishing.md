@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing stack plus Cloudflare R2. Vitest 4.1 everywhere, with `@cloudflare/vitest-plugin` replacing the deprecated `@cloudflare/vitest-pool-workers`.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md`. Carry-over from Plan 1: `docs/superpowers/notes/plan-1-carryover.md`.
+**Spec:** `docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md`. Carry-over from Plan 1: `docs/superpowers/notes/carryover.md`.
 
 ## Global Constraints
 

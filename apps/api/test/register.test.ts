@@ -30,14 +30,14 @@ describe("POST /auth/register", () => {
     expect(body.user.email).toBe("a1@x.com");
     expect(body.user.isDemo).toBe(false);
     const cookie = res.headers.get("set-cookie")!;
-    expect(cookie).toContain("webfy_session=");
+    expect(cookie).toContain("__Host-webfy_session=");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
     expect(cookie).toContain("Path=/");
     expect(cookie).toContain("Max-Age=2592000");
     expect(cookie).not.toContain("Domain=");
-    const sid = /webfy_session=([^;]+)/.exec(cookie)![1]!;
+    const sid = /__Host-webfy_session=([^;]+)/.exec(cookie)![1]!;
     const s = await env.DB.prepare("SELECT user_id FROM sessions WHERE id = ?").bind(sid).first<{ user_id: string }>();
     expect(s?.user_id).toBe(body.user.id);
   });
