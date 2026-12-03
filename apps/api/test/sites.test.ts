@@ -75,10 +75,16 @@ describe("sites", () => {
   it("lists newest-updated first", async () => {
     const u = await realUser();
     const a = ((await (await api(u.cookie, "POST", "/sites", { name: "A", slug: "list-a" })).json()) as { site: Site }).site;
-    await api(u.cookie, "POST", "/sites", { name: "B", slug: "list-b" });
-    await api(u.cookie, "PUT", `/sites/${a.id}`, { document: a.document, baseUpdatedAt: a.updatedAt });
+    const b = ((await (await api(u.cookie, "POST", "/sites", { name: "B", slug: "list-b" })).json()) as { site: Site }).site;
+    const setUpdated = (id: string, at: number) =>
+      env.DB.prepare("UPDATE sites SET updated_at = ? WHERE id = ?").bind(at, id).run();
+    await setUpdated(a.id, 2_000_000_000_000);
+    await setUpdated(b.id, 1_000_000_000_000);
     const list = (await (await api(u.cookie, "GET", "/sites")).json()) as { sites: Site[] };
     expect(list.sites.map((s) => s.slug)).toEqual(["list-a", "list-b"]);
+    await setUpdated(b.id, 3_000_000_000_000);
+    const flipped = (await (await api(u.cookie, "GET", "/sites")).json()) as { sites: Site[] };
+    expect(flipped.sites.map((s) => s.slug)).toEqual(["list-b", "list-a"]);
   });
 
   it("rejects bad names and bad slugs with 400", async () => {

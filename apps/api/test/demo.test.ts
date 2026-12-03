@@ -72,11 +72,28 @@ describe("POST /auth/demo", () => {
     expect((await startDemo("10.0.0.2")).status).toBe(201);
   });
 
+  it.each([
+    ["fetch rejects", () => vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"))],
+    ["non-JSON body", () => vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("<html>oops</html>", { status: 200 }))],
+    ["HTTP 500", () => vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ success: true }), { status: 500 }))],
+  ])("fails closed with 403 captcha_failed when siteverify %s", async (_name, mock) => {
+    mock();
+    const res = await startDemo("10.0.0.7");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "captcha_failed" });
+  });
+
+  it("rejects an oversized turnstile token with 400", async () => {
+    const spy = mockSiteverify(true);
+    expect((await startDemo("10.0.0.8", { turnstileToken: "x".repeat(2049) })).status).toBe(400);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("rejects bad bodies with 400", async () => {
     mockSiteverify(true);
     expect((await startDemo("10.0.0.3", {})).status).toBe(400);
     expect((await startDemo("10.0.0.3", { turnstileToken: "" })).status).toBe(400);
-    const res = await call("/auth/demo", { method: "POST", body: "{nope" });
+    const res = await call("/auth/demo", { method: "POST", headers: { "content-type": "application/json" }, body: "{nope" });
     expect(res.status).toBe(400);
   });
 

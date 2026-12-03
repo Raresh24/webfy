@@ -23,9 +23,11 @@ export const PageSchema = z.object({
   sections: z.array(SectionSchema),
 });
 
+export const SiteNameSchema = z.string().trim().min(1).max(80);
+
 export const SiteDocumentSchema = z.object({
   version: z.literal(1),
-  name: z.string(),
+  name: SiteNameSchema,
   theme: ThemeSchema,
   pages: z.array(PageSchema).min(1).max(20),
 });

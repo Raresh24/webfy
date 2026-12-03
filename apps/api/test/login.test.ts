@@ -36,6 +36,9 @@ describe("auth login/logout/me", () => {
     expect(body.user.isDemo).toBe(false);
     const cookie = res.headers.get("set-cookie")!;
     expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("SameSite=Lax");
+    expect(cookie).toContain("Path=/");
     expect(cookie).toContain("Max-Age=2592000");
     expect(cookie).not.toContain("Domain=");
   });

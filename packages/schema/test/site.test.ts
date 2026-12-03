@@ -30,4 +30,12 @@ describe("SiteDocumentSchema", () => {
     };
     expect(SiteDocumentSchema.safeParse(doc).success).toBe(true);
   });
+  it("trims the name and rejects blank or over-80-char names", () => {
+    const ok = SiteDocumentSchema.parse({ ...createEmptySite("T"), name: "  Hi  " });
+    expect(ok.name).toBe("Hi");
+    expect(SiteDocumentSchema.safeParse({ ...createEmptySite("T"), name: "   " }).success).toBe(false);
+    expect(SiteDocumentSchema.safeParse({ ...createEmptySite("T"), name: "" }).success).toBe(false);
+    expect(SiteDocumentSchema.safeParse({ ...createEmptySite("T"), name: "x".repeat(81) }).success).toBe(false);
+    expect(SiteDocumentSchema.safeParse({ ...createEmptySite("T"), name: "x".repeat(80) }).success).toBe(true);
+  });
 });

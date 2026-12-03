@@ -34,11 +34,18 @@ describe("POST /auth/register", () => {
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
+    expect(cookie).toContain("Path=/");
     expect(cookie).toContain("Max-Age=2592000");
     expect(cookie).not.toContain("Domain=");
     const sid = /webfy_session=([^;]+)/.exec(cookie)![1]!;
     const s = await env.DB.prepare("SELECT user_id FROM sessions WHERE id = ?").bind(sid).first<{ user_id: string }>();
     expect(s?.user_id).toBe(body.user.id);
+  });
+
+  it("accepts an invite code typed in lowercase with surrounding spaces", async () => {
+    const code = await newCode();
+    const res = await register({ email: "f1@x.com", password: "password1", inviteCode: `  ${code.toLowerCase()} ` });
+    expect(res.status).toBe(201);
   });
 
   it("rejects a reused invite with 403 invalid_invite", async () => {
@@ -92,7 +99,7 @@ describe("POST /auth/register", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_request" });
     }
-    const bad = await call("/auth/register", { method: "POST", body: "{nope" });
+    const bad = await call("/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: "{nope" });
     expect(bad.status).toBe(400);
   });
 });

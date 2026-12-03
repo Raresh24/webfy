@@ -17,7 +17,7 @@ import {
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(8).max(200),
-  inviteCode: z.string().min(1).max(64),
+  inviteCode: z.string().trim().toUpperCase().min(1).max(64),
 });
 
 const loginSchema = z.object({
@@ -25,7 +25,7 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
-const demoSchema = z.object({ turnstileToken: z.string().min(1) });
+const demoSchema = z.object({ turnstileToken: z.string().min(1).max(2048) });
 
 const DEMO_STARTS_PER_HOUR = 3;
 const HOUR_MS = 60 * 60 * 1000;

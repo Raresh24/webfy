@@ -5,13 +5,31 @@ import { admin } from "./admin/routes";
 import { auth } from "./auth/routes";
 import { cleanupExpiredDemos } from "./cron/cleanup";
 import { sites } from "./sites/routes";
-import { onError, onNotFound } from "./errors";
+import { HttpError, onError, onNotFound } from "./errors";
 
 export const app = new Hono<AppEnv>();
 
 app.use("*", (c, next) =>
   cors({ origin: c.env.APP_ORIGIN, credentials: true })(c, next),
 );
+
+// Cross-site protection for state-changing requests. Requests without an Origin
+// header (curl, tests, same-origin non-browser clients) are allowed.
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+app.use("*", async (c, next) => {
+  if (SAFE_METHODS.has(c.req.method)) return next();
+  const origin = c.req.header("Origin");
+  if (origin !== undefined && origin !== c.env.APP_ORIGIN) {
+    throw new HttpError(403, "forbidden_origin");
+  }
+  if (c.req.raw.body !== null) {
+    const type = c.req.header("Content-Type") ?? "";
+    if (!type.toLowerCase().startsWith("application/json")) {
+      throw new HttpError(415, "unsupported_media_type");
+    }
+  }
+  return next();
+});
 
 app.onError(onError);
 app.notFound(onNotFound);

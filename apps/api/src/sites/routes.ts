@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { SiteDocumentSchema, createEmptySite, validateSlug } from "@webfy/schema";
+import { SiteDocumentSchema, SiteNameSchema, createEmptySite, validateSlug } from "@webfy/schema";
 import type { SiteDocument } from "@webfy/schema";
 import type { AppEnv } from "../env";
 import { HttpError } from "../errors";
@@ -17,7 +17,7 @@ type SiteRow = {
 };
 
 const createSchema = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: SiteNameSchema,
   slug: z.string().optional(),
 });
 
@@ -75,7 +75,7 @@ sites.post("/", async (c) => {
 
 sites.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
-    "SELECT id, slug, name, updated_at FROM sites WHERE owner_id = ? ORDER BY updated_at DESC",
+    "SELECT id, slug, name, updated_at FROM sites WHERE owner_id = ? ORDER BY updated_at DESC, created_at DESC, id",
   )
     .bind(c.var.user!.id)
     .all<SiteRow>();
