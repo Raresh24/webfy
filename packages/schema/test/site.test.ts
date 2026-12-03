@@ -19,8 +19,28 @@ describe("SiteDocumentSchema", () => {
   });
   it("rejects more than 20 pages", () => {
     const s = createEmptySite("T");
-    const bad = { ...s, pages: Array.from({ length: 21 }, () => s.pages[0]) };
-    expect(SiteDocumentSchema.safeParse(bad).success).toBe(false);
+    const mk = (n: number) => ({
+      ...s,
+      pages: Array.from({ length: n }, (_, i) => ({ ...s.pages[0]!, id: `p${i}`, slug: i === 0 ? "" : `s${i}` })),
+    });
+    expect(SiteDocumentSchema.safeParse(mk(20)).success).toBe(true);
+    const r = SiteDocumentSchema.safeParse(mk(21));
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues.some((i) => i.code === "too_big")).toBe(true);
+  });
+  it("rejects duplicate section ids across the site", () => {
+    const s = createEmptySite("T");
+    const sec = (id: string) => ({ id, type: "text", variant: "single", props: {} });
+    const page = (id: string, slug: string, ids: string[]) => ({ ...s.pages[0]!, id, slug, sections: ids.map(sec) });
+    const bad = { ...s, pages: [page("p0", "", ["a", "b"]), page("p1", "x", ["c", "a"])] };
+    const r = SiteDocumentSchema.safeParse(bad);
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      const i = r.error.issues.find((x) => x.message === "Duplicate section id");
+      expect(i?.path).toEqual(["pages", 1, "sections", 1, "id"]);
+    }
+    const ok = { ...s, pages: [page("p0", "", ["a"]), page("p1", "x", ["b"])] };
+    expect(SiteDocumentSchema.safeParse(ok).success).toBe(true);
   });
   it("accepts unknown section type", () => {
     const s = createEmptySite("T");

@@ -1,6 +1,6 @@
 import { NAVBAR_CSS } from "../css";
 import { z } from "zod";
-import { escapeHtml } from "../escape";
+import { escapeAttr, escapeHtml } from "../escape";
 import type { RenderContext, SectionDefinition } from "../types";
 import { buttonHtml, LinkSchema, linkHtml, rootAttrs, type Link } from "./shared";
 
@@ -29,7 +29,7 @@ export const navbar: SectionDefinition<NavbarProps> = {
   propsSchema: navbarProps,
   render(props, variant, ctx) {
     const links = resolveLinks(props, ctx);
-    const brand = `<a class="wf-navbar__brand" href="${ctx.hrefFor("")}">${escapeHtml(props.brand)}</a>`;
+    const brand = `<a class="wf-navbar__brand" href="${escapeAttr(ctx.hrefFor(""))}">${escapeHtml(props.brand)}</a>`;
     const desktop = links.length
       ? `<nav class="wf-navbar__nav" aria-label="Main">${list(links, ctx, "wf-navbar__links")}</nav>`
       : "";

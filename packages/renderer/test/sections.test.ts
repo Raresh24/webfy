@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite, type Section, type SiteDocument } from "@webfy/schema";
+import { renderRichText } from "../src/inline";
 import { SECTION_TYPES, renderSection, RenderError, makeRenderContext, type RenderContext } from "../src/index";
 
 const site: SiteDocument = createStarterSite("Acme");
@@ -68,6 +69,11 @@ describe("starter site", () => {
 });
 
 describe("navbar", () => {
+  it("escapes the brand href", () => {
+    const evil = { ...ctx, hrefFor: () => '/"><x' } as RenderContext;
+    const html = renderSection(sec("navbar", "simple", { brand: "b", links: [] }), evil);
+    expect(html).toContain('class="wf-navbar__brand" href="/&quot;&gt;&lt;x"');
+  });
   it("uses <details> for the mobile menu", () => {
     const html = renderSection(home.sections[0]!, ctx);
     expect(html).toContain("<details");
@@ -146,6 +152,19 @@ describe("text", () => {
     const html = renderSection(sec("text", "single", { body: "<script>alert(1)</script> **<b>**" }), ctx);
     expect(html).not.toContain("<script");
     expect(html).toContain("<strong>&lt;b&gt;</strong>");
+  });
+  it("renders pathological input in linear time", () => {
+    for (const unit of ["**a ", "[a ", "[a](x", "*a "]) {
+      const body = unit.repeat(Math.ceil(40_000 / unit.length));
+      const t0 = performance.now();
+      renderRichText(body);
+      expect(performance.now() - t0, unit).toBeLessThan(100);
+    }
+  });
+  it("rejects bodies over 10,000 characters", () => {
+    const def = SECTION_TYPES["text"]!;
+    expect(def.propsSchema.safeParse({ ...def.defaultProps, body: "x".repeat(10_001) }).success).toBe(false);
+    expect(def.propsSchema.safeParse({ ...def.defaultProps, body: "x".repeat(10_000) }).success).toBe(true);
   });
   it("leaves unmatched markers alone", () => {
     const html = renderSection(sec("text", "single", { body: "2 * 3 = 6 and **open" }), ctx);

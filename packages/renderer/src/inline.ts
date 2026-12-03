@@ -1,7 +1,9 @@
 import { escapeHtml, hrefAttr } from "./escape";
 
 // [label](url) | **bold** | *italic* — markers must hug non-space text, as in Markdown.
-const TOKEN = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|\*(?=\S)([^*\n]+?)(?<=\S)\*/;
+// Every body excludes the characters that start another token, so a failed match
+// stops at the next marker instead of scanning to the end (keeps parsing linear).
+const TOKEN = /\[([^[\]\n]+)\]\(([^()\s]+)\)|\*\*(?=\S)((?:[^*]|\*(?!\*))+?)(?<=\S)\*\*|\*(?=\S)([^*\n]+?)(?<=\S)\*/;
 
 function text(s: string): string {
   return escapeHtml(s).replace(/\n/g, "<br>");

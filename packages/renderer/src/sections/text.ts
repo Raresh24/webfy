@@ -7,7 +7,7 @@ import { rootAttrs } from "./shared";
 
 export const textProps = z.object({
   heading: z.string().optional(),
-  body: z.string(),
+  body: z.string().max(10_000),
 });
 export type TextProps = z.infer<typeof textProps>;
 

@@ -37,8 +37,15 @@ export const SiteDocumentSchema = z
   })
   .superRefine((doc, ctx) => {
     const seen = new Set<string>();
+    const sectionIds = new Set<string>();
     let homeCount = 0;
     doc.pages.forEach((page, i) => {
+      page.sections.forEach((section, j) => {
+        if (sectionIds.has(section.id)) {
+          ctx.addIssue({ code: "custom", message: "Duplicate section id", path: ["pages", i, "sections", j, "id"] });
+        }
+        sectionIds.add(section.id);
+      });
       const issue = (message: string) => ctx.addIssue({ code: "custom", message, path: ["pages", i, "slug"] });
       if (page.slug === "") {
         homeCount += 1;
