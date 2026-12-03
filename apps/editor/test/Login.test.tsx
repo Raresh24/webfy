@@ -1,0 +1,29 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/lib/api", async (orig) => {
+  const actual = await orig<typeof import("../src/lib/api")>();
+  return { ...actual, api: { login: vi.fn() } };
+});
+
+import { ApiError, api } from "../src/lib/api";
+import Login from "../src/pages/Login";
+
+describe("Login page", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows an error after a failed submit", async () => {
+    vi.mocked(api.login).mockRejectedValue(new ApiError(401, "invalid_credentials"));
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
+    await userEvent.type(screen.getByLabelText("Password"), "wrongpass");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong email or password.");
+  });
+});
