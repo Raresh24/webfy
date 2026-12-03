@@ -4,7 +4,7 @@ This guide gets Webfy running on your Mac, then on your own free Cloudflare acco
 
 You will use the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter). Lines that look like code are typed there, then you press Enter.
 
-> **Known limitation until the domain is bought.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not send the login cookie between them. **Login and registration on the deployed version will not fully work yet.** They work once both live under one bought domain (`app.` and `api.` of the same domain). Until then, deploying only proves two things: it builds, and `/health` answers. Everything (including login) works fully on your own Mac in Part 1.
+> **Known limitation until the domain is bought: do not register on the deployed editor yet.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not keep the login cookie between them. If you register there anyway, the account is created and the invite code is used up, but you are never logged in, and logging in afterwards loops back to the login page. The real fix comes with the bought domain (`app.` and `api.` of the same domain) in Plan 2. Until then, deploying only proves two things: the API answers on `/health`, and the editor page loads. Everything (including login) works fully on your own Mac in Part 1.
 
 ---
 
@@ -82,6 +82,8 @@ Now go to http://localhost:5173, choose to register, and use the code.
 
 Stop the servers any time with Ctrl+C in the first window.
 
+For local development use Chrome (the browser this was tested in: register, create a site, reload, log out all work on `http://localhost`). Safari has not been tested; if login does not stick in Safari, switch to Chrome or Firefox rather than changing any code.
+
 ---
 
 ## Part 2: Deploy to Cloudflare
@@ -121,7 +123,16 @@ pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 ```
 Type `y` when asked. You should see `0001_init.sql` with a green check mark.
 
-### 5. Set the secrets
+### 5. Create the Turnstile widget (the bot check)
+
+1. In the dashboard, click **Turnstile** in the left menu, then **Add widget**.
+2. Name: `webfy`. Under **Hostnames** add `webfy-editor.pages.dev` (if you later find the Pages name was taken, use the real one). You can also add `localhost`.
+3. Widget mode: **Managed**. Click **Create**.
+4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere.
+
+Keep both keys handy. You will paste the **Secret Key** in step 6 and use the **Site Key** in step 9.
+
+### 6. Set the secrets
 
 **ADMIN_TOKEN** is your admin password for creating invites. Make up a long random one (you can generate one with `openssl rand -hex 24`) and keep it somewhere safe, such as a password manager.
 
@@ -130,19 +141,10 @@ pnpm --filter api exec wrangler secret put ADMIN_TOKEN --env production
 ```
 Paste the value when asked (nothing shows as you paste) and press Enter. If it asks "There doesn't seem to be a Worker called webfy-api. Do you want to create one?", answer `y`. You should see "Success! Uploaded secret ADMIN_TOKEN".
 
-**TURNSTILE_SECRET** comes from Cloudflare in the next step. Do step 6 first, then:
+**TURNSTILE_SECRET** is the Secret Key from the Turnstile widget you just created in step 5:
 ```
 pnpm --filter api exec wrangler secret put TURNSTILE_SECRET --env production
 ```
-
-### 6. Create the Turnstile widget (the bot check)
-
-1. In the dashboard, click **Turnstile** in the left menu, then **Add widget**.
-2. Name: `webfy`. Under **Hostnames** add `webfy-editor.pages.dev` (if you later find the Pages name was taken, use the real one). You can also add `localhost`.
-3. Widget mode: **Managed**. Click **Create**.
-4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere.
-
-Now run the `TURNSTILE_SECRET` command from step 5 and paste the **Secret Key**. You will use the **Site Key** in step 9.
 
 ### 7. Deploy the API
 
@@ -186,7 +188,17 @@ The build should end with "built in ...s". The deploy should end with a `https:/
 ```
 curl -X POST https://webfy-api.YOURNAME.workers.dev/admin/invites -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
 ```
-You should see `{"codes":["..."]}`. Remember the limitation at the top: registering on the deployed editor will not fully work until the domain exists.
+You should see `{"codes":["..."]}`. Do not use the code to register on the deployed editor yet (see the known limitation at the top).
+
+**You are done with Part 2 when:** `https://webfy-api.YOURNAME.workers.dev/health` returns `{"ok":true}` and the editor page on `pages.dev` loads.
+
+### Before going live: check CPU time
+
+Passwords are hashed with PBKDF2 (100,000 rounds), which is CPU-heavy, and the free Workers plan has a small CPU limit per request. When the domain exists and you do your first real login in production, watch it live:
+```
+pnpm --filter api exec wrangler tail --env production
+```
+Log in once and look at the CPU time shown for the request. If requests fail with **error 1102 (Worker exceeded CPU time limit)**, the fix is the Workers Paid plan ($5/month). Do **not** lower the number of PBKDF2 rounds to make it fit.
 
 ---
 
