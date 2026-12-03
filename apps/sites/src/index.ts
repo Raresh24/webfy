@@ -37,6 +37,8 @@ function slugFromHost(hostHeader: string, rootDomain: string): string | null {
   return label;
 }
 
+const hasBody = (o: R2Object | R2ObjectBody): o is R2ObjectBody => "body" in o;
+
 function contentType(key: string, obj: R2Object): string {
   const meta = obj.httpMetadata?.contentType;
   if (meta) return meta;
@@ -71,9 +73,9 @@ export default {
     }
 
     const site = await env.DB.prepare(
-      "SELECT s.id AS id, s.active_deploy_id AS deployId, u.is_demo AS isDemo FROM sites s JOIN users u ON u.id = s.owner_id WHERE s.slug = ?",
+      "SELECT s.id AS id, s.active_deploy_id AS deployId, u.is_demo AS isDemo FROM sites s JOIN users u ON u.id = s.owner_id WHERE s.slug = ? AND (u.is_demo = 0 OR u.expires_at > ?)",
     )
-      .bind(slug)
+      .bind(slug, Date.now())
       .first<{ id: string; deployId: string | null; isDemo: number }>();
     if (!site || !site.deployId) {
       return new Response(request.method === "HEAD" ? null : NOT_PUBLISHED, {
@@ -127,12 +129,15 @@ export default {
     const isDemo = site.isDemo === 1;
     let status = 200;
     let key = prefix + path;
-    let obj = path === "404.html" ? null : await env.SITES.get(key);
+    const isHead = request.method === "HEAD";
+    // HEAD only needs metadata: head() never opens a body stream.
+    const load = (k: string): Promise<R2Object | R2ObjectBody | null> => (isHead ? env.SITES.head(k) : env.SITES.get(k));
+    let obj = path === "404.html" ? null : await load(key);
     if (!obj) {
       status = 404;
       path = "404.html";
       key = prefix + path;
-      obj = await env.SITES.get(key);
+      obj = await load(key);
       if (!obj) {
         return new Response(request.method === "HEAD" ? null : "Not found", {
           status: 404,
@@ -148,11 +153,11 @@ export default {
     if (status === 200) {
       const inm = request.headers.get("If-None-Match");
       if (inm && inm.split(",").some((t) => t.trim() === obj.httpEtag || t.trim() === `W/${obj.httpEtag}`)) {
-        obj.body.cancel();
+        if (hasBody(obj)) obj.body.cancel();
         return new Response(null, { status: 304, headers });
       }
     }
-    return new Response(request.method === "HEAD" ? null : obj.body, {
+    return new Response(hasBody(obj) && !isHead ? obj.body : null, {
       status,
       headers,
     });

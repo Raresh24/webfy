@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 
 const CSP =
@@ -10,12 +10,13 @@ async function seedSite(opts: {
   id: string;
   deploy?: string | null;
   demo?: boolean;
+  expiresAt?: number;
   files?: Record<string, string>;
 }) {
   const owner = `u-${opts.id}`;
   await env.DB.prepare(
-    "INSERT INTO users (id, is_demo, created_at) VALUES (?, ?, 0)",
-  ).bind(owner, opts.demo ? 1 : 0).run();
+    "INSERT INTO users (id, is_demo, created_at, expires_at) VALUES (?, ?, 0, ?)",
+  ).bind(owner, opts.demo ? 1 : 0, opts.demo ? (opts.expiresAt ?? Date.now() + 3_600_000) : null).run();
   await env.DB.prepare(
     "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at, active_deploy_id) VALUES (?, ?, ?, 'n', '{}', 0, 0, ?)",
   ).bind(opts.id, owner, opts.slug, opts.deploy ?? null).run();
@@ -53,6 +54,14 @@ beforeAll(async () => {
     deploy: "d4",
     demo: true,
     files: { "index.html": "<h1>demo</h1>", "404.html": "x" },
+  });
+  await seedSite({
+    slug: "demo-old",
+    id: "s5",
+    deploy: "d5",
+    demo: true,
+    expiresAt: Date.now() - 1000,
+    files: { "index.html": "<h1>expired</h1>", "404.html": "x" },
   });
 });
 
@@ -194,6 +203,35 @@ describe("sites worker", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("");
     expect(res.headers.get("content-security-policy")).toBe(CSP);
+  });
+
+  it("HEAD uses R2 head() and never opens the object body", async () => {
+    const getSpy = vi.spyOn(env.SITES, "get");
+    const headSpy = vi.spyOn(env.SITES, "head");
+    const ok = await get("alice.webfy.localhost", "/about/", { method: "HEAD" });
+    const missing = await get("alice.webfy.localhost", "/nope/", { method: "HEAD" });
+    const etag = (await get("alice.webfy.localhost", "/")).headers.get("etag")!;
+    getSpy.mockClear();
+    const cond = await get("alice.webfy.localhost", "/", { method: "HEAD", headers: { "If-None-Match": etag } });
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(headSpy).toHaveBeenCalled();
+    getSpy.mockRestore();
+    headSpy.mockRestore();
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toContain("text/html");
+    expect(ok.headers.get("etag")).toBeTruthy();
+    expect(await ok.text()).toBe("");
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("content-security-policy")).toBe(CSP);
+    expect(await missing.text()).toBe("");
+    expect(cond.status).toBe(304);
+    expect(cond.headers.get("etag")).toBe(etag);
+  });
+
+  it("stops serving an expired demo site right away", async () => {
+    const res = await get("demo-old.webfy.localhost", "/");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("hasn't been published");
   });
 
   it("adds X-Robots-Tag for demo owners", async () => {
