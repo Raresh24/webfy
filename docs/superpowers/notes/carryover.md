@@ -65,3 +65,5 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### Domain
 - Before buying, decide whether user sites live on a separate registrable domain (like `github.io` or `vercel.app`) so one user's site can never share cookies or reputation with the app. It costs a second domain.
+- Restore vs prune race: make activate `UPDATE ... WHERE EXISTS (SELECT 1 FROM deploys WHERE id=? AND site_id=?)` and 404 on 0 changes; add unauthenticated 401 tests for publish/deploys routes.
+
