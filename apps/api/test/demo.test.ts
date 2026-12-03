@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { cleanupExpiredDemos } from "../src/cron/cleanup";
+import { buildDeleteStatements, cleanupExpiredDemos } from "../src/cron/cleanup";
 
 const call = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
@@ -234,5 +234,34 @@ describe("cleanupExpiredDemos", () => {
     expect(await n("SELECT COUNT(*) AS n FROM users WHERE id = ?", bad.userId)).toBe(0);
     expect(await keys(`sites/${bad.siteId}/`)).toBe(0);
     expect(await n("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", bad.siteId)).toBe(0);
+  });
+
+  it("never deletes a real or unexpired user even if its id reaches the delete batch", async () => {
+    const live = await publishedDemo("10.2.4.1", "demo-guard-1"); // unexpired demo
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES ('real-g', 'realg@x.com', 'h', 0, ?, NULL)",
+    ).bind(now).run();
+    await env.DB.prepare(
+      "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES ('site-g', 'real-g', 'real-guard', 'R', '{}', ?, ?)",
+    ).bind(now, now).run();
+    await env.DB.prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes) VALUES ('dep-g', 'site-g', ?, 0, 0)").bind(now).run();
+    await env.DB.prepare("INSERT INTO publish_log (user_id, at) VALUES ('real-g', ?)").bind(now).run();
+    await env.SITES.put("sites/site-g/deploys/dep-g/index.html", "x");
+
+    const { stmts } = buildDeleteStatements(env.DB, ["real-g", live.userId], now);
+    await env.DB.batch(stmts);
+
+    for (const [sql, id] of [
+      ["SELECT COUNT(*) AS n FROM users WHERE id = ?", "real-g"],
+      ["SELECT COUNT(*) AS n FROM sites WHERE id = ?", "site-g"],
+      ["SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", "site-g"],
+      ["SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ?", "real-g"],
+      ["SELECT COUNT(*) AS n FROM users WHERE id = ?", live.userId],
+      ["SELECT COUNT(*) AS n FROM sites WHERE id = ?", live.siteId],
+      ["SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", live.siteId],
+    ] as const) expect(await n(sql, id)).toBe(1);
+    expect(await keys("sites/site-g/")).toBe(1);
+    expect(await keys(`sites/${live.siteId}/`)).toBeGreaterThan(0);
   });
 });

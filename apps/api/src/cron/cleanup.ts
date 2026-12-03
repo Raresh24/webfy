@@ -3,9 +3,50 @@ import { deletePrefix } from "../publish/storage";
 
 const DEMO_STARTS_RETENTION_MS = 60 * 60 * 1000;
 const PUBLISH_LOG_RETENTION_MS = 60 * 60 * 1000;
+const MAX_SITES_PER_RUN = 200;
 
 /** Placeholders for a SQL `IN (...)` list. */
 const marks = (n: number) => Array.from({ length: n }, () => "?").join(",");
+
+/**
+ * Builds the delete batch. Every user-scoped statement re-asserts `is_demo = 1 AND expires_at < now`
+ * in SQL, so a wrong id list can never delete a real or unexpired user's rows.
+ * D1 caps bound parameters per statement (100), so ids are chunked.
+ */
+export function buildDeleteStatements(
+  db: D1Database,
+  ids: string[],
+  now: number,
+): { stmts: D1PreparedStatement[]; userStart: number } {
+  const CHUNK = 90;
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+  const guarded = (c: string[]) =>
+    `SELECT id FROM users WHERE id IN (${marks(c.length)}) AND is_demo = 1 AND expires_at < ?`;
+
+  const stmts: D1PreparedStatement[] = [];
+  // Explicit deletes (children first) so cleanup does not depend on FK cascade being enabled.
+  for (const c of chunks) {
+    stmts.push(
+      db.prepare(`DELETE FROM deploys WHERE site_id IN (SELECT id FROM sites WHERE owner_id IN (${guarded(c)}))`).bind(...c, now),
+      db.prepare(`DELETE FROM publish_log WHERE user_id IN (${guarded(c)})`).bind(...c, now),
+      db.prepare(`DELETE FROM sites WHERE owner_id IN (${guarded(c)})`).bind(...c, now),
+      db.prepare(`DELETE FROM sessions WHERE user_id IN (${guarded(c)})`).bind(...c, now),
+    );
+  }
+  stmts.push(
+    db.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now),
+    db.prepare("DELETE FROM publish_log WHERE at < ?").bind(now - PUBLISH_LOG_RETENTION_MS),
+    db.prepare("DELETE FROM demo_starts WHERE at < ?").bind(now - DEMO_STARTS_RETENTION_MS),
+  );
+  const userStart = stmts.length;
+  for (const c of chunks) {
+    stmts.push(
+      db.prepare(`DELETE FROM users WHERE id IN (${marks(c.length)}) AND is_demo = 1 AND expires_at < ?`).bind(...c, now),
+    );
+  }
+  return { stmts, userStart };
+}
 
 export async function cleanupExpiredDemos(
   env: Env,
@@ -27,7 +68,13 @@ export async function cleanupExpiredDemos(
   // Delete published files first. A user whose R2 cleanup fails keeps all rows so the
   // next run can retry (otherwise the objects would be orphaned with no row pointing at them).
   const failed = new Set<string>();
-  for (const { siteId, userId } of sites.results) {
+  const batchSites = sites.results.slice(0, MAX_SITES_PER_RUN);
+  const deferred = sites.results.slice(MAX_SITES_PER_RUN);
+  if (deferred.length > 0) {
+    console.error(`demo cleanup: ${deferred.length} sites deferred to the next run`);
+    for (const { userId } of deferred) failed.add(userId);
+  }
+  for (const { siteId, userId } of batchSites) {
     try {
       await deletePrefix(env.SITES, `sites/${siteId}/`);
     } catch (err) {
@@ -37,30 +84,7 @@ export async function cleanupExpiredDemos(
   }
   const ids = expiredUsers.results.map((u) => u.id).filter((id) => !failed.has(id));
 
-  // D1 caps bound parameters per statement (100), so work in chunks.
-  const CHUNK = 90;
-  const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
-
-  const stmts: D1PreparedStatement[] = [];
-  // Explicit deletes (children first) so cleanup does not depend on FK cascade being enabled.
-  for (const c of chunks) {
-    const inIds = `(${marks(c.length)})`;
-    const ownedSites = `SELECT id FROM sites WHERE owner_id IN ${inIds}`;
-    stmts.push(
-      db.prepare(`DELETE FROM deploys WHERE site_id IN (${ownedSites})`).bind(...c),
-      db.prepare(`DELETE FROM publish_log WHERE user_id IN ${inIds}`).bind(...c),
-      db.prepare(`DELETE FROM sites WHERE owner_id IN ${inIds}`).bind(...c),
-      db.prepare(`DELETE FROM sessions WHERE user_id IN ${inIds}`).bind(...c),
-    );
-  }
-  stmts.push(
-    db.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now),
-    db.prepare("DELETE FROM publish_log WHERE at < ?").bind(now - PUBLISH_LOG_RETENTION_MS),
-    db.prepare("DELETE FROM demo_starts WHERE at < ?").bind(now - DEMO_STARTS_RETENTION_MS),
-  );
-  const userStart = stmts.length;
-  for (const c of chunks) stmts.push(db.prepare(`DELETE FROM users WHERE id IN (${marks(c.length)})`).bind(...c));
+  const { stmts, userStart } = buildDeleteStatements(db, ids, now);
   const results = await db.batch(stmts);
   let deletedUsers = 0;
   for (let i = userStart; i < results.length; i++) deletedUsers += results[i]!.meta.changes;
