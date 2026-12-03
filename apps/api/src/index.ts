@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv, Env } from "./env";
+import { admin } from "./admin/routes";
+import { auth } from "./auth/routes";
 import { onError, onNotFound } from "./errors";
 
 export const app = new Hono<AppEnv>();
@@ -11,6 +13,9 @@ app.use("*", (c, next) =>
 
 app.onError(onError);
 app.notFound(onNotFound);
+
+app.route("/admin", admin);
+app.route("/auth", auth);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
