@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@webfy/renderer": "workspace:*",
     "@webfy/schema": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

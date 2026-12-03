@@ -41,6 +41,9 @@ importers:
 
   apps/editor:
     dependencies:
+      '@webfy/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@webfy/schema':
         specifier: workspace:*
         version: link:../../packages/schema
