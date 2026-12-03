@@ -1,4 +1,9 @@
-import type { Env } from "../env";
+import { getCookie } from "hono/cookie";
+import type { MiddlewareHandler } from "hono";
+import type { AppEnv, Env } from "../env";
+import { HttpError } from "../errors";
+
+export type SessionUser = { id: string; email: string | null; isDemo: boolean };
 
 export const REAL_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEMO_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -25,3 +30,32 @@ export async function createSession(
     .run();
   return { id, cookie: sessionCookie(id, ttlMs) };
 }
+
+export function clearSessionCookie(): string {
+  return sessionCookie("", 0);
+}
+
+export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const sid = getCookie(c, SESSION_COOKIE);
+  if (!sid) throw new HttpError(401, "unauthorized");
+  const row = await c.env.DB.prepare(
+    `SELECT u.id AS id, u.email AS email, u.is_demo AS is_demo,
+            s.expires_at AS session_expires, u.expires_at AS user_expires
+     FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.id = ?`,
+  )
+    .bind(sid)
+    .first<{
+      id: string;
+      email: string | null;
+      is_demo: number;
+      session_expires: number;
+      user_expires: number | null;
+    }>();
+  const now = Date.now();
+  if (!row || row.session_expires <= now || (row.user_expires !== null && row.user_expires <= now)) {
+    throw new HttpError(401, "unauthorized");
+  }
+  c.set("user", { id: row.id, email: row.email, isDemo: row.is_demo === 1 });
+  await next();
+};

@@ -2,14 +2,30 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { HttpError } from "../errors";
-import { hashPassword } from "./password";
-import { createSession, REAL_SESSION_TTL_MS } from "./session";
+import { getCookie } from "hono/cookie";
+import { hashPassword, verifyPassword } from "./password";
+import {
+  clearSessionCookie,
+  createSession,
+  REAL_SESSION_TTL_MS,
+  requireUser,
+  SESSION_COOKIE,
+} from "./session";
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(8).max(200),
   inviteCode: z.string().min(1).max(64),
 });
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase(),
+  password: z.string().min(1).max(200),
+});
+
+// Fixed hash (valid format, random salt/hash) so unknown emails still cost one PBKDF2 run.
+const DUMMY_HASH =
+  "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 export const auth = new Hono<AppEnv>();
 
@@ -57,3 +73,27 @@ auth.post("/register", async (c) => {
   c.header("Set-Cookie", session.cookie);
   return c.json({ user: { id, email, isDemo: false } }, 201);
 });
+
+auth.post("/login", async (c) => {
+  const { email, password } = loginSchema.parse(await c.req.json());
+  const row = await c.env.DB.prepare(
+    "SELECT id, email, password_hash FROM users WHERE email = ? AND is_demo = 0 AND password_hash IS NOT NULL",
+  )
+    .bind(email)
+    .first<{ id: string; email: string; password_hash: string }>();
+  const ok = await verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
+  if (!row || !ok) throw new HttpError(401, "invalid_credentials");
+
+  const session = await createSession(c.env, row.id, REAL_SESSION_TTL_MS);
+  c.header("Set-Cookie", session.cookie);
+  return c.json({ user: { id: row.id, email: row.email, isDemo: false } });
+});
+
+auth.post("/logout", async (c) => {
+  const sid = getCookie(c, SESSION_COOKIE);
+  if (sid) await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(sid).run();
+  c.header("Set-Cookie", clearSessionCookie());
+  return c.body(null, 204);
+});
+
+auth.get("/me", requireUser, (c) => c.json({ user: c.var.user }));
