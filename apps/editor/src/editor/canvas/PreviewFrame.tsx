@@ -39,8 +39,26 @@ function fieldOf(doc: SiteDocument, pageId: string, sectionId: string, path: str
   return fieldAt(SECTION_TYPES[section.type].fields, path);
 }
 
-/** Only plain text can be edited in place: text, textarea and a link's label. Images and the rest are edited in the inspector. */
-const INLINE_KINDS: ReadonlySet<FieldDef["kind"]> = new Set(["text", "textarea", "link"]);
+/**
+ * Whether the element at `path` holds plain text that can be edited in place. `fieldAt` resolves a
+ * sub-path of a non-list field (`links.0.label`, `images.2.caption`) to the top-level field, so the
+ * sub-key decides: a whole image or collection, and richtext (markup), are edited in the inspector.
+ */
+function isInlineText(el: Element, field: FieldDef | null, path: string): boolean {
+  if (!field || el.tagName === "IMG") return false;
+  switch (field.kind) {
+    case "text":
+    case "textarea":
+    case "link":
+      return true;
+    case "links":
+    case "navLinks":
+    case "images":
+      return path.split(".").length > 2; // `links.0.label`, `images.0.caption`; not the collection itself
+    default:
+      return false; // image, richtext, list
+  }
+}
 
 const previewOptions = (siteId: string): PreviewOptions => ({ mediaBase: mediaBase(siteId), fontUrl: previewFontUrl });
 
@@ -280,7 +298,7 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
       if (!el || !section.contains(el)) return null;
       const { doc: current, pageId: page } = latest.current;
       const field = fieldOf(current, page, section.dataset.wfSection ?? "", el.dataset.wfField ?? "");
-      return field && INLINE_KINDS.has(field.kind) ? el : null;
+      return isInlineText(el, field, el.dataset.wfField ?? "") ? el : null;
     };
 
     const startEditing = (el: HTMLElement, sectionId: string, e: MouseEvent) => {

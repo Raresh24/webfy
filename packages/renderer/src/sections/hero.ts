@@ -50,7 +50,6 @@ export const hero: SectionDefinition<HeroProps> = {
       cls: "wf-hero__img",
       sizes: "(min-width: 900px) 50vw, 100vw",
       eager: true,
-      fieldPath: "image",
     });
     const eyebrow = props.eyebrow?.trim() ? `<p class="wf-eyebrow wf-hero__eyebrow"${fieldAttr(ctx, "eyebrow")}>${escapeHtml(props.eyebrow)}</p>` : "";
     const subtitle = props.subtitle?.trim() ? `<p class="wf-hero__subtitle"${fieldAttr(ctx, "subtitle")}>${escapeHtml(props.subtitle)}</p>` : "";

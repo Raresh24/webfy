@@ -155,7 +155,7 @@ describe("PreviewFrame", () => {
         const withImage = updateSectionProp(site, home.id, heroId, "image", { src: "https://example.com/a.jpg", alt: "Shop" });
         const { d } = mount(withImage, heroId);
         const img = d.querySelector(`[data-wf-section="${heroId}"] img`) as HTMLElement;
-        expect(img).toHaveAttribute("data-wf-field", "image");
+        expect(img).not.toHaveAttribute("data-wf-field");
         fireEvent.click(img);
         expect(img).not.toHaveAttribute("contenteditable");
         expect(d.querySelector("[contenteditable]")).toBeNull();
@@ -167,6 +167,36 @@ describe("PreviewFrame", () => {
         const label = cardField(d, "items.0.link.label");
         fireEvent.click(label);
         expect(label).toHaveAttribute("contenteditable", "plaintext-only");
+      });
+    });
+
+    describe("collection sub-fields", () => {
+      const typeInto = (el: HTMLElement, text: string) => {
+        el.textContent = text;
+        fireEvent.input(el);
+      };
+
+      it("inline-editing a footer link label commits links.0.label", () => {
+        const { doc, sectionId } = addSection(site, home.id, "footer", 2);
+        const { d, onInlineEdit } = mount(doc, sectionId);
+        const label = d.querySelector(`[data-wf-section="${sectionId}"] [data-wf-field="links.0.label"]`) as HTMLElement;
+        fireEvent.click(label);
+        expect(label).toHaveAttribute("contenteditable", "plaintext-only");
+        typeInto(label, "Start");
+        expect(onInlineEdit).toHaveBeenLastCalledWith(sectionId, "links.0.label", "Start");
+      });
+
+      it("inline-editing a gallery caption commits images.0.caption", () => {
+        const added = addSection(site, home.id, "gallery", 2);
+        const doc = updateSectionProp(added.doc, home.id, added.sectionId, "images", [
+          { src: "https://example.com/a.jpg", alt: "A", caption: "Old" },
+        ]);
+        const { d, onInlineEdit } = mount(doc, added.sectionId);
+        const caption = d.querySelector(`[data-wf-section="${added.sectionId}"] [data-wf-field="images.0.caption"]`) as HTMLElement;
+        fireEvent.click(caption);
+        expect(caption).toHaveAttribute("contenteditable", "plaintext-only");
+        typeInto(caption, "New");
+        expect(onInlineEdit).toHaveBeenLastCalledWith(added.sectionId, "images.0.caption", "New");
       });
     });
 

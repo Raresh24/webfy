@@ -28,7 +28,7 @@ export function safeImageSrc(src: unknown): string | null {
 export function imageHtml(
   img: Image | undefined,
   ctx: RenderContext,
-  opts: { cls: string; sizes: string; eager?: boolean; fieldPath?: string },
+  opts: { cls: string; sizes: string; eager?: boolean },
 ): string {
   if (!img) return "";
   const src = safeImageSrc(img.src);
@@ -46,6 +46,5 @@ export function imageHtml(
   if (img.height) attrs.push(`height="${img.height}"`);
   if (!opts.eager) attrs.push(`loading="lazy"`);
   attrs.push(`decoding="async"`);
-  if (ctx.mode === "preview" && opts.fieldPath) attrs.push(`data-wf-field="${escapeAttr(opts.fieldPath)}"`);
   return `<img ${attrs.join(" ")}>`;
 }
