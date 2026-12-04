@@ -6,6 +6,7 @@ export type SaveStatus = "saved" | "pending" | "saving" | "retrying" | "invalid"
 export type SaveIssue = { path: string; message: string };
 
 const DEBOUNCE_MS = 1000;
+const KEEPALIVE_MAX_BYTES = 60 * 1024;
 const RETRY_MS = [2000, 5000, 10000, 30000];
 
 type Options = {
@@ -44,8 +45,8 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
 
   // Status to show when no request is running.
   const settle = (): void => {
-    if (docRef.current === savedRef.current) setStatus("saved");
-    else if (stopRef.current === "conflict") setStatus("conflict");
+    if (stopRef.current === "conflict") setStatus("conflict");
+    else if (docRef.current === savedRef.current) setStatus("saved");
     else if (invalidRef.current) setStatus("invalid");
     else setStatus("pending");
   };
@@ -58,8 +59,8 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
         if (failedRef.current && !explicit) return false; // backoff owns the next attempt
       }
       const current = docRef.current;
-      if (current === savedRef.current) return true;
       if (stopRef.current) return false;
+      if (current === savedRef.current) return true;
       const parsed = SiteDocumentSchema.safeParse(current);
       if (!parsed.success) {
         invalidRef.current = true;
@@ -72,7 +73,13 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
       const run = (async () => {
         setStatus("saving");
         try {
-          const res = await (keepalive
+          // Browsers reject keepalive fetches with a body over 64 KiB (TypeError), which would look
+          // like a network failure. The server accepts 512 KiB, so only use keepalive for small bodies.
+          const useKeepalive =
+            keepalive === true &&
+            new TextEncoder().encode(JSON.stringify({ document: current, baseUpdatedAt: baseRef.current })).length <
+              KEEPALIVE_MAX_BYTES;
+          const res = await (useKeepalive
             ? api.saveSite(siteIdRef.current, current, baseRef.current, { keepalive: true })
             : api.saveSite(siteIdRef.current, current, baseRef.current));
           baseRef.current = res.updatedAt;
@@ -117,16 +124,18 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
     docRef.current = doc;
     failedRef.current = false;
     clearTimer();
+    if (stopRef.current === "conflict") {
+      // Sticky: undoing back to the last saved doc must not hide the conflict.
+      setStatus("conflict");
+      return;
+    }
     if (doc === savedRef.current) {
       invalidRef.current = false;
       setIssues([]);
       if (!inFlightRef.current) setStatus("saved");
       return;
     }
-    if (stopRef.current) {
-      if (stopRef.current === "conflict") setStatus("conflict");
-      return;
-    }
+    if (stopRef.current) return;
     const parsed = SiteDocumentSchema.safeParse(doc);
     if (!parsed.success) {
       invalidRef.current = true;

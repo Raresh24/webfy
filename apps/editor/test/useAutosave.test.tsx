@@ -87,6 +87,36 @@ describe("useAutosave", () => {
     await expect(h.result.current.flush()).resolves.toBe(false);
   });
 
+  it("keeps reporting conflict after undoing to the last saved doc, and flush stays false", async () => {
+    saveSite.mockResolvedValueOnce({ updatedAt: 200 }).mockRejectedValueOnce(new ApiError(409, "conflict"));
+    const h = setup();
+    h.change(edit(1));
+    await advance(1000);
+    expect(h.result.current.status).toBe("saved");
+    h.change(edit(2));
+    await advance(1000);
+    expect(h.result.current.status).toBe("conflict");
+    h.change(edit(1)); // not the same reference: use the exact saved object below
+    const saved = saveSite.mock.calls[0]![1];
+    h.change(saved);
+    expect(h.result.current.status).toBe("conflict");
+    await expect(h.result.current.flush()).resolves.toBe(false);
+    expect(h.result.current.status).toBe("conflict");
+  });
+
+  it("uses a normal fetch (no keepalive) for a large doc on hidden-tab flush", async () => {
+    saveSite.mockResolvedValue({ updatedAt: 200 });
+    const h = setup();
+    const page = base.pages[0]!;
+    const section = { ...page.sections[0]!, props: { ...page.sections[0]!.props, pad: "x".repeat(70 * 1024) } };
+    h.change({ ...base, pages: [{ ...page, sections: [section, ...page.sections.slice(1)] }, ...base.pages.slice(1)] });
+    await act(async () => {
+      await h.result.current.flush({ keepalive: true });
+    });
+    expect(saveSite).toHaveBeenCalledTimes(1);
+    expect(saveSite.mock.calls[0]).toHaveLength(3);
+  });
+
   it("retries after a network failure with backoff 2s, 5s, 10s, then 30s", async () => {
     saveSite.mockRejectedValue(new TypeError("Failed to fetch"));
     const h = setup();
