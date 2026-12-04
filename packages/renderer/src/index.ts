@@ -26,6 +26,8 @@ export type { CardsProps } from "./sections/cards";
 export type { TestimonialsProps } from "./sections/testimonials";
 export type { CtaProps } from "./sections/cta";
 export type { GalleryProps } from "./sections/gallery";
+export type { VideoProps } from "./sections/video";
+export { parseVideoUrl, type ParsedVideo } from "./video";
 export type { FooterProps } from "./sections/footer";
 export { sha256Hex } from "./hash";
 export { renderSite, validateForPublish, type RenderedFile, type PublishError, type ValidateResult } from "./site";

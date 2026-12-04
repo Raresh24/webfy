@@ -10,6 +10,7 @@ import { hero, type HeroProps } from "./hero";
 import { navbar, type NavbarProps } from "./navbar";
 import { testimonials, type TestimonialsProps } from "./testimonials";
 import { text, type TextProps } from "./text";
+import { video, type VideoProps } from "./video";
 import { textImage, type TextImageProps } from "./text-image";
 
 export interface SectionPropsMap {
@@ -21,6 +22,7 @@ export interface SectionPropsMap {
   testimonials: TestimonialsProps;
   cta: CtaProps;
   gallery: GalleryProps;
+  video: VideoProps;
   footer: FooterProps;
 }
 export type SectionType = keyof SectionPropsMap;
@@ -35,6 +37,7 @@ export const SECTION_TYPES: { readonly [K in SectionType]: SectionDefinition<Pro
   testimonials,
   cta,
   gallery,
+  video,
   footer,
 };
 
@@ -83,6 +86,8 @@ export function renderSection(section: Section, ctx: RenderContext): string {
       return renderWith(SECTION_TYPES.cta, section, ctx);
     case "gallery":
       return renderWith(SECTION_TYPES.gallery, section, ctx);
+    case "video":
+      return renderWith(SECTION_TYPES.video, section, ctx);
     case "footer":
       return renderWith(SECTION_TYPES.footer, section, ctx);
   }
