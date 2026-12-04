@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, ExternalLink, Pencil, RotateCcw, Upload } from "lucide-react";
+import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Upload } from "lucide-react";
 import { ApiError, api, type Deploy, type SiteSummary, type ValidationIssue } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import RelativeTime from "./RelativeTime";
@@ -125,6 +125,15 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
             <Upload size={14} aria-hidden="true" />
             {publishing ? "Publishing…" : "Publish"}
           </button>
+          <Link
+            to={`/sites/${encodeURIComponent(site.id)}/messages`}
+            className="btn"
+            aria-label={`Messages, ${site.messageCount}`}
+          >
+            <Mail size={14} aria-hidden="true" />
+            Messages
+            <span className="count">{site.messageCount}</span>
+          </Link>
           <Link to={`/sites/${encodeURIComponent(site.id)}/edit`} className="btn btn--primary">
             <Pencil size={14} aria-hidden="true" />
             Edit

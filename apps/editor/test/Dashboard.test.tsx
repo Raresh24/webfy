@@ -124,8 +124,21 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a name and an address.");
   });
 
+  describe("messages link", () => {
+    it("links to the messages page with the count", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({
+        sites: [{ id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 3 }],
+      });
+      renderApp();
+      const link = await screen.findByRole("link", { name: "Messages, 3" });
+      expect(link).toHaveAttribute("href", "/sites/s1/messages");
+      expect(link).toHaveTextContent("3");
+    });
+  });
+
   describe("publishing", () => {
-    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null };
+    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null, messageCount: 0 };
     const published = { ...unpublished, publishedAt: Date.now() - 2 * 60 * 60 * 1000 };
     const deploy = (id: string, active: boolean, createdAt = Date.now() - 60_000) => ({ id, createdAt, fileCount: 3, bytes: 100, active });
 

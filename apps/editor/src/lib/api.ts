@@ -32,6 +32,16 @@ export interface SiteSummary {
   updatedAt: number;
   url: string;
   publishedAt: number | null;
+  messageCount: number;
+}
+
+export interface Submission {
+  id: string;
+  page: string;
+  name: string;
+  email: string;
+  message: string;
+  createdAt: number;
 }
 
 export interface Deploy {
@@ -123,6 +133,13 @@ export const api = {
     request<{ site: SiteSummary & { document: SiteDocument } }>(`/sites/${encodeURIComponent(id)}`, "GET"),
   saveSite: (id: string, document: SiteDocument, baseUpdatedAt: number, opts?: { keepalive?: boolean }) =>
     request<{ updatedAt: number }>(`/sites/${encodeURIComponent(id)}`, "PUT", { document, baseUpdatedAt }, opts),
+  listSubmissions: (siteId: string, before?: number) =>
+    request<{ submissions: Submission[]; nextBefore: number | null }>(
+      `/sites/${encodeURIComponent(siteId)}/submissions${before === undefined ? "" : `?before=${before}`}`,
+      "GET",
+    ),
+  deleteSubmission: (siteId: string, id: string) =>
+    request<void>(`/sites/${encodeURIComponent(siteId)}/submissions/${encodeURIComponent(id)}`, "DELETE"),
   // Body-less POSTs: no body and no Content-Type header (the request helper omits both).
   publish: (siteId: string) =>
     request<{ deploy: Deploy; url: string }>(`/sites/${encodeURIComponent(siteId)}/publish`, "POST"),

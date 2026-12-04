@@ -49,7 +49,7 @@ import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
 
 const doc = createStarterSite("Corner Cafe");
-const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, document: doc };
+const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, messageCount: 0, document: doc };
 
 function renderEditor() {
   return render(
