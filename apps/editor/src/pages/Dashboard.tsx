@@ -134,6 +134,7 @@ export default function Dashboard() {
                     site={s}
                     onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
                     onUnauthorized={onUnauthorized}
+                    isDemo={user.isDemo}
                   />
                 ))}
               </ul>

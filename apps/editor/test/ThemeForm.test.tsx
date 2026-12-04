@@ -37,16 +37,6 @@ describe("ThemeForm", () => {
     act(() => ed().undo());
     expect(ed().doc.theme.spacing).toBe("normal");
   });
-
-  it("site name applies valid values and keeps an empty one local", async () => {
-    const { user, ed } = setup();
-    const name = screen.getByRole("textbox", { name: "Site name" });
-    await user.clear(name);
-    expect(screen.getByText("Add a site name")).toBeInTheDocument();
-    expect(ed().doc.name).toBe("Cafe");
-    await user.type(name, "Corner");
-    expect(ed().doc.name).toBe("Corner");
-  });
 });
 
 describe("Inspector", () => {

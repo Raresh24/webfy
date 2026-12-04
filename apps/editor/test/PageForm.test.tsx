@@ -1,7 +1,11 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createStarterSite } from "@webfy/schema";
 import PageForm from "../src/editor/inspector/PageForm";
+vi.mock("../src/lib/api", async (orig) => {
+  const actual = await orig<typeof import("../src/lib/api")>();
+  return { ...actual, listMedia: vi.fn(), uploadMedia: vi.fn(), deleteMedia: vi.fn() };
+});
 import { setupEditor } from "./inspectorHarness";
 
 function setupPage(index: number) {
@@ -91,5 +95,25 @@ describe("PageForm", () => {
     expect(page().seo.description).toBe("Hi");
     expect(screen.getByText("2 / 160")).toBeInTheDocument();
     expect(new Set(keys)).toEqual(new Set([`page:${pageId}:description`]));
+  });
+});
+
+describe("PageForm social image", () => {
+  it("choosing an image sets seo.image; removing clears it", async () => {
+    const { listMedia } = await import("../src/lib/api");
+    const { within } = await import("@testing-library/react");
+    const { item } = await import("./mediaFixtures");
+    const pic = item(4);
+    vi.mocked(listMedia).mockResolvedValue([pic]);
+    const { user, page } = setupPage(1);
+    expect(screen.getByText("Shown when this page is shared. 1200 × 630 works best.")).toBeInTheDocument();
+    const group = () => screen.getByRole("group", { name: "Social image" });
+    await user.click(within(group()).getByRole("button", { name: "Choose image" }));
+    const lib = screen.getByRole("dialog", { name: "Media library" });
+    await user.click((await within(lib).findAllByRole("button", { name: /^Image \d+,/ }))[0]!);
+    await user.click(within(lib).getByRole("button", { name: "Use image" }));
+    expect(page().seo.image).toBe(pic.src);
+    await user.click(within(group()).getByRole("button", { name: "Remove" }));
+    expect("image" in page().seo).toBe(false);
   });
 });

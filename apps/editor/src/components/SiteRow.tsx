@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Upload } from "lucide-react";
+import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Settings, Upload } from "lucide-react";
 import { ApiError, api, type Deploy, type SiteSummary, type ValidationIssue } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import RelativeTime from "./RelativeTime";
+import SiteSettings from "./SiteSettings";
 
 interface Props {
   site: SiteSummary;
   onChange: (site: SiteSummary) => void;
   onUnauthorized: () => void;
+  isDemo?: boolean;
 }
 
 interface Problem {
@@ -33,7 +35,8 @@ function hostOf(url: string): string {
   }
 }
 
-export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
+export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false }: Props) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -134,12 +137,26 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
             Messages
             <span className="count">{site.messageCount}</span>
           </Link>
+          {!isDemo && (
+            <button type="button" className="btn" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
+              <Settings size={14} aria-hidden="true" />
+              Settings
+            </button>
+          )}
           <Link to={`/sites/${encodeURIComponent(site.id)}/edit`} className="btn btn--primary">
             <Pencil size={14} aria-hidden="true" />
             Edit
           </Link>
         </div>
       </div>
+      {!isDemo && settingsOpen && (
+        <SiteSettings
+          site={site}
+          onSaved={(updated) => onChange({ ...site, ...updated })}
+          onClose={() => setSettingsOpen(false)}
+          onUnauthorized={onUnauthorized}
+        />
+      )}
       {problem && (
         <div role="alert" className="site__problem">
           <p>{problem.message}</p>

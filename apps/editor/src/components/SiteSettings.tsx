@@ -1,0 +1,118 @@
+import { useId, useState, type FormEvent } from "react";
+import { ApiError, api, type SiteSummary } from "../lib/api";
+import { errorMessage } from "../lib/errors";
+
+interface Props {
+  site: SiteSummary;
+  onSaved: (site: SiteSummary) => void;
+  onClose: () => void;
+  onUnauthorized: () => void;
+}
+
+/** The slug is the first label of the site's host: corner-cafe.example.com. */
+export function slugOf(url: string): string | null {
+  try {
+    const label = new URL(url).hostname.split(".")[0];
+    return label || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The full new host, found by swapping the slug label in the current URL; the bare slug if that fails. */
+export function newHost(url: string, slug: string): string {
+  try {
+    const u = new URL(url);
+    const labels = u.host.split(".");
+    if (labels.length < 2) return slug;
+    labels[0] = slug;
+    return labels.join(".");
+  } catch {
+    return slug;
+  }
+}
+
+export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }: Props) {
+  const id = useId();
+  const current = slugOf(site.url) ?? site.slug;
+  const [slug, setSlug] = useState(current);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const next = slug.trim();
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (next === current) return onClose();
+    setError(null);
+    setConfirming(true);
+  }
+
+  async function onMove() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { site: updated } = await api.changeSlug(site.id, next);
+      onSaved(updated);
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onUnauthorized();
+      setConfirming(false);
+      setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="site-settings" onSubmit={onSubmit} aria-label="Site settings">
+      <label htmlFor={id} className="field__label">
+        Site address
+      </label>
+      <input
+        id={id}
+        className="input"
+        value={slug}
+        spellCheck={false}
+        autoCapitalize="off"
+        disabled={confirming || busy}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-msg`}
+        onChange={(e) => setSlug(e.target.value)}
+      />
+      <div id={`${id}-msg`} aria-live="polite">
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+        {confirming && (
+          <p className="site-settings__confirm">
+            Your site will move to {newHost(site.url, next)}. The old address stops working right away.
+          </p>
+        )}
+      </div>
+      <div className="site-settings__actions">
+        {confirming ? (
+          <>
+            <button type="button" className="btn btn--primary" onClick={onMove} disabled={busy}>
+              {busy ? "Moving…" : "Move site"}
+            </button>
+            <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="submit" className="btn btn--primary">
+              Save
+            </button>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}

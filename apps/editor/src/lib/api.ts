@@ -129,6 +129,8 @@ export const api = {
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
   createSite: (name: string, slug?: string) =>
     request<{ site: SiteSummary }>("/sites", "POST", slug ? { name, slug } : { name }),
+  changeSlug: (siteId: string, slug: string) =>
+    request<{ site: SiteSummary }>(`/sites/${encodeURIComponent(siteId)}/slug`, "PATCH", { slug }),
   getSite: (id: string) =>
     request<{ site: SiteSummary & { document: SiteDocument } }>(`/sites/${encodeURIComponent(id)}`, "GET"),
   saveSite: (id: string, document: SiteDocument, baseUpdatedAt: number, opts?: { keepalive?: boolean }) =>

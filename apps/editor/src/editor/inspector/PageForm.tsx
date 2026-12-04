@@ -4,6 +4,7 @@ import type { SiteDocument } from "@webfy/schema";
 import { pageSlugError, updatePage } from "../ops";
 import type { Editor } from "../useEditor";
 import { Counter, LabelRow } from "./controls";
+import SrcImagePicker from "./fields/SrcImagePicker";
 import { useDraft } from "./useDraft";
 
 type Props = { doc: SiteDocument; pageId: string; apply: Editor["apply"] };
@@ -137,6 +138,12 @@ export default function PageForm({ doc, pageId, apply }: Props) {
           />
           <p className="insp-hint">The short summary search engines show under the page title.</p>
         </div>
+        <SrcImagePicker
+          label="Social image"
+          value={page.seo.image}
+          onChange={(src) => apply((d) => updatePage(d, pageId, { image: src }),)}
+          hint="Shown when this page is shared. 1200 × 630 works best."
+        />
       </section>
     </div>
   );
