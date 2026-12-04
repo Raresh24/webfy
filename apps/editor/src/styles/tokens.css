@@ -45,7 +45,7 @@
   --border-strong: var(--grey-300);
   --text: var(--grey-900);
   --text-muted: var(--grey-600);
-  --text-subtle: var(--grey-500);
+  --text-subtle: var(--grey-500); /* white surfaces only: 4.57:1 on white, below AA on grey-50 and darker */
   --topbar-bg: rgb(255 255 255 / 0.85);
   --grid-guide: rgb(52 70 212 / 0.12);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);

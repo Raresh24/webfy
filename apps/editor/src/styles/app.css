@@ -43,9 +43,10 @@ a:hover {
 }
 
 :focus-visible {
-  outline: none;
+  /* Transparent outline keeps focus visible in forced-colors mode, where box-shadow is dropped. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
 }
 
 ::selection {
@@ -290,7 +291,7 @@ a:hover {
 
 .input::placeholder,
 .textarea::placeholder {
-  color: var(--grey-400);
+  color: var(--text-subtle);
 }
 
 .input:hover,
