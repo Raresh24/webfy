@@ -183,6 +183,32 @@ describe("MediaLibrary", () => {
     expect(tiles()).toHaveLength(1);
   });
 
+  it("files dropped anywhere in the library upload; drops on the backdrop never open the file", async () => {
+    vi.mocked(listMedia).mockResolvedValue([]);
+    vi.mocked(prepareImage).mockResolvedValue(PREPARED);
+    vi.mocked(uploadMedia).mockResolvedValue(item(4));
+    setup();
+    await act(flush);
+    const file = new File(["x"], "drop.webp", { type: "image/webp" });
+    const fire = (target: Element, type: string, files: File[] = []) => {
+      const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer: { files, types: ["Files"] } });
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const title = within(dialog()).getByRole("heading", { name: "Media library" });
+    const backdrop = dialog().parentElement!;
+    expect(fire(backdrop, "dragover")).toBe(true);
+    expect(fire(title, "dragover")).toBe(true);
+    let prevented = false;
+    await act(async () => {
+      prevented = fire(title, "drop", [file]);
+      await flush();
+    });
+    expect(prevented).toBe(true);
+    expect(uploadMedia).toHaveBeenCalledTimes(1);
+    expect(tiles()).toHaveLength(1);
+  });
+
   it("the image limit shows its message; demo sites get the demo wording", async () => {
     vi.mocked(listMedia).mockResolvedValue([]);
     vi.mocked(prepareImage).mockResolvedValue(PREPARED);

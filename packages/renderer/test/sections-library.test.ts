@@ -147,6 +147,25 @@ describe("cards", () => {
   });
 });
 
+describe("few items leave no empty columns", () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `T${i}`, text: "x", quote: "q", name: `N${i}` }));
+  for (const type of ["cards", "testimonials"] as const) {
+    const def = SECTION_TYPES[type];
+    it(`${type}: the list says how many items it holds when there are 1 or 2`, () => {
+      for (const v of def.variants) {
+        expect(renderSection(sec(type, v, { items: items(1) }), pub)).toContain(`wf-${type}__list wf-${type}__list--1"`);
+        expect(renderSection(sec(type, v, { items: items(2) }), pub)).toContain(`wf-${type}__list wf-${type}__list--2"`);
+        expect(renderSection(sec(type, v, { items: items(3) }), pub)).toContain(`class="wf-${type}__list"`);
+      }
+    });
+    it(`${type}: CSS narrows the grid for 1 and 2 items on wide screens`, () => {
+      expect(def.css).toMatch(new RegExp(`\\.wf-${type}__list--1\\{[^}]*grid-template-columns:minmax\\(0,`));
+      const wide = def.css.slice(def.css.indexOf("@media (min-width:900px)"));
+      expect(wide).toMatch(new RegExp(`\\.wf-${type}__list--2\\{grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)\\}`));
+    });
+  }
+});
+
 describe("testimonials", () => {
   const def = SECTION_TYPES.testimonials;
   it("uses figure, blockquote and figcaption", () => {

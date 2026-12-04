@@ -16,7 +16,7 @@ document.addEventListener("click",function(e){menus.forEach(function(m){if(m.ope
 
 /** Opens gallery links in one shared dialog and wires the carousel buttons. Plain clicks only; modified clicks keep the link. */
 export const GALLERY_JS = `(function(){
-var dlg=null,img,cap,count,links=[],idx=0,opener=null;
+var dlg=null,img,cap,count,closeBtn,links=[],idx=0,opener=null;
 function el(tag,cls,label){var n=document.createElement(tag);if(cls)n.className=cls;if(label){n.setAttribute("aria-label",label);}return n;}
 function btn(cls,label,text){var b=el("button",cls,label);b.type="button";b.textContent=text;return b;}
 function build(){
@@ -28,19 +28,19 @@ fig.appendChild(img);fig.appendChild(cap);
 count=el("p","wf-lightbox__count");
 var prev=btn("wf-lightbox__btn wf-lightbox__prev","Previous image","\\u2039");
 var next=btn("wf-lightbox__btn wf-lightbox__next","Next image","\\u203A");
-var close=btn("wf-lightbox__btn wf-lightbox__close","Close","\\u00D7");
+closeBtn=btn("wf-lightbox__btn wf-lightbox__close","Close","\\u00D7");
 prev.addEventListener("click",function(){step(-1);});
 next.addEventListener("click",function(){step(1);});
-close.addEventListener("click",function(){dlg.close();});
-dlg.addEventListener("click",function(e){if(e.target===dlg)dlg.close();});
+closeBtn.addEventListener("click",function(){dlg.close();});
+dlg.addEventListener("click",function(e){var t=e.target;if(t!==img&&t!==cap&&!(t.closest&&t.closest("button")))dlg.close();});
 dlg.addEventListener("keydown",function(e){if(e.key==="ArrowLeft"){e.preventDefault();step(-1);}else if(e.key==="ArrowRight"){e.preventDefault();step(1);}});
 dlg.addEventListener("close",function(){if(opener&&opener.focus)opener.focus();opener=null;});
-[fig,count,prev,next,close].forEach(function(n){dlg.appendChild(n);});
+[fig,count,prev,next,closeBtn].forEach(function(n){dlg.appendChild(n);});
 document.body.appendChild(dlg);
 }
 function show(){
 var a=links[idx],i=a.querySelector("img"),item=a.closest("li"),c=item&&item.querySelector("figcaption");
-img.src=a.href;img.alt=i?i.alt:"";
+img.removeAttribute("src");img.alt=i?i.alt:"";img.src=a.href;
 cap.textContent=c?c.textContent:"";cap.hidden=!(c&&c.textContent);
 count.textContent=(idx+1)+" / "+links.length;
 }
@@ -55,7 +55,7 @@ idx=links.indexOf(a);
 if(idx<0)return;
 e.preventDefault();
 if(!dlg)build();
-opener=a;show();dlg.showModal();
+opener=a;show();dlg.showModal();closeBtn.focus();
 });
 document.querySelectorAll(".wf-gallery--carousel").forEach(function(root){
 var list=root.querySelector(".wf-gallery__list"),p=root.querySelector("[data-wf-carousel-prev]"),n=root.querySelector("[data-wf-carousel-next]");
@@ -65,7 +65,7 @@ var more=list.scrollWidth>list.clientWidth+1;
 p.hidden=!more||list.scrollLeft<=1;
 n.hidden=!more||list.scrollLeft+list.clientWidth>=list.scrollWidth-1;
 }
-function go(d){list.scrollBy({left:d*list.clientWidth*0.9,behavior:"smooth"});}
+function go(d){var still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;list.scrollBy({left:d*list.clientWidth*0.9,behavior:still?"auto":"smooth"});}
 p.addEventListener("click",function(){go(-1);});
 n.addEventListener("click",function(){go(1);});
 list.addEventListener("scroll",sync,{passive:true});

@@ -91,6 +91,10 @@ describe("preview rendering", () => {
     expect(PREVIEW_CSS).toMatch(/\[data-wf-section\]:hover\{outline:calc\(2px \/ var\(--wf-ed-scale, 1\)\) solid rgba\(79,107,255,\.7\)/);
   });
 
+  it("keeps an emptied inline field clickable", () => {
+    expect(PREVIEW_CSS).toMatch(/\[data-wf-field\]:empty\{[^}]*min-height:/);
+  });
+
   it("keeps hostile text escaped", () => {
     const doc = withSections(starter(), (s) => {
       const hero = s.find((x) => x.type === "hero")!;

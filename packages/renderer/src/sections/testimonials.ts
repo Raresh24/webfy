@@ -3,7 +3,7 @@ import { TESTIMONIALS_CSS } from "../css/testimonials";
 import { escapeHtml } from "../escape";
 import { ImageSchema, imageHtml } from "../image";
 import type { SectionDefinition } from "../types";
-import { fieldAttr, rootAttrs } from "./shared";
+import { fewClass, fieldAttr, rootAttrs } from "./shared";
 
 export const testimonialsProps = z.object({
   heading: z.string().optional(),
@@ -62,7 +62,7 @@ export const testimonials: SectionDefinition<TestimonialsProps> = {
         );
       })
       .join("");
-    return `<section ${rootAttrs("testimonials", variant)}><div class="wf-container">${heading}<div class="wf-testimonials__list">${items}</div></div></section>`;
+    return `<section ${rootAttrs("testimonials", variant)}><div class="wf-container">${heading}<div class="wf-testimonials__list${fewClass("testimonials", props.items.length)}">${items}</div></div></section>`;
   },
   css: TESTIMONIALS_CSS,
 };

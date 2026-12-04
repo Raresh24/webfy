@@ -120,8 +120,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const leavingRef = useRef(false); // a back-click flush is in progress
   const autosave = useAutosave({ siteId: site.id, doc, baseUpdatedAt: site.updatedAt, onUnauthorized: handleUnauthorized });
   const { flush } = autosave;
-  // The demo marker set when the demo started; only used to word the image-limit message.
-  const [isDemo] = useState(wasDemoSession);
+  // Only used to word the image-limit message: demo sites have a demo- slug.
+  const [isDemo] = useState(() => site.slug.startsWith("demo-") || wasDemoSession());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -175,7 +175,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   );
 
   return (
-    <MediaProvider siteId={site.id} isDemo={isDemo}>
+    <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush}>
       <div className="editor">
         <p className="editor__small-screen">The editor works best on a larger screen.</p>
         <TopBar

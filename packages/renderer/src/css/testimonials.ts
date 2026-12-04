@@ -17,9 +17,12 @@ export const TESTIMONIALS_CSS = `
 .wf-testimonials--grid .wf-testimonials__list{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wf-testimonials--spotlight .wf-testimonials__list{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wf-testimonials--spotlight .wf-testimonials__item:first-child{grid-column:1/-1}
+.wf-testimonials--spotlight .wf-testimonials__list--2{grid-template-columns:minmax(0,1fr)}
 }
 @media (min-width:900px){
 .wf-testimonials--grid .wf-testimonials__list{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wf-testimonials--grid .wf-testimonials__list--2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wf-testimonials--spotlight .wf-testimonials__item:first-child{max-width:52rem}
 }
+.wf-testimonials__list.wf-testimonials__list--1{grid-template-columns:minmax(0,48rem)}
 `;

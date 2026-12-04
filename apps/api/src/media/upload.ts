@@ -45,7 +45,7 @@ function dimension(v: File | string | null): number | null {
   return n >= 1 && n <= MAX_DIMENSION ? n : null;
 }
 
-/** Validates an upload form: `width`, `height` and 1–5 files named `w{width}`, all of one image type. */
+/** Validates an upload form: `width`, `height` and 1–5 files named `w{width}` (one for a GIF), all of one image type. */
 export async function parseUpload(form: FormData): Promise<ParsedUpload> {
   const entries: { width: number; file: File }[] = [];
   let badField = false;
@@ -73,6 +73,8 @@ export async function parseUpload(form: FormData): Promise<ParsedUpload> {
     type = t;
     files.push({ width: e.width, bytes });
   }
+  // GIFs are stored as uploaded (one variant at their own width) so their animation survives.
+  if (type!.ext === "gif" && files.length !== 1) throw invalid("too_many_files");
 
   const width = dimension(form.get("width"));
   const height = dimension(form.get("height"));

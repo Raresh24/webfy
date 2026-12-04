@@ -1,6 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import worker from "../src/index";
+import type { AppEnv } from "../src/env";
+import { onError } from "../src/errors";
 
 const call = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
@@ -53,5 +57,15 @@ describe("api skeleton", () => {
       "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','invites','sessions','sites','demo_starts')",
     ).all();
     expect(results).toHaveLength(5);
+  });
+
+  it("maps a Hono HTTPException to http_<status>", async () => {
+    const app = new Hono<AppEnv>().get("/teapot", () => {
+      throw new HTTPException(418, { message: "short and stout" });
+    });
+    app.onError(onError);
+    const res = await app.request("/teapot");
+    expect(res.status).toBe(418);
+    expect(await res.json()).toEqual({ error: "http_418" });
   });
 });

@@ -37,8 +37,10 @@ let nextUploadId = 1;
  * The site's media library: fetched once per editor session, on first use. Uploads run one at a
  * time, in the order they were started; each new image goes to the front of the list.
  */
-export function useMedia(siteId: string, opts: { isDemo?: boolean } = {}): Media {
+export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () => Promise<unknown> } = {}): Media {
   const isDemo = opts.isDemo ?? false;
+  const flushRef = useRef(opts.flush);
+  flushRef.current = opts.flush;
   const [items, setItems] = useState<MediaItem[]>([]);
   const [status, setStatus] = useState<MediaStatus>("loading");
   const [uploads, setUploads] = useState<UploadEntry[]>([]);
@@ -68,7 +70,9 @@ export function useMedia(siteId: string, opts: { isDemo?: boolean } = {}): Media
     (files: File[]): Promise<MediaItem[]> => {
       const entries: UploadEntry[] = files.map((f) => ({ id: nextUploadId++, name: f.name, state: "preparing" }));
       // A new batch replaces the finished one's progress; a batch queued behind a running one joins it.
-      setUploads((prev) => (pendingRef.current > 0 ? [...prev, ...entries] : entries));
+      // Read the ref now: React may run the updater later, after pendingRef has changed.
+      const joining = pendingRef.current > 0;
+      setUploads((prev) => (joining ? [...prev, ...entries] : entries));
       pendingRef.current++;
       const patch = (id: number, next: Partial<UploadEntry>) =>
         setUploads((prev) => prev.map((u) => (u.id === id ? { ...u, ...next } : u)));
@@ -101,6 +105,8 @@ export function useMedia(siteId: string, opts: { isDemo?: boolean } = {}): Media
 
   const remove = useCallback(
     async (id: string) => {
+      // Save pending edits first: the server refuses to delete an image its saved document still uses.
+      await flushRef.current?.();
       await deleteMedia(siteId, id);
       setItems((prev) => prev.filter((m) => m.id !== id));
     },
@@ -112,8 +118,19 @@ export function useMedia(siteId: string, opts: { isDemo?: boolean } = {}): Media
 
 const MediaContext = createContext<MediaContextValue | null>(null);
 
-export function MediaProvider({ siteId, isDemo, children }: { siteId: string; isDemo: boolean; children: ReactNode }) {
-  const media = useMedia(siteId, { isDemo });
+export function MediaProvider({
+  siteId,
+  isDemo,
+  flush,
+  children,
+}: {
+  siteId: string;
+  isDemo: boolean;
+  /** Saves pending edits; called before a delete. */
+  flush?: () => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const media = useMedia(siteId, { isDemo, flush });
   const value = useMemo(() => ({ ...media, siteId, isDemo }), [media, siteId, isDemo]);
   return createElement(MediaContext.Provider, { value }, children);
 }

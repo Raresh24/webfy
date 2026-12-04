@@ -78,6 +78,12 @@ describe("starter site", () => {
 });
 
 describe("navbar", () => {
+  it("accepts at most 8 explicit links", () => {
+    const links = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `L${i}`, href: `/p${i}/` }));
+    const schema = SECTION_TYPES.navbar.propsSchema;
+    expect(schema.safeParse({ brand: "b", links: links(8) }).success).toBe(true);
+    expect(schema.safeParse({ brand: "b", links: links(9) }).success).toBe(false);
+  });
   it("escapes the brand href", () => {
     const evil = { ...ctx, hrefFor: () => '/"><x' } as RenderContext;
     const html = renderSection(sec("navbar", "simple", { brand: "b", links: [] }), evil);

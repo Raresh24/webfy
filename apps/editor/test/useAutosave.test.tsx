@@ -310,6 +310,17 @@ describe("useAutosave", () => {
     expect(saveSite.mock.calls.length).toBe(afterUnmount);
   });
 
+  it("a 401 on a save that finishes after unmount does not call onUnauthorized", async () => {
+    let reject!: (e: unknown) => void;
+    saveSite.mockImplementationOnce(() => new Promise((_, r) => { reject = r; }));
+    const h = setup();
+    h.change(edit(1));
+    await advance(1000);
+    h.unmount();
+    await act(async () => { reject(new ApiError(401, "unauthorized")); });
+    expect(h.onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it("a save in flight that fails after unmount schedules no further saves", async () => {
     let reject!: (e: unknown) => void;
     saveSite.mockImplementationOnce(() => new Promise((_, r) => { reject = r; }));

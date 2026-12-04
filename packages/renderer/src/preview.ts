@@ -14,6 +14,8 @@ export const PREVIEW_CSS = `[data-wf-section]{cursor:default}
 [data-wf-section]:hover{outline:calc(2px / var(--wf-ed-scale, 1)) solid rgba(79,107,255,.7);outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
 [data-wf-selected]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
 [data-wf-field]{cursor:text}
+[data-wf-field]:empty{min-height:1lh;min-width:2ch}
+a[data-wf-field]:empty,span[data-wf-field]:empty{display:inline-block}
 [data-wf-field]:hover{outline:1px dashed rgba(79,107,255,.6);outline-offset:2px}
 [contenteditable]:focus{outline:2px solid #4F6BFF;outline-offset:2px}
 .wf-invalid{padding:2.5rem 1.5rem;text-align:center;color:#5b6070;font:500 14px/1.5 system-ui,sans-serif;background:repeating-linear-gradient(135deg,#f3f4f8,#f3f4f8 12px,#e9ebf2 12px,#e9ebf2 24px)}

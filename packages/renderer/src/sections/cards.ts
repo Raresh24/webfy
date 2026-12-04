@@ -3,7 +3,7 @@ import { CARDS_CSS } from "../css/cards";
 import { escapeHtml, hrefAttr } from "../escape";
 import { ImageSchema, imageHtml } from "../image";
 import type { SectionDefinition } from "../types";
-import { fieldAttr, LinkSchema, rootAttrs } from "./shared";
+import { fewClass, fieldAttr, LinkSchema, rootAttrs } from "./shared";
 
 export const cardsProps = z.object({
   heading: z.string().optional(),
@@ -67,7 +67,7 @@ export const cards: SectionDefinition<CardsProps> = {
         );
       })
       .join("");
-    return `<section ${rootAttrs("cards", variant)}><div class="wf-container">${head}<ul class="wf-cards__list">${items}</ul></div></section>`;
+    return `<section ${rootAttrs("cards", variant)}><div class="wf-container">${head}<ul class="wf-cards__list${fewClass("cards", props.items.length)}">${items}</ul></div></section>`;
   },
   css: CARDS_CSS,
 };

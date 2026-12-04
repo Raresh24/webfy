@@ -107,7 +107,8 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
           } else if (e instanceof ApiError && e.status === 401) {
             stopRef.current = "unauthorized";
             setStatus("pending");
-            unauthorizedRef.current();
+            // After unmount the user has already moved on; a late 401 must not navigate them again.
+            if (!disposedRef.current) unauthorizedRef.current();
           } else {
             // network failure, 5xx and other errors: back off and try again
             failedRef.current = true;

@@ -167,6 +167,7 @@ describe("POST /sites/:id/media", () => {
     ["width 2000 with largest w1600", (s) => form(2000, 900, threeWebp(s)), "bad_widths"],
     ["a variant wider than width", (s) => form(960, 600, [["w480", webp(s)], ["w1600", webp(s + 1)]]), "bad_widths"],
     ["no files", () => form(960, 600, []), "no_files"],
+    ["two GIF variants", (s) => form(300, 200, [["w150", gif(s)], ["w300", gif(s + 1)]]), "too_many_files"],
     ["a non-numeric width", (s) => { const f = form(960, 600, [["w960", webp(s)]]); f.set("width", "abc"); return f; }, "bad_widths"],
     ["a width over 10000", (s) => form(10001, 600, [["w10001", webp(s)]]), "bad_widths"],
     ["a badly named file", (s) => form(960, 600, [["w960", webp(s)], ["photo", webp(s + 1)]]), "bad_widths"],

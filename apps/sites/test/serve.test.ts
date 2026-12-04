@@ -259,7 +259,7 @@ describe("sites worker", () => {
   it("serves media with the immutable cache header and deploy headers", async () => {
     const res = await get("alice.webfy.localhost", "/media/0123456789abcdef01234567-960.webp");
     expect(res.status).toBe(200);
-    expect(await res.text()).toBe("IMG");
+    expect(new TextDecoder().decode(await res.arrayBuffer())).toBe("IMG");
     expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(res.headers.get("content-type")).toBe("image/webp");
     expect(res.headers.get("content-security-policy")).toBe(CSP);
@@ -272,7 +272,7 @@ describe("sites worker", () => {
     expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/media/0123456789abcdef01234567-960.webp");
     const ok = await get("alice.webfy.localhost", new URL(r.headers.get("location")!).pathname);
     expect(ok.status).toBe(200);
-    expect(await ok.text()).toBe("IMG");
+    expect(new TextDecoder().decode(await ok.arrayBuffer())).toBe("IMG");
   });
 
   it("serves the 404 page for invalid or missing media files", async () => {

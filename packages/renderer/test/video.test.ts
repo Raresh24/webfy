@@ -56,6 +56,11 @@ describe("video section", () => {
     expect(JSON.stringify(r.error?.issues)).toContain("Use a YouTube or Vimeo video link.");
     expect(def.propsSchema.safeParse({ url: YT, title: "t" }).success).toBe(true);
   });
+  it("requires a title that is not just spaces", () => {
+    expect(def.propsSchema.safeParse({ url: YT, title: "   " }).success).toBe(false);
+    const r = def.propsSchema.safeParse({ url: YT, title: "  Demo  " });
+    expect(r.success && r.data.title).toBe("Demo");
+  });
   it("preview shows the invalid placeholder for a bad url", () => {
     const parts = renderPreviewParts({ ...site, pages: [{ ...home, sections: [sec("contained", { url: "https://www.youtube.com/playlist?list=PL1", title: "t" })] }] }, home.slug);
     expect(JSON.stringify(parts)).toContain("wf-invalid");

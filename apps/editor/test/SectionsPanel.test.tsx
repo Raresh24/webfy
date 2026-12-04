@@ -31,6 +31,16 @@ describe("SectionsPanel", () => {
     expect(screen.getByRole("button", { name: "Reorder Hero" })).toBeInTheDocument();
   });
 
+  it("numbers the drag handles of sections that share a type", () => {
+    const doc = createStarterSite("Cafe");
+    const home = doc.pages[0]!;
+    const hero = home.sections[1]!;
+    setup({ ...doc, pages: [{ ...home, sections: [...home.sections.slice(0, 2), { ...hero, id: "hero-2" }, ...home.sections.slice(2)] }, ...doc.pages.slice(1)] });
+    expect(screen.getByRole("button", { name: "Reorder Hero (1 of 2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Hero (2 of 2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Text" })).toBeInTheDocument();
+  });
+
   it("clicking a row selects the section", async () => {
     const { ed, user, home } = setup();
     await user.click(screen.getByRole("button", { name: /^Hero\b/ }));

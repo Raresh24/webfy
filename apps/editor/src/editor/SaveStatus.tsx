@@ -114,8 +114,27 @@ export default function SaveStatus({ status, issues, onReload = () => window.loc
   }
 
   return (
-    <div className="save-status" ref={wrapRef} role="status" aria-live="polite">
+    <div className="save-status" ref={wrapRef}>
       {body}
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement(status, issues.length)}
+      </span>
     </div>
   );
+}
+
+/** What screen readers hear: problems only, so routine saves stay quiet. */
+function announcement(status: Status, issueCount: number): string {
+  switch (status) {
+    case "retrying":
+      return "Couldn't save — retrying";
+    case "too_large":
+      return "Too big to save";
+    case "conflict":
+      return "Changed elsewhere. Reload to see the latest version.";
+    case "invalid":
+      return `Fix ${issueCount} ${issueCount === 1 ? "problem" : "problems"} to save`;
+    default:
+      return "";
+  }
 }

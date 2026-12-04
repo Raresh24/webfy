@@ -7,7 +7,7 @@ import { fieldAttr, rootAttrs } from "./shared";
 
 export const videoProps = z.object({
   url: z.string().refine((u) => parseVideoUrl(u) !== null, { message: "Use a YouTube or Vimeo video link." }),
-  title: z.string().min(1),
+  title: z.string().trim().min(1),
   heading: z.string().optional(),
   text: z.string().optional(),
 });

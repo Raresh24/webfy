@@ -31,6 +31,19 @@ vi.mock("../src/editor/useEditor", async (orig) => {
   };
 });
 
+// Record what the editor hands the media library.
+const mediaProps = vi.hoisted(() => ({ last: null as null | { isDemo: boolean; flush?: () => Promise<unknown> } }));
+vi.mock("../src/editor/media/useMedia", async (orig) => {
+  const actual = await orig<typeof import("../src/editor/media/useMedia")>();
+  return {
+    ...actual,
+    MediaProvider: (p: Parameters<typeof actual.MediaProvider>[0]) => {
+      mediaProps.last = p;
+      return actual.MediaProvider(p);
+    },
+  };
+});
+
 import { ApiError, api } from "../src/lib/api";
 import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
@@ -79,6 +92,21 @@ describe("EditorPage", () => {
     vi.mocked(api.getSite).mockRejectedValue(new ApiError(401, "unauthorized"));
     renderEditor();
     expect(await screen.findByRole("heading", { name: "Login route" })).toBeInTheDocument();
+  });
+
+  it("a demo- slug words the media limit for demos even without the demo marker, and deletes can flush autosave", async () => {
+    vi.mocked(api.getSite).mockResolvedValue({ site: { ...site, slug: "demo-k3j9x2" } });
+    renderEditor();
+    await screen.findByRole("heading", { name: "Corner Cafe" });
+    expect(mediaProps.last?.isDemo).toBe(true);
+    expect(typeof mediaProps.last?.flush).toBe("function");
+  });
+
+  it("a regular slug is not a demo", async () => {
+    vi.mocked(api.getSite).mockResolvedValue({ site });
+    renderEditor();
+    await screen.findByRole("heading", { name: "Corner Cafe" });
+    expect(mediaProps.last?.isDemo).toBe(false);
   });
 
   it("sends a demo 401 to /try", async () => {

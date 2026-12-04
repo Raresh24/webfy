@@ -94,14 +94,19 @@ function LibraryDialog({ mode, limit, onPick, onClose }: Props) {
     else setSelected((prev) => [...prev, ...ids.filter((id) => !prev.includes(id))].slice(0, max));
   };
 
+  // Handled on the whole modal: a file dropped anywhere (even on the backdrop) must never make the
+  // browser open it in place of the editor. Drops inside the dialog upload.
   const onDragOver = (e: DragEvent) => {
-    if (!Array.from(e.dataTransfer?.types ?? []).includes("Files")) return;
     e.preventDefault();
-    setDragging(true);
+    const files = Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const inside = dialogRef.current?.contains(e.target as Node) ?? false;
+    if (e.dataTransfer) e.dataTransfer.dropEffect = files && inside ? "copy" : "none";
+    setDragging(files && inside);
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    if (!dialogRef.current?.contains(e.target as Node)) return;
     void addFiles(Array.from(e.dataTransfer?.files ?? []));
   };
 
@@ -169,6 +174,11 @@ function LibraryDialog({ mode, limit, onPick, onClose }: Props) {
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => {
+        if (!dialogRef.current?.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
     >
       <div
         ref={dialogRef}
@@ -235,11 +245,6 @@ function LibraryDialog({ mode, limit, onPick, onClose }: Props) {
           className="media-lib__body"
           data-dropzone
           data-dragging={dragging || undefined}
-          onDragOver={onDragOver}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-          }}
-          onDrop={onDrop}
         >
           {status === "error" && items.length === 0 ? (
             <div className="media-lib__empty">
