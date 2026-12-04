@@ -96,10 +96,10 @@ describe("Messages page", () => {
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Delete message from Person 1" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Delete message from Person 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete message from Person 1" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Delete message from Person 1" }));
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "Delete message from Person 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete message from Person 1" })).toHaveFocus();
     expect(api.deleteSubmission).not.toHaveBeenCalled();
   });
 

@@ -22,7 +22,7 @@ export default function Messages() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   // After a delete, focus moves to this row (or the heading when null) once the list has re-rendered.
-  const [focusTarget, setFocusTarget] = useState<{ id: string | null } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{ id: string | null; trigger?: boolean } | null>(null);
 
   const onUnauthorized = useCallback(() => {
     // Same rules as the dashboard: an expired demo goes to /try, everyone else signs in again.
@@ -62,7 +62,14 @@ export default function Messages() {
 
   useEffect(() => {
     if (!focusTarget) return;
-    (focusTarget.id ? rowRefs.current.get(focusTarget.id) : headingRef.current)?.focus();
+    const row = focusTarget.id ? rowRefs.current.get(focusTarget.id) : null;
+    // `trigger`: back to the row's own Delete button (after Cancel/Escape); otherwise the row itself, or the heading.
+    const el = focusTarget.id
+      ? focusTarget.trigger
+        ? row?.querySelector<HTMLElement>("[data-delete-trigger]")
+        : row
+      : headingRef.current;
+    el?.focus();
     setFocusTarget(null);
   }, [focusTarget]);
 
@@ -81,6 +88,11 @@ export default function Messages() {
     }
   }
 
+  function cancelConfirm(messageId: string) {
+    setConfirming(null);
+    setFocusTarget({ id: messageId, trigger: true });
+  }
+
   async function onDelete(m: Submission) {
     if (!messages) return;
     setDeleting(m.id);
@@ -89,7 +101,7 @@ export default function Messages() {
       await api.deleteSubmission(id, m.id);
       const i = messages.findIndex((x) => x.id === m.id);
       const neighbour = messages[i + 1] ?? messages[i - 1];
-      setMessages(messages.filter((x) => x.id !== m.id));
+      setMessages((prev) => prev && prev.filter((x) => x.id !== m.id));
       setConfirming(null);
       setFocusTarget({ id: neighbour?.id ?? null });
     } catch (err) {
@@ -140,7 +152,7 @@ export default function Messages() {
                     else rowRefs.current.delete(m.id);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape" && confirming === m.id) setConfirming(null);
+                    if (e.key === "Escape" && confirming === m.id) cancelConfirm(m.id);
                   }}
                 >
                   <div className="message__head">
@@ -162,7 +174,7 @@ export default function Messages() {
                         <button type="button" className="btn btn--danger btn--sm" disabled={deleting === m.id} onClick={() => onDelete(m)} autoFocus>
                           Delete
                         </button>
-                        <button type="button" className="btn btn--sm" disabled={deleting === m.id} onClick={() => setConfirming(null)}>
+                        <button type="button" className="btn btn--sm" disabled={deleting === m.id} onClick={() => cancelConfirm(m.id)}>
                           Cancel
                         </button>
                       </>
@@ -170,6 +182,7 @@ export default function Messages() {
                       <button
                         type="button"
                         className="btn btn--ghost btn--sm"
+                        data-delete-trigger
                         aria-label={`Delete message from ${m.name}`}
                         onClick={() => setConfirming(m.id)}
                       >

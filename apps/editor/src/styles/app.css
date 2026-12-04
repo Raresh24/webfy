@@ -505,6 +505,10 @@ a:hover {
   border-top: 1px solid var(--border);
 }
 
+.message + .message {
+  border-top: 1px solid var(--border);
+}
+
 .site__row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
