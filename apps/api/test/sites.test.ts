@@ -154,6 +154,17 @@ describe("sites", () => {
     expect(got.updatedAt).toBe(updatedAt);
   });
 
+  it("PUT rejects a body over 512 KiB with 413 document_too_large", async () => {
+    const u = await realUser();
+    const { site } = (await (await api(u.cookie, "POST", "/sites", { name: "Big", slug: "put-big" })).json()) as { site: Site };
+    const big = { document: { ...site.document, pad: "x".repeat(600 * 1024) }, baseUpdatedAt: site.updatedAt };
+    const res = await api(u.cookie, "PUT", `/sites/${site.id}`, big);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "document_too_large" });
+    const ok = await api(u.cookie, "PUT", `/sites/${site.id}`, { document: site.document, baseUpdatedAt: site.updatedAt });
+    expect(ok.status).toBe(200);
+  });
+
   it("PUT validates the document and body", async () => {
     const u = await realUser();
     const { site } = (await (await api(u.cookie, "POST", "/sites", { name: "V", slug: "put-bad" })).json()) as { site: Site };

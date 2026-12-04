@@ -1,3 +1,5 @@
+import type { SiteDocument } from "@webfy/schema";
+
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
 export interface ValidationIssue {
@@ -39,10 +41,16 @@ export interface Deploy {
   active: boolean;
 }
 
-async function request<T>(path: string, method: string, body?: unknown): Promise<T> {
+async function request<T>(
+  path: string,
+  method: string,
+  body?: unknown,
+  opts?: { keepalive?: boolean },
+): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     method,
     credentials: "include",
+    ...(opts?.keepalive ? { keepalive: true } : {}),
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -79,6 +87,10 @@ export const api = {
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
   createSite: (name: string, slug?: string) =>
     request<{ site: SiteSummary }>("/sites", "POST", slug ? { name, slug } : { name }),
+  getSite: (id: string) =>
+    request<{ site: SiteSummary & { document: SiteDocument } }>(`/sites/${encodeURIComponent(id)}`, "GET"),
+  saveSite: (id: string, document: SiteDocument, baseUpdatedAt: number, opts?: { keepalive?: boolean }) =>
+    request<{ updatedAt: number }>(`/sites/${encodeURIComponent(id)}`, "PUT", { document, baseUpdatedAt }, opts),
   // Body-less POSTs: no body and no Content-Type header (the request helper omits both).
   publish: (siteId: string) =>
     request<{ deploy: Deploy; url: string }>(`/sites/${encodeURIComponent(siteId)}/publish`, "POST"),
