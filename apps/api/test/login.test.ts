@@ -116,8 +116,8 @@ describe("auth login/logout/me", () => {
     await env.DB.prepare(
       "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES ('demo2', NULL, NULL, 1, ?, ?)",
     ).bind(Date.now() - 5000, Date.now() - 1000).run();
-    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('s-demo2', 'demo2', ?)")
-      .bind(Date.now() + 100000).run();
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 'demo2', ?)")
+      .bind(await hashSessionId("s-demo2"), Date.now() + 100000).run();
     expect((await me("__Host-webfy_session=s-demo2")).status).toBe(401);
   });
 });

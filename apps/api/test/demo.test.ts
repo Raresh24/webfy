@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { buildDeleteStatements, cleanupExpiredDemos } from "../src/cron/cleanup";
+import { hashSessionId } from "../src/auth/session";
 
 const call = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
@@ -153,10 +154,12 @@ describe("cleanupExpiredDemos", () => {
     await env.DB.prepare(
       "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES ('site-r', 'real1', 'real-site', 'Real', '{}', ?, ?)",
     ).bind(now, now).run();
-    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('stale-real', 'real1', ?)")
-      .bind(now - 1000).run();
-    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('live-real', 'real1', ?)")
-      .bind(now + 100000).run();
+    const staleHash = await hashSessionId("stale-real");
+    const liveHash = await hashSessionId("live-real");
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 'real1', ?)")
+      .bind(staleHash, now - 1000).run();
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 'real1', ?)")
+      .bind(liveHash, now + 100000).run();
     await env.DB.prepare("INSERT INTO demo_starts (ip, at) VALUES ('old-ip', ?)").bind(now - 3_700_000).run();
 
     await env.DB.prepare("UPDATE users SET expires_at = ? WHERE id = ?").bind(now - 1000, user.id).run();
@@ -172,8 +175,8 @@ describe("cleanupExpiredDemos", () => {
     expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", user.id)).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = 'real1'")).toBe(1);
     expect(await count("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-r'")).toBe(1);
-    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = 'stale-real'")).toBe(0);
-    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = 'live-real'")).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = ?", staleHash)).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = ?", liveHash)).toBe(1);
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = 'old-ip'")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = '10.1.1.1'")).toBe(1);
   });
