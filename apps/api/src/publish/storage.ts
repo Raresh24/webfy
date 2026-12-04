@@ -7,7 +7,7 @@ export const siteUrl = (env: Pick<Env, "SITES_URL_TEMPLATE">, slug: string): str
 export const deployPrefix = (siteId: string, deployId: string): string =>
   `sites/${siteId}/deploys/${deployId}/`;
 
-/** Uploads every file in parallel. Rejects if any upload fails (caller cleans up). */
+/** Uploads every file in parallel; string bodies go up as UTF-8, binary bodies (fonts) as-is. Rejects if any upload fails (caller cleans up). */
 export async function putDeployFiles(
   bucket: R2Bucket,
   siteId: string,

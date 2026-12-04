@@ -1,6 +1,7 @@
 import type { Section, SiteDocument } from "@webfy/schema";
 import { escapeAttr, escapeHtml } from "./escape";
 import { renderSection } from "./sections/index";
+import type { FontFace } from "./fonts";
 import { renderSiteCss } from "./site";
 import { RenderError, makeRenderContext, type RenderContext } from "./types";
 
@@ -41,15 +42,22 @@ export interface PreviewParts {
   sections: { id: string; html: string }[];
 }
 
-export function renderPreviewParts(doc: SiteDocument, pageId: string): PreviewParts {
+export interface PreviewOptions {
+  /** Base URL that `/media/{file}` image sources are served from in the editor. */
+  mediaBase?: string;
+  /** URL of a self-hosted font face; defaults to its published path. */
+  fontUrl?: (face: FontFace) => string;
+}
+
+export function renderPreviewParts(doc: SiteDocument, pageId: string, opts: PreviewOptions = {}): PreviewParts {
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
-  const css = [renderSiteCss(doc, { isDemo: false, allSections: true }), PREVIEW_CSS].join("\n");
+  const css = [renderSiteCss(doc, { isDemo: false, allSections: true, fontUrl: opts.fontUrl }), PREVIEW_CSS].join("\n");
   if (!page) return { css, sections: [] };
-  const ctx = makeRenderContext(doc, page, { isDemo: false, mode: "preview" });
+  const ctx = makeRenderContext(doc, page, { isDemo: false, mode: "preview", mediaBase: opts.mediaBase });
   return { css, sections: page.sections.map((s) => ({ id: s.id, html: renderSectionSafe(s, ctx) })) };
 }
 
-export function renderPreviewHtml(doc: SiteDocument, pageId: string): string {
-  const { css, sections } = renderPreviewParts(doc, pageId);
+export function renderPreviewHtml(doc: SiteDocument, pageId: string, opts: PreviewOptions = {}): string {
+  const { css, sections } = renderPreviewParts(doc, pageId, opts);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><style data-wf-preview-css>${css}</style></head><body><main data-wf-preview-main>${sections.map((s) => s.html).join("\n")}</main></body></html>`;
 }

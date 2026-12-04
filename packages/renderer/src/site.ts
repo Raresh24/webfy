@@ -1,5 +1,6 @@
 import { SiteDocumentSchema, type SiteDocument } from "@webfy/schema";
 import { BASE_CSS } from "./css";
+import { fontAssetPath, fontFaceCss, fontFacesFor, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
 import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderNotFoundHtml, renderPageHtml } from "./page";
@@ -10,7 +11,7 @@ import { themeCss } from "./theme";
 export interface RenderedFile {
   path: string;
   contentType: string;
-  body: string;
+  body: string | Uint8Array;
 }
 
 function hashed(base: string, ext: string, body: string): string {
@@ -18,7 +19,10 @@ function hashed(base: string, ext: string, body: string): string {
 }
 
 /** The site stylesheet: theme, base, the sections in use, and section styles only when a section uses one. */
-export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean; allSections?: boolean }): string {
+export function renderSiteCss(
+  doc: SiteDocument,
+  opts: { isDemo: boolean; allSections?: boolean; fontUrl?: (face: FontFace) => string },
+): string {
   const used = new Set<string>();
   let usesBackground = false;
   for (const page of doc.pages) {
@@ -33,7 +37,9 @@ export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean; allSec
     for (const type of Object.keys(SECTION_TYPES)) used.add(type);
     usesBackground = true;
   }
+  const fontUrl = opts.fontUrl ?? ((face: FontFace) => "/" + fontAssetPath(face));
   return [
+    fontFaceCss(doc.theme.fontPair, fontUrl),
     themeCss(doc.theme),
     BASE_CSS,
     ...Object.values(SECTION_TYPES)
@@ -47,10 +53,17 @@ export function renderSiteCss(doc: SiteDocument, opts: { isDemo: boolean; allSec
     .join("\n");
 }
 
-/** Render a validated site document to the static files that get published. Throws RenderError on bad sections. */
-export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): RenderedFile[] {
+/**
+ * Render a validated site document to the static files that get published. Throws RenderError on bad sections.
+ * `fontBytes` supplies the woff2 bytes of a font file (`@webfy/fonts/data`); it is injected so the editor bundle,
+ * which also imports the renderer, never carries the font data.
+ */
+export function renderSite(
+  doc: SiteDocument,
+  opts: { isDemo: boolean; fontBytes: (file: string) => Uint8Array },
+): RenderedFile[] {
   const hasNavbar = doc.pages.some((page) => page.sections.some((s) => s.type === "navbar"));
-  const css = renderSiteCss(doc, opts);
+  const css = renderSiteCss(doc, { isDemo: opts.isDemo });
   const cssPath = hashed("site", "css", css);
   const hasGallery = doc.pages.some((page) => page.sections.some((s) => s.type === "gallery"));
   const js = siteJs({ menu: hasNavbar, gallery: hasGallery });
@@ -69,6 +82,9 @@ export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): Render
   });
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
+  for (const face of fontFacesFor(doc.theme.fontPair)) {
+    files.push({ path: fontAssetPath(face), contentType: "font/woff2", body: opts.fontBytes(face.file) });
+  }
   return files;
 }
 

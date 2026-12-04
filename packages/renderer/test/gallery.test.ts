@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite, type Section } from "@webfy/schema";
 import { SECTION_TYPES, renderSection, makeRenderContext, renderSite } from "../src/index";
+import { fontBytes } from "@webfy/fonts/data";
 import { GALLERY_JS, MENU_JS, siteJs } from "../src/js";
 
 const site = createStarterSite("Acme");
@@ -76,7 +77,7 @@ describe("site js", () => {
     d.pages = [d.pages[0]!];
     return d;
   };
-  const js = (d: typeof site) => renderSite(d, { isDemo: false }).filter((f) => /\.js$/.test(f.path));
+  const js = (d: typeof site) => renderSite(d, { isDemo: false, fontBytes }).filter((f) => /\.js$/.test(f.path));
   it("emits nothing without navbar or gallery", () => expect(js(withSections(["text"]))).toHaveLength(0));
   it("gallery only has lightbox, no menu", () => {
     const f = js(withSections(["gallery"]));

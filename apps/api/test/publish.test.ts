@@ -89,6 +89,28 @@ describe("publish", () => {
     expect(list.sites[0]!.publishedAt).toBe(deploy.createdAt);
   });
 
+  it("publishes the theme's font files and counts them in bytes", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-fonts");
+    const { deploy } = (await (await publish(u, id)).json()) as PubRes;
+    const prefix = `sites/${id}/deploys/${deploy.id}/`;
+    const keys = await keysOf(prefix);
+    const fonts = keys.filter((k) => k.startsWith(`${prefix}assets/fonts/`));
+    expect(fonts.length).toBeGreaterThan(0);
+    let total = 0;
+    for (const k of keys) {
+      const obj = (await env.SITES.get(k))!;
+      total += obj.size;
+      if (fonts.includes(k)) {
+        expect(obj.httpMetadata?.contentType).toBe("font/woff2");
+        expect(obj.size).toBeGreaterThan(10_000);
+        // A woff2 file starts with the "wOF2" signature: the bytes were stored as-is.
+        expect(new TextDecoder().decode((await obj.arrayBuffer()).slice(0, 4))).toBe("wOF2");
+      }
+    }
+    expect(deploy.bytes).toBe(total);
+  });
+
   it("unpublished sites have publishedAt null", async () => {
     const u = await realUser();
     await newSite(u, "pub-null");

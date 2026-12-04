@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@webfy/fonts": "workspace:*",
     "@webfy/schema": "workspace:*",
     "zod": "^4.0.0"
   },

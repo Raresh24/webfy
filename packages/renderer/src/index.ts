@@ -1,5 +1,6 @@
 export { escapeHtml, escapeAttr, safeUrl } from "./escape";
-export { themeCss, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { themeCss, fontPairOf, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { fontFaceCss, fontAssetPath, fontFacesFor, type FontFace } from "./fonts";
 export { BASE_CSS } from "./css";
 export {
   RenderError,
@@ -37,4 +38,4 @@ export { fieldAt, type FieldDef, type ItemFieldDef } from "./fields";
 export { ImageSchema, imageHtml, safeImageSrc, type Image } from "./image";
 export { SECTION_BACKGROUNDS, sectionBackground, STYLE_CSS, type SectionBackground } from "./style";
 export { fieldAttr } from "./sections/shared";
-export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts } from "./preview";
+export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts, type PreviewOptions } from "./preview";
