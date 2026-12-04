@@ -21,7 +21,7 @@ const actualImages = await vi.importActual<typeof import("../src/lib/images")>("
 
 const PREPARED: PreparedImage = { width: 960, height: 720, ext: "webp", variants: [{ width: 960, blob: new Blob(["x"]) }] };
 
-function setup(opts: { mode?: "single" | "multiple"; limit?: number; isDemo?: boolean } = {}) {
+function setup(opts: { mode?: "single" | "multiple"; limit?: number; isDemo?: boolean; flush?: () => Promise<boolean> } = {}) {
   const onPick = vi.fn<(items: MediaItem[]) => void>();
   const onClose = vi.fn();
   function Host() {
@@ -45,7 +45,7 @@ function setup(opts: { mode?: "single" | "multiple"; limit?: number; isDemo?: bo
     );
   }
   render(
-    <MediaProvider siteId="s1" isDemo={opts.isDemo ?? false}>
+    <MediaProvider siteId="s1" isDemo={opts.isDemo ?? false} flush={opts.flush}>
       <Host />
     </MediaProvider>,
   );
@@ -245,6 +245,17 @@ describe("MediaLibrary", () => {
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
     expect(deleteMedia).toHaveBeenCalledWith("s1", item(1).id);
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent("This image is used on a page. Remove it there first.");
+    expect(tiles()).toHaveLength(2);
+  });
+
+  it("delete is refused while the latest edits are unsaved; the thumbnail stays", async () => {
+    vi.mocked(listMedia).mockResolvedValue([item(1), item(2)]);
+    const { user } = setup({ flush: async () => false });
+    await within(dialog()).findAllByRole("button", { name: /^Image \d+,/ });
+    await user.click(within(dialog()).getByRole("button", { name: "Delete image 1" }));
+    await user.click(within(within(dialog()).getByRole("group", { name: "Delete image 1" })).getByRole("button", { name: "Delete" }));
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("Save your changes before deleting images.");
+    expect(deleteMedia).not.toHaveBeenCalled();
     expect(tiles()).toHaveLength(2);
   });
 

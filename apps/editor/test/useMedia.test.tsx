@@ -58,4 +58,14 @@ describe("useMedia", () => {
     expect(order).toEqual(["flush", "delete"]);
     expect(deleteMedia).toHaveBeenCalledWith("s1", item(1).id);
   });
+
+  it("remove does not delete when the pending edits could not be saved", async () => {
+    const save = vi.fn(async () => false);
+    const { result } = renderHook(() => useMedia("s1", { flush: save }));
+    await act(async () => {
+      await expect(result.current.remove(item(1).id)).rejects.toThrow("Save your changes before deleting images.");
+    });
+    expect(save).toHaveBeenCalled();
+    expect(deleteMedia).not.toHaveBeenCalled();
+  });
 });

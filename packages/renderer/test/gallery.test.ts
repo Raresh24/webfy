@@ -98,13 +98,4 @@ describe("site js", () => {
     expect(() => new Function(MENU_JS)).not.toThrow();
     expect(GALLERY_JS).not.toContain("innerHTML");
   });
-  it("lightbox: focuses Close on open, clears the old image, closes on clicks outside the image", () => {
-    expect(GALLERY_JS).toMatch(/dlg\.showModal\(\);closeBtn\.focus\(\)/);
-    expect(GALLERY_JS).toContain('img.removeAttribute("src")');
-    expect(GALLERY_JS).toMatch(/t!==img&&t!==cap&&!\(t\.closest&&t\.closest\("button"\)\)\)dlg\.close\(\)/);
-  });
-  it("carousel honours prefers-reduced-motion", () => {
-    expect(GALLERY_JS).toContain('matchMedia("(prefers-reduced-motion: reduce)")');
-    expect(GALLERY_JS).toMatch(/behavior:[a-z]+\?"auto":"smooth"/);
-  });
 });

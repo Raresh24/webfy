@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ImageOff, ImageUp, LoaderCircle, RotateCw, Trash2, TriangleAlert, X } from "lucide-react";
 import { ApiError, type MediaItem } from "../../lib/api";
 import { errorMessage } from "../../lib/errors";
-import { thumbUrl, useMediaContext, type UploadEntry } from "./useMedia";
+import { thumbUrl, UnsavedChangesError, useMediaContext, type UploadEntry } from "./useMedia";
 import "../panels/panels.css";
 import "./media.css";
 
@@ -33,6 +33,7 @@ export default function MediaLibrary(props: Props) {
 }
 
 function deleteMessage(err: unknown): string {
+  if (err instanceof UnsavedChangesError) return err.message;
   if (err instanceof ApiError && (err.status === 409 || err.code === "media_in_use"))
     return "This image is used on a page. Remove it there first.";
   return err instanceof ApiError ? errorMessage(err.code) : errorMessage("unknown");

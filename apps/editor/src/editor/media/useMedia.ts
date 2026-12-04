@@ -31,13 +31,20 @@ function uploadMessage(err: unknown, isDemo: boolean): string {
   return errorMessage("unknown");
 }
 
+/** Thrown by `remove` when the latest edits could not be saved first. */
+export class UnsavedChangesError extends Error {
+  constructor() {
+    super("Save your changes before deleting images.");
+  }
+}
+
 let nextUploadId = 1;
 
 /**
  * The site's media library: fetched once per editor session, on first use. Uploads run one at a
  * time, in the order they were started; each new image goes to the front of the list.
  */
-export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () => Promise<unknown> } = {}): Media {
+export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () => Promise<boolean> } = {}): Media {
   const isDemo = opts.isDemo ?? false;
   const flushRef = useRef(opts.flush);
   flushRef.current = opts.flush;
@@ -106,7 +113,8 @@ export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () =>
   const remove = useCallback(
     async (id: string) => {
       // Save pending edits first: the server refuses to delete an image its saved document still uses.
-      await flushRef.current?.();
+      // If they cannot be saved, the server would check a stale document, so do not delete.
+      if (flushRef.current && !(await flushRef.current())) throw new UnsavedChangesError();
       await deleteMedia(siteId, id);
       setItems((prev) => prev.filter((m) => m.id !== id));
     },
@@ -127,7 +135,7 @@ export function MediaProvider({
   siteId: string;
   isDemo: boolean;
   /** Saves pending edits; called before a delete. */
-  flush?: () => Promise<unknown>;
+  flush?: () => Promise<boolean>;
   children: ReactNode;
 }) {
   const media = useMedia(siteId, { isDemo, flush });

@@ -59,7 +59,7 @@ Nothing is printed. That is normal. The admin password for local use is `dev-adm
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state
 ```
-The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 3 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with the migration files and a green check mark.
+The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 3 migration(s). Ok to proceed?" (when you are upgrading from Plan 3, it applies only 1 migration, `0003`, so the number is 1). Type `y` and press Enter. You should see a table with the migration files and a green check mark.
 
 ### 6. Start everything
 
