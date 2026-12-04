@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { SiteDocument } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
@@ -104,7 +104,14 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const editor = useEditor(site.document);
   const { doc, selection, select, apply, undo, redo } = editor;
   const [device, setDevice] = useState<Device>("desktop");
-  const autosave = useAutosave({ siteId: site.id, doc, baseUpdatedAt: site.updatedAt, onUnauthorized });
+  // Set once a save hit 401: onUnauthorized has already navigated away, so nothing else may navigate.
+  const unauthorizedRef = useRef(false);
+  const handleUnauthorized = useCallback(() => {
+    unauthorizedRef.current = true;
+    onUnauthorized();
+  }, [onUnauthorized]);
+  const leavingRef = useRef(false); // a back-click flush is in progress
+  const autosave = useAutosave({ siteId: site.id, doc, baseUpdatedAt: site.updatedAt, onUnauthorized: handleUnauthorized });
   const { flush } = autosave;
 
   useEffect(() => {
@@ -131,8 +138,15 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
     async (e: MouseEvent<HTMLAnchorElement>) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab: nothing to flush here
       e.preventDefault();
-      const saved = await flush();
-      if (saved || window.confirm("Your latest changes aren't saved yet. Leave anyway?")) navigate("/");
+      if (leavingRef.current) return; // a second click while the first one is still saving
+      leavingRef.current = true;
+      try {
+        const saved = await flush();
+        if (unauthorizedRef.current) return; // already sent to /login or /try
+        if (saved || window.confirm("Your latest changes aren't saved yet. Leave anyway?")) navigate("/");
+      } finally {
+        leavingRef.current = false;
+      }
     },
     [flush, navigate],
   );

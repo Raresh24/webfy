@@ -18,7 +18,7 @@ type Props = {
   onAddSection?: () => void;
 };
 
-type Editing = { el: HTMLElement; sectionId: string; path: string; multiline: boolean };
+type Editing = { el: HTMLElement; sectionId: string; path: string; multiline: boolean; original: string; changed: boolean };
 
 /** True when the field at `path` (e.g. `subtitle`, `primary.label`) is a textarea-kind field. */
 function isMultilineField(doc: SiteDocument, pageId: string, sectionId: string, path: string): boolean {
@@ -27,6 +27,17 @@ function isMultilineField(doc: SiteDocument, pageId: string, sectionId: string, 
   const key = path.split(".")[0];
   const fields: readonly { key: string; kind: string }[] = SECTION_TYPES[section.type].fields;
   return fields.find((f) => f.key === key)?.kind === "textarea";
+}
+
+/** The stored string at a dot path in a section's props (e.g. `primary.label`), or null. */
+function fieldValue(doc: SiteDocument, pageId: string, sectionId: string, path: string): string | null {
+  const section = doc.pages.find((p) => p.id === pageId)?.sections.find((s) => s.id === sectionId);
+  let v: unknown = section?.props;
+  for (const key of path.split(".")) {
+    if (v === null || typeof v !== "object") return null;
+    v = (v as Record<string, unknown>)[key];
+  }
+  return typeof v === "string" ? v : null;
 }
 
 /** Plain text of an edited element; `<br>` (inserted by some browsers for Enter) counts as a newline. */
@@ -94,6 +105,8 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
   const pendingRef = useRef<PreviewParts | null>(null); // the parts written into srcdoc, awaiting load
   const editingRef = useRef<Editing | null>(null);
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
+  const pointerDownRef = useRef(false); // a mouse button is down inside the frame
+  const catchUpRef = useRef(false); // a catch-up patch is deferred until the click is handled
 
   const frameDoc = () => (loadedRef.current ? (iframeRef.current?.contentDocument ?? null) : null);
 
@@ -163,13 +176,30 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     markSelection();
   }, [markSelection]);
 
-  const endEditing = useCallback(() => {
-    const editing = editingRef.current;
-    if (!editing) return;
-    editingRef.current = null;
-    editing.el.removeAttribute("contenteditable");
-    editing.el.ownerDocument.getSelection()?.removeAllRanges();
-    patch(); // the section was frozen while editing; catch it up
+  /**
+   * Stop editing. The section was frozen while editing, so it is re-rendered from the document.
+   * `deferPatch`: when editing ends because a click inside the frame moved focus (blur fires on
+   * mousedown), re-rendering now would detach the element under the pointer and swallow the click
+   * (e.g. on another field of the same section), so the catch-up waits until the click is handled.
+   */
+  const endEditing = useCallback(
+    (opts?: { deferPatch?: boolean }) => {
+      const editing = editingRef.current;
+      if (!editing) return;
+      editingRef.current = null;
+      editing.el.removeAttribute("contenteditable");
+      editing.el.ownerDocument.getSelection()?.removeAllRanges();
+      renderedRef.current.html.delete(editing.sectionId); // force a re-render from the document
+      if (opts?.deferPatch) catchUpRef.current = true;
+      else patch();
+    },
+    [patch],
+  );
+
+  const flushCatchUp = useCallback(() => {
+    if (!catchUpRef.current) return;
+    catchUpRef.current = false;
+    patch();
   }, [patch]);
 
   // A fresh document on mount and on page change; everything else is patched in place.
@@ -203,12 +233,27 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     const startEditing = (el: HTMLElement, sectionId: string, e: MouseEvent) => {
       const path = el.dataset.wfField ?? "";
       const { doc: current, pageId: page } = latest.current;
-      editingRef.current = { el, sectionId, path, multiline: isMultilineField(current, page, sectionId, path) };
+      const multiline = isMultilineField(current, page, sectionId, path);
+      const original = fieldValue(current, page, sectionId, path) ?? readText(el);
+      editingRef.current = { el, sectionId, path, multiline, original, changed: false };
       el.setAttribute("contenteditable", "plaintext-only");
       el.setAttribute("spellcheck", "true");
       el.focus({ preventScroll: true });
       placeCaret(d, el, e.clientX, e.clientY);
     };
+
+    d.addEventListener(
+      "mousedown",
+      () => {
+        pointerDownRef.current = true;
+      },
+      true,
+    );
+    d.addEventListener("mouseup", () => {
+      pointerDownRef.current = false;
+      // The click (if any) is dispatched right after mouseup; catch up once it has been handled.
+      setTimeout(flushCatchUp, 0);
+    });
 
     d.addEventListener("click", (e) => {
       const target = asElement(e.target);
@@ -243,16 +288,24 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
       const editing = editingRef.current;
       if (!editing || e.target !== editing.el) return;
       const text = readText(editing.el);
+      editing.changed = true;
       latest.current.onInlineEdit(editing.sectionId, editing.path, editing.multiline ? text : text.replace(/\r?\n/g, " "));
     });
 
     d.addEventListener("keydown", (e) => {
       const editing = editingRef.current;
       if (editing && e.target === editing.el) {
-        if (e.key === "Escape" || (e.key === "Enter" && !editing.multiline && !e.isComposing)) {
+        if (e.key === "Escape") {
+          // Escape reverts: put the value from edit start back (same coalesce key, so a quick
+          // revert folds into the typing step), then stop editing.
           e.preventDefault();
-          editing.el.blur();
+          if (editing.changed) latest.current.onInlineEdit(editing.sectionId, editing.path, editing.original);
           endEditing();
+          editing.el.blur();
+        } else if (e.key === "Enter" && !editing.multiline && !e.isComposing) {
+          e.preventDefault();
+          endEditing();
+          editing.el.blur();
         }
         return;
       }
@@ -276,7 +329,7 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     d.addEventListener(
       "blur",
       (e) => {
-        if (editingRef.current && e.target === editingRef.current.el) endEditing();
+        if (editingRef.current && e.target === editingRef.current.el) endEditing({ deferPatch: pointerDownRef.current });
       },
       true,
     );
@@ -284,7 +337,7 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [endEditing, markSelection, patch]);
+  }, [endEditing, flushCatchUp, markSelection, patch]);
 
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
