@@ -21,8 +21,8 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
   issues: SaveIssue[];
   flush: (opts?: { keepalive?: boolean }) => Promise<boolean>;
 } {
-  const [status, setStatus] = useState<SaveStatus>("saved");
-  const [issues, setIssues] = useState<SaveIssue[]>([]);
+  const [status, setStatusRaw] = useState<SaveStatus>("saved");
+  const [issues, setIssuesRaw] = useState<SaveIssue[]>([]);
 
   const docRef = useRef(doc);
   const savedRef = useRef(doc); // last saved document, by reference
@@ -33,10 +33,19 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
   const failedRef = useRef(false); // last attempt failed; a retry timer owns the next attempt
   const invalidRef = useRef(false);
   const stopRef = useRef<"conflict" | "unauthorized" | null>(null);
+  const disposedRef = useRef(false);
   const siteIdRef = useRef(siteId);
   const unauthorizedRef = useRef(onUnauthorized);
   siteIdRef.current = siteId;
   unauthorizedRef.current = onUnauthorized;
+
+  // Nothing may touch React state or schedule timers once the hook is unmounted.
+  const setStatus = (v: SaveStatus) => {
+    if (!disposedRef.current) setStatusRaw(v);
+  };
+  const setIssues = (v: SaveIssue[]) => {
+    if (!disposedRef.current) setIssuesRaw(v);
+  };
 
   const clearTimer = () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -56,7 +65,7 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
     for (;;) {
       while (inFlightRef.current) {
         await inFlightRef.current;
-        if (failedRef.current && !explicit) return false; // backoff owns the next attempt
+        if (failedRef.current && (!explicit || disposedRef.current)) return false; // backoff (or unmount) owns the next attempt
       }
       const current = docRef.current;
       if (stopRef.current) return false;
@@ -106,10 +115,12 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
             const delay = RETRY_MS[Math.min(retryRef.current, RETRY_MS.length - 1)]!;
             retryRef.current += 1;
             clearTimer();
-            timerRef.current = setTimeout(() => {
-              timerRef.current = null;
-              void saveNow(false);
-            }, delay);
+            if (!disposedRef.current) {
+              timerRef.current = setTimeout(() => {
+                timerRef.current = null;
+                void saveNow(false);
+              }, delay);
+            }
           }
         }
       })();
@@ -152,7 +163,18 @@ export function useAutosave({ siteId, doc, baseUpdatedAt, onUnauthorized }: Opti
     }, DEBOUNCE_MS);
   }, [doc, saveNow]);
 
-  useEffect(() => () => clearTimer(), []);
+  // Leaving the editor (browser Back, swipe, route change) within the debounce window or while a
+  // retry is pending must not lose the edit: fire one last keepalive save, then go quiet.
+  useEffect(() => {
+    disposedRef.current = false;
+    return () => {
+      clearTimer();
+      disposedRef.current = true;
+      if (stopRef.current === null && docRef.current !== savedRef.current) {
+        if (SiteDocumentSchema.safeParse(docRef.current).success) void saveNow(true, true);
+      }
+    };
+  }, [saveNow]);
 
   const flush = useCallback(
     (opts?: { keepalive?: boolean }) => {

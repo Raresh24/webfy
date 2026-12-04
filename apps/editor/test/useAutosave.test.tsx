@@ -276,4 +276,50 @@ describe("useAutosave", () => {
     await advance(1000);
     expect(fire()).toBe(false);
   });
+
+  it("saves a pending edit with keepalive when the hook unmounts inside the debounce window", async () => {
+    saveSite.mockResolvedValue({ updatedAt: 200 });
+    const h = setup();
+    h.change(edit(1));
+    await advance(300);
+    expect(saveSite).not.toHaveBeenCalled();
+    h.unmount();
+    expect(saveSite).toHaveBeenCalledTimes(1);
+    expect(saveSite).toHaveBeenLastCalledWith("s1", expect.objectContaining({ name: "Edit 1" }), 100, { keepalive: true });
+  });
+
+  it("does not save on unmount when nothing changed or the document is invalid", async () => {
+    const a = setup();
+    a.unmount();
+    const b = setup();
+    b.change({ ...base, pages: [{ ...base.pages[0]!, title: "" }, ...base.pages.slice(1)] });
+    b.unmount();
+    expect(saveSite).not.toHaveBeenCalled();
+  });
+
+  it("stops retrying after unmount (no zombie retry loop)", async () => {
+    saveSite.mockRejectedValue(new Error("offline"));
+    const h = setup();
+    h.change(edit(1));
+    await advance(1000);
+    expect(saveSite).toHaveBeenCalledTimes(1);
+    expect(h.result.current.status).toBe("retrying");
+    h.unmount();
+    const afterUnmount = saveSite.mock.calls.length; // the unmount flush itself
+    await advance(120_000);
+    expect(saveSite.mock.calls.length).toBe(afterUnmount);
+  });
+
+  it("a save in flight that fails after unmount schedules no further saves", async () => {
+    let reject!: (e: unknown) => void;
+    saveSite.mockImplementationOnce(() => new Promise((_, r) => { reject = r; }));
+    const h = setup();
+    h.change(edit(1));
+    await advance(1000);
+    expect(saveSite).toHaveBeenCalledTimes(1);
+    h.unmount();
+    await act(async () => { reject(new Error("offline")); });
+    await advance(120_000);
+    expect(saveSite).toHaveBeenCalledTimes(1);
+  });
 });
