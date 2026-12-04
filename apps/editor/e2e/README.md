@@ -10,7 +10,7 @@ One-time setup, from `apps/editor` (Python 3 is already on macOS and most Linux 
 python3 -m venv .venv && . .venv/bin/activate && pip install playwright && python -m playwright install chromium
 ```
 
-Then, with the venv active (`. .venv/bin/activate` in each new terminal), from the repo root or `apps/editor`:
+Then activate the venv in each new terminal: `. .venv/bin/activate` from `apps/editor`, or `. apps/editor/.venv/bin/activate` from the repo root. With it active, from the repo root or `apps/editor`:
 
 ```sh
 pnpm --filter editor e2e
