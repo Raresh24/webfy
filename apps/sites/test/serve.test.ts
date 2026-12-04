@@ -306,4 +306,18 @@ describe("sites worker", () => {
     const missing = await get("alice.webfy.localhost", "/v9.9");
     expect(missing.status).toBe(404);
   });
+
+  it("carries the CSP on plain and not-published responses", async () => {
+    for (const res of [
+      await get("nobody.webfy.localhost:8788", "/"),
+      await get("alice.webfy.localhost:8788", "/", { method: "PUT" }),
+      await get("alice.webfy.localhost:8788", "/%00"),
+      await get("draft.webfy.localhost:8788", "/"),
+      await get("www.webfy.localhost:8788", "/"),
+    ]) {
+      expect(res.headers.get("content-security-policy")).toBe(CSP);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+    expect((await get("alice.webfy.localhost:8788", "/", { method: "POST" })).status).toBe(405);
+  });
 });

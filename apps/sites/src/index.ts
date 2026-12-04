@@ -1,9 +1,9 @@
 import { MEDIA_FILE_RE, RESERVED_SLUGS } from "@webfy/schema";
 import type { Env } from "./env";
+import { handleForm } from "./forms";
+import { securityHeaders } from "./headers";
 
 
-const CSP =
-  "default-src 'self'; img-src 'self' https: data:; font-src 'self'; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
 
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -28,7 +28,7 @@ const NOT_PUBLISHED =
 function plain(status: number, body: string, extra: Record<string, string> = {}) {
   return new Response(body, {
     status,
-    headers: { "content-type": "text/plain; charset=utf-8", ...extra },
+    headers: securityHeaders({ "content-type": "text/plain; charset=utf-8", ...extra }),
   });
 }
 
@@ -54,10 +54,7 @@ function contentType(key: string, obj: R2Object): string {
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
 function deployHeaders(path: string, isDemo: boolean): Headers {
-  const h = new Headers();
-  h.set("Content-Security-Policy", CSP);
-  h.set("X-Content-Type-Options", "nosniff");
-  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  const h = securityHeaders();
   h.set(
     "Cache-Control",
     path.startsWith("assets/") || path.startsWith("media/")
@@ -74,7 +71,8 @@ export default {
     const slug = slugFromHost(url.hostname, env.ROOT_DOMAIN);
     if (!slug || RESERVED_SLUGS.includes(slug)) return plain(404, "Not found");
 
-    if (request.method !== "GET" && request.method !== "HEAD") {
+    const isForm = request.method === "POST" && url.pathname === "/_webfy/forms";
+    if (!isForm && request.method !== "GET" && request.method !== "HEAD") {
       return plain(405, "Method not allowed", { Allow: "GET, HEAD" });
     }
 
@@ -86,12 +84,14 @@ export default {
     if (!site || !site.deployId) {
       return new Response(request.method === "HEAD" ? null : NOT_PUBLISHED, {
         status: 404,
-        headers: {
+        headers: securityHeaders({
           "content-type": "text/html; charset=utf-8",
           "cache-control": "no-store",
-        },
+        }),
       });
     }
+
+    if (isForm) return handleForm(request, env, { id: site.id, isDemo: site.isDemo === 1 }, Date.now());
 
     let pathname: string;
     try {
