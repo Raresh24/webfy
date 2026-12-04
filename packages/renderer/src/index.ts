@@ -40,3 +40,4 @@ export { ImageSchema, imageHtml, safeImageSrc, type Image } from "./image";
 export { SECTION_BACKGROUNDS, sectionBackground, STYLE_CSS, type SectionBackground } from "./style";
 export { fieldAttr } from "./sections/shared";
 export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts, type PreviewOptions } from "./preview";
+export { TEMPLATE_IDS, TEMPLATES, createSiteFromTemplate, type TemplateId, type TemplateInfo } from "./templates/index";

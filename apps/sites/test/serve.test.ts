@@ -320,4 +320,13 @@ describe("sites worker", () => {
     }
     expect((await get("alice.webfy.localhost:8788", "/", { method: "POST" })).status).toBe(405);
   });
+
+  it("serves the site on its new address after a slug change", async () => {
+    await seedSite({ slug: "moveme", id: "s6", deploy: "d6", files: { "index.html": "<h1>moved</h1>", "404.html": "x" } });
+    expect(await (await get("moveme.webfy.localhost", "/")).text()).toBe("<h1>moved</h1>");
+    await env.DB.prepare("UPDATE sites SET slug = 'moved-here' WHERE id = 's6'").run();
+    expect(await (await get("moved-here.webfy.localhost", "/")).text()).toBe("<h1>moved</h1>");
+    const old = await get("moveme.webfy.localhost", "/");
+    expect(await old.text()).toContain("hasn't been published yet");
+  });
 });
