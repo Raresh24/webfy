@@ -12,6 +12,8 @@ type Props = {
   status: SaveStatus;
   onPublished?: (result: { deploy: Deploy; url: string }) => void;
   onUnauthorized?: () => void;
+  /** True once a save hit 401 (the session is gone and navigation has started): no "blocked" popover then. */
+  isUnauthorized?: () => boolean;
 };
 
 type Popover =
@@ -33,7 +35,7 @@ function blockedReason(status: SaveStatus): string {
   }
 }
 
-export default function PublishButton({ siteId, flush, status, onPublished, onUnauthorized }: Props) {
+export default function PublishButton({ siteId, flush, status, onPublished, onUnauthorized, isUnauthorized }: Props) {
   const [busy, setBusy] = useState(false);
   const [popover, setPopover] = useState<Popover | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -59,7 +61,7 @@ export default function PublishButton({ siteId, flush, status, onPublished, onUn
     setPopover(null);
     try {
       if (!(await flush())) {
-        setPopover({ kind: "blocked" });
+        if (!isUnauthorized?.()) setPopover({ kind: "blocked" });
         return;
       }
       const result = await api.publish(siteId);

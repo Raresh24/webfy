@@ -226,6 +226,7 @@ function SortableRow({ section, index, count, selected, onSelect, onMove, onDupl
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if ((e.key === "Delete" || e.key === "Backspace") && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
+      if (e.repeat) return; // a held key must not chew through the neighbouring rows
       onDelete();
     }
   };

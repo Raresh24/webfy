@@ -10,7 +10,7 @@ const URL_ = "https://corner-cafe.webfy.site";
 
 afterEach(() => vi.restoreAllMocks());
 
-function setup(opts: { flush?: () => Promise<boolean>; status?: SaveStatus; onUnauthorized?: () => void } = {}) {
+function setup(opts: { flush?: () => Promise<boolean>; status?: SaveStatus; onUnauthorized?: () => void; isUnauthorized?: () => boolean } = {}) {
   const flush = vi.fn(opts.flush ?? (async () => true));
   const onPublished = vi.fn();
   const utils = render(
@@ -20,6 +20,7 @@ function setup(opts: { flush?: () => Promise<boolean>; status?: SaveStatus; onUn
       status={opts.status ?? "saved"}
       onPublished={onPublished}
       onUnauthorized={opts.onUnauthorized}
+      isUnauthorized={opts.isUnauthorized}
     />,
   );
   return { flush, onPublished, user: userEvent.setup(), ...utils };
@@ -98,6 +99,14 @@ describe("PublishButton", () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Publish" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("You've published a lot in the last hour.");
+  });
+
+  it("shows no connection popover when the flush failed because of a 401", async () => {
+    vi.spyOn(api, "publish");
+    const { user } = setup({ flush: async () => false, isUnauthorized: () => true });
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    expect(api.publish).not.toHaveBeenCalled();
+    expect(screen.queryByText(/check your connection/i)).not.toBeInTheDocument();
   });
 
   it("hands a 401 to onUnauthorized", async () => {

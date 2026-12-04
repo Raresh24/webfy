@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
@@ -79,6 +79,19 @@ describe("SectionsPanel", () => {
     expect(screen.getByRole("button", { name: /^Footer\b/ })).toHaveFocus();
     await user.keyboard("{Backspace}");
     expect(types()).toEqual(["navbar", "hero"]);
+  });
+
+  it("a held Delete key (auto-repeat) deletes only one section", async () => {
+    const { types, user } = setup();
+    const row = screen.getByRole("button", { name: /^Text\b/ });
+    row.focus();
+    await user.keyboard("{Delete}");
+    expect(types()).toEqual(["navbar", "hero", "footer"]);
+    const next = screen.getByRole("button", { name: /^Footer\b/ });
+    expect(next).toHaveFocus();
+    fireEvent.keyDown(next, { key: "Delete", repeat: true });
+    fireEvent.keyDown(next, { key: "Backspace", repeat: true });
+    expect(types()).toEqual(["navbar", "hero", "footer"]);
   });
 
   it("the Add section dialog lists the four types; picking Text inserts it after the selected section and selects it", async () => {

@@ -185,7 +185,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         onDevice={setDevice}
         status={autosave.status}
         issues={autosave.issues}
-        slot={<PublishButton siteId={site.id} flush={flush} status={autosave.status} onUnauthorized={handleUnauthorized} />}
+        slot={<PublishButton siteId={site.id} flush={flush} status={autosave.status} onUnauthorized={handleUnauthorized} isUnauthorized={() => unauthorizedRef.current} />}
       />
       <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
         <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
