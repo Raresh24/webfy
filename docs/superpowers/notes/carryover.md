@@ -14,7 +14,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 ### Still open
 - Buy the domain and move editor and API to `app.` and `api.` on it. Until then login on the deployed editor does not work (cross-site cookie).
 - At the first production deploy: measure login CPU time with `wrangler tail --env production`; on error 1102 switch to Workers Paid ($5/month). Do not lower PBKDF2 iterations. Verify the cookie flow in Safari (only Chrome was tested).
-- Plan 3: map Hono `HTTPException` in the error handler (needed once `bodyLimit` is added); cap the site document size; an expired demo user on the dashboard's first load should be sent to `/try`.
+- Done in Plan 3: Hono `HTTPException` is mapped in the error handler; the site document is capped at 512 KiB (`document_too_large`); an expired demo user on the dashboard's first load is sent to `/try`.
 - Plan 5: store a SHA-256 of session ids instead of the raw id; make the demo rate limit atomic.
 
 ## From Plan 2 (Renderer and publishing)
@@ -27,7 +27,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Sites worker: expired demo sites stop serving at once; HEAD uses `head()`.
 - Editor: "Published X" follows a Restore.
 
-### Plan 3 (editor)
+### Done in Plan 3 (editor)
 - `aria-current` on the navbar without a trailing slash.
 - Use `String(k)` for path segments in error paths.
 - Add a hostile `seo.description` test.
@@ -44,6 +44,29 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
   - split `renderSiteCss` so the preview can reuse it;
   - per-section style overrides go through CSS selectors, never `style=`.
 - `HTTPException` mapping together with `bodyLimit`.
+
+### From Plan 3
+
+- **Verify the editor in Safari.** Only Chromium was tested (the container has no WebKit). Check inline editing (`contenteditable="plaintext-only"`), drag reordering, the keyboard shortcuts and the preview iframe, and log in with the cookie flow at the same time.
+- **Image uploads (Plan 4)** replace the image URL field in the inspector.
+- **Editor polish backlog (from the Plan 3 final review, none blocking):**
+  - In Safari, check that blur-to-close on the add-page field keeps its error, and that inspector drafts refresh when undo changes the value under a focused field.
+  - Keyboard focus is lost after a page delete. In the links list, focus doesn't follow a moved row. Two sections of the same type both get the label "Reorder Hero"; add their position.
+  - An inline field emptied to "" collapses and can't be clicked in the preview. Give `[data-wf-field]:empty` a min-height in `PREVIEW_CSS`.
+  - The save-status live region wraps its buttons and announces every save. Narrow it to a visually hidden text span.
+  - When the editor unmounts, a 401 on its last save still triggers the auth redirect. Guard it with the disposed flag.
+  - "Reset to defaults" shows raw zod messages. An empty link href gives no warning. A `too_large` status is cleared by the next keystroke.
+  - Fold the three "demo ended / unauthorized" navigation copies (Dashboard, SiteRow, EditorPage) into one helper.
+  - Test debt:
+    - no test for `HTTPException` → `http_<status>`;
+    - no test that Register clears the demo flag;
+    - no test for a navLinks list over 8 entries;
+    - `replaceSectionProps` needs a test that its input is unchanged;
+    - Delete inside an input;
+    - the wf-bg class across all section variants.
+  - Check control border contrast against WCAG 1.4.11. `slugifyPage` drops letters with no NFKD decomposition (ß, ø, ł).
+- **Smoke test is Chromium only and not in CI.** `pnpm --filter editor e2e` needs Playwright for Python and a browser; wire it into CI when a runner with browsers exists.
+- **Not tested:** touch devices and screen readers (the editor is desktop-first; under 900 px it only shows a notice).
 
 ### Plan 4 (media)
 - Images get their own URL allow-list: `https:` and `/media/` only.

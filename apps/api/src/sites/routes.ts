@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { SiteDocumentSchema, SiteNameSchema, createStarterSite, validateSlug } from "@webfy/schema";
 import type { SiteDocument } from "@webfy/schema";
@@ -105,7 +106,14 @@ sites.get("/:id", async (c) => {
   return c.json({ site: { ...summary(c.env, row), document } });
 });
 
-sites.put("/:id", async (c) => {
+const documentLimit = bodyLimit({
+  maxSize: 512 * 1024,
+  onError: () => {
+    throw new HttpError(413, "document_too_large");
+  },
+});
+
+sites.put("/:id", documentLimit, async (c) => {
   const userId = c.var.user!.id;
   const id = c.req.param("id");
   const { document, baseUpdatedAt } = updateSchema.parse(await c.req.json());

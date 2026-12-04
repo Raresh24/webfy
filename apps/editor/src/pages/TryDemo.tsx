@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import AuthLayout from "../components/AuthLayout";
 import { ApiError, api, type User } from "../lib/api";
+import { markDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
 
 const SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA";
@@ -83,6 +85,7 @@ export default function TryDemo() {
     setError(null);
     try {
       await api.startDemo(token);
+      markDemoSession();
       navigate("/");
     } catch (err) {
       setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
@@ -96,35 +99,33 @@ export default function TryDemo() {
 
   if (existing) {
     return (
-      <main className="card">
-        <h1>Try the editor</h1>
+      <AuthLayout title="Try the editor">
         {existing.isDemo ? (
-          <p>
-            <Link to="/">Continue to your demo</Link>
+          <p className="auth__body">
+            Your demo is still running. <Link to="/">Continue to your demo</Link>
           </p>
         ) : (
           <>
-            <p>You're signed in as {existing.email}.</p>
-            <p>
-              <Link to="/">Back to dashboard</Link>
-            </p>
+            <p className="auth__body">You're signed in as {existing.email}.</p>
+            <Link to="/" className="btn btn--primary btn--block">Back to dashboard</Link>
           </>
         )}
-      </main>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="card">
-      <h1>Try the editor</h1>
-      {notice && <p role="status" className="muted">{notice}</p>}
-      <p className="muted">No account needed. Your demo and its site are deleted after 24 hours.</p>
-      <div ref={container} />
-      {error && <p role="alert" className="error">{error}</p>}
-      <button type="button" onClick={start} disabled={!token || busy}>Start demo</button>
-      <p className="muted">
-        <Link to="/login">Back to log in</Link>
-      </p>
-    </main>
+    <AuthLayout
+      title="Try the editor"
+      lede="No account needed. Your demo and its site are deleted after 24 hours."
+      footer={<Link to="/login">Back to log in</Link>}
+    >
+      {notice && <p role="status" className="notice">{notice}</p>}
+      <div className="turnstile" ref={container} />
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <button type="button" className="btn btn--primary btn--block" onClick={start} disabled={!token || busy}>
+        {busy ? "Starting…" : "Start demo"}
+      </button>
+    </AuthLayout>
   );
 }

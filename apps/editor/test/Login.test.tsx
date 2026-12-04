@@ -10,9 +10,24 @@ vi.mock("../src/lib/api", async (orig) => {
 
 import { ApiError, api } from "../src/lib/api";
 import Login from "../src/pages/Login";
+import { markDemoSession, wasDemoSession } from "../src/lib/demo";
 
 describe("Login page", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("clears the demo marker after a successful login", async () => {
+    markDemoSession();
+    vi.mocked(api.login).mockResolvedValue({ user: { id: "u", email: "a@b.co", isDemo: false } });
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
+    await userEvent.type(screen.getByLabelText("Password"), "password1");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await vi.waitFor(() => expect(wasDemoSession()).toBe(false));
+  });
 
   it("shows an error after a failed submit", async () => {
     vi.mocked(api.login).mockRejectedValue(new ApiError(401, "invalid_credentials"));

@@ -1,7 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite, type Section, type SiteDocument } from "@webfy/schema";
 import { renderRichText } from "../src/inline";
-import { SECTION_TYPES, renderSection, RenderError, makeRenderContext, type RenderContext } from "../src/index";
+import {
+  SECTION_TYPES,
+  renderSection,
+  RenderError,
+  makeRenderContext,
+  sectionBackground,
+  SECTION_BACKGROUNDS,
+  STYLE_CSS,
+  type RenderContext,
+} from "../src/index";
 
 const site: SiteDocument = createStarterSite("Acme");
 const home = site.pages[0]!;
@@ -215,5 +224,102 @@ describe("renderSection errors", () => {
   it("is deterministic", () => {
     const s = home.sections[1]!;
     expect(renderSection(s, ctx)).toBe(renderSection(s, ctx));
+  });
+});
+
+describe("section roots and preview hooks", () => {
+  for (const def of Object.values(SECTION_TYPES)) {
+    for (const variant of def.variants) {
+      it(`${def.type}/${variant} renders exactly one root element`, () => {
+        const html = renderSection(sec(def.type, variant, def.defaultProps as Record<string, unknown>), ctx);
+        expect(html).toMatch(/^<(\w+)[\s>][\s\S]*<\/\1>$/);
+        expect(html.match(/data-wf-section=/g)).toHaveLength(1);
+      });
+    }
+  }
+
+  const previewCtx = (page = home) => makeRenderContext(site, page, { isDemo: false, mode: "preview" });
+
+  it("publish mode never emits data-wf-field", () => {
+    for (const page of site.pages) {
+      const c = makeRenderContext(site, page, { isDemo: false });
+      for (const s of page.sections) expect(renderSection(s, c)).not.toContain("data-wf-field");
+    }
+  });
+
+  it("preview hero marks title and primary.label", () => {
+    const html = renderSection(sec("hero", "split", { title: "T", primary: { label: "Go", href: "/" } }), previewCtx());
+    expect(html).toContain('data-wf-field="title"');
+    expect(html).toContain('data-wf-field="primary.label"');
+    expect(html).toContain('<h1 class="wf-hero__title" data-wf-field="title">T</h1>');
+  });
+
+  it("preview marks the other plain-text fields", () => {
+    const hero = renderSection(
+      sec("hero", "split", { eyebrow: "E", title: "T", subtitle: "S", secondary: { label: "B", href: "/" } }),
+      previewCtx(),
+    );
+    for (const p of ["eyebrow", "subtitle", "secondary.label"]) expect(hero).toContain(`data-wf-field="${p}"`);
+    const nav = renderSection(sec("navbar", "simple", { brand: "B", links: "auto", cta: { label: "C", href: "/" } }), previewCtx());
+    expect(nav).toContain('data-wf-field="brand"');
+    expect(nav).toContain('data-wf-field="cta.label"');
+    const txt = renderSection(sec("text", "single", { heading: "H", body: "b" }), previewCtx());
+    expect(txt).toContain('data-wf-field="heading"');
+    expect(txt).not.toContain('data-wf-field="body"');
+  });
+
+  it("preview does not mark auto navbar links", () => {
+    const nav = renderSection(sec("navbar", "simple", { brand: "B", links: "auto" }), previewCtx());
+    expect(nav.match(/data-wf-field/g)).toHaveLength(1);
+  });
+
+  it("preview footer marks text and each link label", () => {
+    const html = renderSection(
+      sec("footer", "simple", { text: "x", links: [{ label: "A", href: "/" }, { label: "B", href: "/b" }] }),
+      previewCtx(),
+    );
+    expect(html).toContain('data-wf-field="text"');
+    expect(html).toContain('data-wf-field="links.0.label"');
+    expect(html).toContain('data-wf-field="links.1.label"');
+  });
+
+  it("marks the current page link with aria-current, with or without a trailing slash", () => {
+    const c = makeRenderContext(site, about, { isDemo: false });
+    for (const href of ["/about", "/about/"]) {
+      const html = renderSection(sec("navbar", "simple", { brand: "B", links: [{ label: "About", href }] }), c);
+      expect(html).toContain('aria-current="page"');
+    }
+    const other = renderSection(sec("navbar", "simple", { brand: "B", links: [{ label: "About", href: "/about" }] }), ctx);
+    expect(other).not.toContain("aria-current");
+  });
+});
+
+describe("section background style", () => {
+  const withStyle = (style: Record<string, unknown>) =>
+    renderSection({ ...sec("text", "single", { body: "x" }), style }, ctx);
+  it("adds wf-bg-surface", () => {
+    const html = withStyle({ background: "surface" });
+    expect(html).toMatch(/^<section data-wf-section="s1" class="[^"]*\bwf-bg-surface\b[^"]*"/);
+  });
+  it("adds wf-bg-accent-soft", () => expect(withStyle({ background: "accent-soft" })).toContain("wf-bg-accent-soft"));
+  it("adds nothing for default or unknown values", () => {
+    expect(withStyle({ background: "default" })).not.toContain("wf-bg-");
+    expect(withStyle({ background: "red" })).not.toContain("wf-bg-");
+    expect(withStyle({})).not.toContain("wf-bg-");
+    const evil = withStyle({ background: 'x" onload="' });
+    expect(evil).not.toContain("wf-bg-");
+    expect(evil).not.toContain("onload");
+  });
+  it("sectionBackground normalises input", () => {
+    expect(sectionBackground(undefined)).toBe("default");
+    expect(sectionBackground(null)).toBe("default");
+    expect(sectionBackground("surface")).toBe("default");
+    expect(sectionBackground({ background: "surface" })).toBe("surface");
+    expect(sectionBackground({ background: 3 })).toBe("default");
+    expect(SECTION_BACKGROUNDS).toEqual(["default", "surface", "accent-soft"]);
+  });
+  it("STYLE_CSS defines both classes", () => {
+    expect(STYLE_CSS).toContain(".wf-bg-surface{background:var(--color-surface)}");
+    expect(STYLE_CSS).toContain(".wf-bg-accent-soft{background:var(--color-accent-soft)}");
   });
 });

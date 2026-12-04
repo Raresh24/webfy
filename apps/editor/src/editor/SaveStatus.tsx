@@ -1,0 +1,121 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertCircle, Check, CircleDashed, LoaderCircle, RefreshCw } from "lucide-react";
+import type { SaveIssue, SaveStatus as Status } from "./useAutosave";
+
+type Props = { status: Status; issues: SaveIssue[]; onReload?: () => void };
+
+export default function SaveStatus({ status, issues, onReload = () => window.location.reload() }: Props) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (status !== "invalid") setOpen(false);
+  }, [status]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  let body: React.ReactNode;
+  switch (status) {
+    case "saved":
+      body = (
+        <span className="save save--saved">
+          <Check size={14} aria-hidden="true" />
+          Saved
+        </span>
+      );
+      break;
+    case "saving":
+      body = (
+        <span className="save">
+          <LoaderCircle size={14} aria-hidden="true" className="save__spin" />
+          Saving…
+        </span>
+      );
+      break;
+    case "pending":
+      body = (
+        <span className="save">
+          <CircleDashed size={14} aria-hidden="true" />
+          Unsaved changes
+        </span>
+      );
+      break;
+    case "retrying":
+      body = (
+        <span className="save save--error">
+          <RefreshCw size={14} aria-hidden="true" />
+          Couldn't save — retrying
+        </span>
+      );
+      break;
+    case "too_large":
+      body = (
+        <span className="save save--error">
+          <AlertCircle size={14} aria-hidden="true" />
+          Too big to save
+        </span>
+      );
+      break;
+    case "conflict":
+      body = (
+        <span className="save save--error">
+          <AlertCircle size={14} aria-hidden="true" />
+          Changed elsewhere
+          <button type="button" className="btn btn--sm" onClick={onReload}>
+            Reload
+          </button>
+        </span>
+      );
+      break;
+    case "invalid": {
+      const n = issues.length;
+      body = (
+        <>
+          <button
+            type="button"
+            className="save save--error save__toggle"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <AlertCircle size={14} aria-hidden="true" />
+            Fix {n} {n === 1 ? "problem" : "problems"} to save
+          </button>
+          {open && (
+            <div className="save__popover" id={listId}>
+              <p className="save__popover-title">These problems stop your changes from saving:</p>
+              <ul className="save__issues">
+                {issues.map((i, k) => (
+                  <li key={k}>
+                    <span className="save__issue-msg">{i.message}</span>
+                    {i.path && <code className="save__issue-path">{i.path}</code>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      );
+      break;
+    }
+  }
+
+  return (
+    <div className="save-status" ref={wrapRef} role="status" aria-live="polite">
+      {body}
+    </div>
+  );
+}

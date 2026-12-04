@@ -102,3 +102,32 @@ describe("api publishing", () => {
     expect(errorMessage("invalid_site")).toBe("This site has problems that block publishing.");
   });
 });
+
+describe("api sites", () => {
+  it("getSite GETs /sites/:id", async () => {
+    const fn = mockFetch(200, { site: { id: "s 1" } });
+    await api.getSite("s 1");
+    const [url, init] = fn.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:8787/sites/s%201");
+    expect(init.method).toBe("GET");
+  });
+
+  it("saveSite PUTs the document with baseUpdatedAt and optional keepalive", async () => {
+    const fn = mockFetch(200, { updatedAt: 5 });
+    const doc = { name: "x" } as never;
+    await expect(api.saveSite("s1", doc, 3, { keepalive: true })).resolves.toEqual({ updatedAt: 5 });
+    const [url, init] = fn.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:8787/sites/s1");
+    expect(init.method).toBe("PUT");
+    expect(init.keepalive).toBe(true);
+    expect(JSON.parse(init.body as string)).toEqual({ document: { name: "x" }, baseUpdatedAt: 3 });
+    fn.mockResolvedValue(new Response(JSON.stringify({ updatedAt: 6 }), { status: 200 }));
+    await api.saveSite("s1", doc, 3);
+    expect((fn.mock.calls[1] as [string, RequestInit])[1].keepalive).toBeUndefined();
+  });
+
+  it("has copy for document_too_large and conflict", () => {
+    expect(errorMessage("document_too_large")).toBe("This site is too big to save. Remove some content and try again.");
+    expect(errorMessage("conflict")).toBe("This site was changed in another tab or on another device.");
+  });
+});

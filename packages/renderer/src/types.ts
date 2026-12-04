@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Page, SiteDocument } from "@webfy/schema";
+import type { FieldDef } from "./fields";
 
 export interface RenderContext {
   site: SiteDocument;
@@ -7,6 +8,8 @@ export interface RenderContext {
   page: Page;
   pages: Page[];
   isDemo: boolean;
+  /** `preview` adds `data-wf-field` hooks for the editor; `publish` never does. */
+  mode: "publish" | "preview";
   /** Link to a page by slug: `""` → `"/"`, `"about"` → `"/about/"`. */
   hrefFor(pageSlug: string): string;
 }
@@ -15,7 +18,11 @@ export interface SectionDefinition<P> {
   type: string;
   /** Human name for the editor. */
   label: string;
+  /** One sentence for the editor's add-section picker. */
+  description: string;
   variants: readonly string[];
+  /** Every prop key is covered by exactly one field. */
+  fields: readonly FieldDef[];
   defaultProps: P;
   propsSchema: z.ZodType<P>;
   /** Returns an HTML string. Every user-provided value must be escaped / passed through safeUrl. */
@@ -44,7 +51,14 @@ export function pageHref(pageSlug: string): string {
 export function makeRenderContext(
   site: SiteDocument,
   page: Page,
-  opts: { isDemo: boolean; hrefFor?: (pageSlug: string) => string },
+  opts: { isDemo: boolean; mode?: "publish" | "preview"; hrefFor?: (pageSlug: string) => string },
 ): RenderContext {
-  return { site, page, pages: site.pages, isDemo: opts.isDemo, hrefFor: opts.hrefFor ?? pageHref };
+  return {
+    site,
+    page,
+    pages: site.pages,
+    isDemo: opts.isDemo,
+    mode: opts.mode ?? "publish",
+    hrefFor: opts.hrefFor ?? pageHref,
+  };
 }

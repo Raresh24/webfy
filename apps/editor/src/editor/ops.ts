@@ -1,0 +1,234 @@
+import { SECTION_TYPES, type SectionBackground, type SectionType } from "@webfy/renderer";
+import { PAGE_SLUG_RE, RESERVED_PAGE_SLUGS, type Page, type Section, type SiteDocument, type Theme } from "@webfy/schema";
+
+type Props = Record<string, unknown>;
+
+function mapPage(doc: SiteDocument, pageId: string, fn: (page: Page) => Page): SiteDocument {
+  let changed = false;
+  const pages = doc.pages.map((p) => {
+    if (p.id !== pageId) return p;
+    const n = fn(p);
+    if (n !== p) changed = true;
+    return n;
+  });
+  return changed ? { ...doc, pages } : doc;
+}
+
+function mapSection(doc: SiteDocument, pageId: string, sectionId: string, fn: (s: Section) => Section): SiteDocument {
+  return mapPage(doc, pageId, (page) => {
+    let changed = false;
+    const sections = page.sections.map((s) => {
+      if (s.id !== sectionId) return s;
+      const n = fn(s);
+      if (n !== s) changed = true;
+      return n;
+    });
+    return changed ? { ...page, sections } : page;
+  });
+}
+
+function insertAt<T>(list: readonly T[], index: number, item: T): T[] {
+  const i = Math.max(0, Math.min(index, list.length));
+  return [...list.slice(0, i), item, ...list.slice(i)];
+}
+
+export function addSection(
+  doc: SiteDocument,
+  pageId: string,
+  type: SectionType,
+  index?: number,
+): { doc: SiteDocument; sectionId: string } {
+  const def = SECTION_TYPES[type];
+  const section: Section = {
+    id: crypto.randomUUID(),
+    type,
+    variant: def.variants[0] ?? "",
+    props: structuredClone(def.defaultProps) as Props,
+  };
+  const next = mapPage(doc, pageId, (page) => {
+    const last = page.sections[page.sections.length - 1];
+    const at = index ?? (last?.type === "footer" ? page.sections.length - 1 : page.sections.length);
+    return { ...page, sections: insertAt(page.sections, at, section) };
+  });
+  return { doc: next, sectionId: section.id };
+}
+
+export function removeSection(doc: SiteDocument, pageId: string, sectionId: string): SiteDocument {
+  return mapPage(doc, pageId, (page) =>
+    page.sections.some((s) => s.id === sectionId) ? { ...page, sections: page.sections.filter((s) => s.id !== sectionId) } : page,
+  );
+}
+
+export function duplicateSection(
+  doc: SiteDocument,
+  pageId: string,
+  sectionId: string,
+): { doc: SiteDocument; sectionId: string } {
+  const newId = crypto.randomUUID();
+  let created = false;
+  const next = mapPage(doc, pageId, (page) => {
+    const i = page.sections.findIndex((s) => s.id === sectionId);
+    if (i < 0) return page;
+    created = true;
+    const copy: Section = { ...structuredClone(page.sections[i]!), id: newId };
+    return { ...page, sections: insertAt(page.sections, i + 1, copy) };
+  });
+  return { doc: next, sectionId: created ? newId : sectionId };
+}
+
+export function moveSection(doc: SiteDocument, pageId: string, fromIndex: number, toIndex: number): SiteDocument {
+  return mapPage(doc, pageId, (page) => {
+    const n = page.sections.length;
+    if (fromIndex < 0 || fromIndex >= n || toIndex < 0 || toIndex >= n || fromIndex === toIndex) return page;
+    const sections = [...page.sections];
+    const [moved] = sections.splice(fromIndex, 1);
+    sections.splice(toIndex, 0, moved!);
+    return { ...page, sections };
+  });
+}
+
+function setPath(target: unknown, keys: string[], value: unknown): unknown {
+  const [key, ...rest] = keys;
+  if (key === undefined) return value;
+  if (Array.isArray(target)) {
+    const i = Number(key);
+    const copy = [...target];
+    copy[i] = setPath(target[i], rest, value);
+    return copy;
+  }
+  const obj: Props = typeof target === "object" && target !== null ? { ...(target as Props) } : {};
+  if (rest.length === 0 && value === undefined) {
+    delete obj[key];
+    return obj;
+  }
+  obj[key] = setPath(obj[key], rest, value);
+  return obj;
+}
+
+/** `path` is dot-separated, with numeric segments for array indexes. `undefined` deletes the key. */
+export function updateSectionProp(
+  doc: SiteDocument,
+  pageId: string,
+  sectionId: string,
+  path: string,
+  value: unknown,
+): SiteDocument {
+  const keys = path.split(".").filter((k) => k !== "");
+  if (keys.length === 0) return doc;
+  return mapSection(doc, pageId, sectionId, (s) => ({ ...s, props: setPath(s.props, keys, value) as Props }));
+}
+
+export function setSectionVariant(doc: SiteDocument, pageId: string, sectionId: string, variant: string): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => (s.variant === variant ? s : { ...s, variant }));
+}
+
+export function setSectionBackground(
+  doc: SiteDocument,
+  pageId: string,
+  sectionId: string,
+  bg: SectionBackground,
+): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => {
+    if (bg === "default") {
+      if (!s.style || !("background" in s.style)) return s;
+      const { background: _drop, ...rest } = s.style;
+      const { style: _style, ...section } = s;
+      return Object.keys(rest).length > 0 ? { ...section, style: rest } : section;
+    }
+    return { ...s, style: { ...s.style, background: bg } };
+  });
+}
+
+export function slugifyPage(title: string, taken: ReadonlySet<string>): string {
+  const base =
+    title
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40)
+      .replace(/-+$/g, "") || "page";
+  const isFree = (s: string) => !taken.has(s) && !RESERVED_PAGE_SLUGS.includes(s);
+  if (isFree(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const candidate = base.slice(0, 40 - suffix.length).replace(/-+$/g, "") + suffix;
+    if (isFree(candidate)) return candidate;
+  }
+}
+
+function cloneWithNewId(s: Section): Section {
+  return { ...structuredClone(s), id: crypto.randomUUID() };
+}
+
+export function addPage(doc: SiteDocument, title: string): { doc: SiteDocument; pageId: string } {
+  const home = doc.pages.find((p) => p.slug === "") ?? doc.pages[0];
+  const navbar = home?.sections.find((s) => s.type === "navbar");
+  const footer = home ? [...home.sections].reverse().find((s) => s.type === "footer") : undefined;
+  const textDefaults = structuredClone(SECTION_TYPES.text.defaultProps);
+  const text: Section = {
+    id: crypto.randomUUID(),
+    type: "text",
+    variant: SECTION_TYPES.text.variants[0] ?? "",
+    props: { ...textDefaults, heading: title } as Props,
+  };
+  const page: Page = {
+    id: crypto.randomUUID(),
+    slug: slugifyPage(title, new Set(doc.pages.map((p) => p.slug))),
+    title,
+    seo: {},
+    sections: [...(navbar ? [cloneWithNewId(navbar)] : []), text, ...(footer ? [cloneWithNewId(footer)] : [])],
+  };
+  return { doc: { ...doc, pages: [...doc.pages, page] }, pageId: page.id };
+}
+
+export function updatePage(
+  doc: SiteDocument,
+  pageId: string,
+  patch: { title?: string; slug?: string; description?: string },
+): SiteDocument {
+  return mapPage(doc, pageId, (page) => {
+    const next: Page = { ...page };
+    if (patch.title !== undefined) next.title = patch.title;
+    if (patch.slug !== undefined) next.slug = patch.slug;
+    if (patch.description !== undefined) {
+      if (patch.description === "") {
+        const { description: _d, ...seo } = page.seo;
+        next.seo = seo;
+      } else {
+        next.seo = { ...page.seo, description: patch.description };
+      }
+    }
+    return next;
+  });
+}
+
+export function pageSlugError(doc: SiteDocument, pageId: string, slug: string): string | null {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (page?.slug === "") return slug === "" ? null : "Invalid page address";
+  if (!PAGE_SLUG_RE.test(slug)) return "Invalid page address";
+  if (RESERVED_PAGE_SLUGS.includes(slug)) return "Reserved page address";
+  if (doc.pages.some((p) => p.id !== pageId && p.slug === slug)) return "Duplicate page address";
+  return null;
+}
+
+export function removePage(doc: SiteDocument, pageId: string): SiteDocument {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return doc;
+  if (page.slug === "") throw new Error("cannot_remove_home");
+  return { ...doc, pages: doc.pages.filter((p) => p.id !== pageId) };
+}
+
+export function updateTheme(doc: SiteDocument, patch: Partial<Theme>): SiteDocument {
+  return { ...doc, theme: { ...doc.theme, ...patch } };
+}
+
+export function renameSite(doc: SiteDocument, name: string): SiteDocument {
+  return name === doc.name ? doc : { ...doc, name };
+}
+
+/** Replace a section's props wholesale (e.g. "Reset to defaults" for props that fail validation). */
+export function replaceSectionProps(doc: SiteDocument, pageId: string, sectionId: string, props: Props): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => ({ ...s, props: structuredClone(props) }));
+}

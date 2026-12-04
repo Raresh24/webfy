@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRelative } from "../src/lib/time";
+import { formatAbsolute, formatRelative } from "../src/lib/time";
 
 const now = Date.UTC(2026, 11, 3, 12, 0, 0);
 const MIN = 60_000;
@@ -25,5 +25,13 @@ describe("formatRelative", () => {
   });
   it("falls back to a short date after a week", () => {
     expect(formatRelative(now - 30 * DAY, now)).toBe("Nov 3, 2026");
+  });
+});
+
+describe("formatAbsolute", () => {
+  it("uses a medium date and short time in English", () => {
+    const expected = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(now));
+    expect(formatAbsolute(now)).toBe(expected);
+    expect(formatAbsolute(now)).toMatch(/Dec 3, 2026/);
   });
 });

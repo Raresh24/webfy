@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/api", async (orig) => {
   const actual = await orig<typeof import("../src/lib/api")>();
@@ -25,6 +25,12 @@ import { ApiError, api } from "../src/lib/api";
 import Dashboard from "../src/pages/Dashboard";
 import Login from "../src/pages/Login";
 import TryDemo from "../src/pages/TryDemo";
+import { formatAbsolute } from "../src/lib/time";
+import { markDemoSession, wasDemoSession } from "../src/lib/demo";
+
+// Text split across elements (e.g. "Published <time>3 days ago</time>"): match the element whose full text is `text`.
+const fullText = (text: string) => (_: string, el: Element | null) =>
+  el?.textContent === text && Array.from(el.children).every((c) => c.textContent !== text);
 
 function renderApp() {
   render(
@@ -33,6 +39,7 @@ function renderApp() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/login" element={<Login />} />
         <Route path="/try" element={<TryDemo />} />
+        <Route path="/sites/:id/edit" element={<h1>Editor route</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -45,6 +52,32 @@ describe("Dashboard", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.listSites).mockResolvedValue({ sites: [] });
+  });
+  afterEach(() => localStorage.clear());
+
+  it("on a first-load 401 after a demo session, goes to /try with 'Your demo has ended.' and clears the marker", async () => {
+    markDemoSession();
+    vi.mocked(api.me).mockRejectedValue(new ApiError(401, "unauthorized"));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "Try the editor" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Your demo has ended.");
+    expect(wasDemoSession()).toBe(false);
+  });
+
+  it("on a first-load 401 without the demo marker, goes to /login", async () => {
+    vi.mocked(api.me).mockRejectedValue(new ApiError(401, "unauthorized"));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("Log out clears the demo marker", async () => {
+    markDemoSession();
+    vi.mocked(api.me).mockResolvedValue({ user: demo });
+    vi.mocked(api.logout).mockResolvedValue(undefined);
+    renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(wasDemoSession()).toBe(false);
   });
 
   it("redirects a real user to /login with a message when createSite returns 401", async () => {
@@ -117,7 +150,7 @@ describe("Dashboard", () => {
       expect(link).toHaveAttribute("href", unpublished.url);
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
-      expect(screen.getByText("Published just now")).toBeInTheDocument();
+      expect(screen.getByText(fullText("Published just now"))).toBeInTheDocument();
     });
 
     it("disables Publish while publishing", async () => {
@@ -179,20 +212,84 @@ describe("Dashboard", () => {
       await userEvent.click(screen.getByRole("button", { name: "Restore" }));
       expect(api.activateDeploy).toHaveBeenCalledWith("s1", "d1");
       // after restoring, d1 is active and d2 is restorable
-      expect(await screen.findByText("Live")).toBeInTheDocument();
+      const versions = screen.getByRole("list", { name: "Versions" });
+      expect(await within(versions).findByText("Live")).toBeInTheDocument();
+      expect(within(versions).getAllByText("Live")).toHaveLength(1);
+      expect(within(versions).getAllByRole("listitem")[1]).toHaveTextContent("Live");
+      expect(within(versions).getAllByRole("button", { name: "Restore" })).toHaveLength(1);
       // and the row's "Published X" follows the restored deploy
-      expect(screen.getByText("Published 3 days ago")).toBeInTheDocument();
-      expect(screen.queryByText("Published 2 hours ago")).not.toBeInTheDocument();
+      expect(screen.getByText(fullText("Published 3 days ago"))).toBeInTheDocument();
+      expect(screen.queryByText(fullText("Published 2 hours ago"))).not.toBeInTheDocument();
     });
 
-    it("shows a restore error", async () => {
+    it("shows the dedicated copy when Restore fails", async () => {
       vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
       vi.mocked(api.listDeploys).mockResolvedValue({ deploys: [deploy("d2", true), deploy("d1", false)] });
       vi.mocked(api.activateDeploy).mockRejectedValue(new ApiError(404, "not_found"));
       renderApp();
       await userEvent.click(await screen.findByText("Versions"));
       await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't restore that version. Your live site wasn't changed.");
+    });
+
+    it("each site has a primary Edit link to /sites/{id}/edit", async () => {
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [unpublished] });
+      renderApp();
+      const edit = await screen.findByRole("link", { name: "Edit" });
+      expect(edit).toHaveAttribute("href", "/sites/s1/edit");
+      await userEvent.click(edit);
+      expect(await screen.findByRole("heading", { name: "Editor route" })).toBeInTheDocument();
+    });
+
+    it("disables Restore while Publish is pending", async () => {
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
+      vi.mocked(api.listDeploys).mockResolvedValue({ deploys: [deploy("d3", true), deploy("d2", false), deploy("d1", false)] });
+      let resolve!: (v: Awaited<ReturnType<typeof api.publish>>) => void;
+      vi.mocked(api.publish).mockReturnValue(new Promise((r) => (resolve = r)));
+      renderApp();
+      await userEvent.click(await screen.findByText("Versions"));
+      const restores = await screen.findAllByRole("button", { name: "Restore" });
+      restores.forEach((b) => expect(b).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+      screen.getAllByRole("button", { name: "Restore" }).forEach((b) => expect(b).toBeDisabled());
+      resolve({ deploy: deploy("d4", true, Date.now()), url: published.url });
+      await vi.waitFor(() => screen.getAllByRole("button", { name: "Restore" }).forEach((b) => expect(b).toBeEnabled()));
+    });
+
+    it("disables Publish while a Restore is pending", async () => {
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
+      vi.mocked(api.listDeploys).mockResolvedValue({ deploys: [deploy("d2", true), deploy("d1", false)] });
+      let resolve!: (v: Awaited<ReturnType<typeof api.activateDeploy>>) => void;
+      vi.mocked(api.activateDeploy).mockReturnValue(new Promise((r) => (resolve = r)));
+      renderApp();
+      await userEvent.click(await screen.findByText("Versions"));
+      await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
+      expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+      resolve({ deploy: deploy("d1", true) });
+      expect(await screen.findByRole("button", { name: "Publish" })).toBeEnabled();
+    });
+
+    it("trims a loaded version list to 10 after a publish", async () => {
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
+      const many = Array.from({ length: 13 }, (_, i) => deploy(`d${13 - i}`, i === 0, Date.now() - (i + 1) * 60_000));
+      vi.mocked(api.listDeploys).mockResolvedValue({ deploys: many });
+      vi.mocked(api.publish).mockResolvedValue({ deploy: deploy("d14", true, Date.now()), url: published.url });
+      renderApp();
+      await userEvent.click(await screen.findByText("Versions"));
+      const list = await screen.findByRole("list", { name: "Versions" });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(13);
+      await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+      await vi.waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(10));
+      expect(within(list).getAllByText("Live")).toHaveLength(1);
+    });
+
+    it("renders relative times as <time> with the absolute time in title", async () => {
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [published] });
+      renderApp();
+      const t = await screen.findByText("2 hours ago");
+      expect(t.tagName).toBe("TIME");
+      expect(t).toHaveAttribute("title", formatAbsolute(published.publishedAt));
+      expect(t).toHaveAttribute("dateTime", new Date(published.publishedAt).toISOString());
     });
   });
 });

@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
   too_many_publishes: "You've published a lot in the last hour. Try again a bit later.",
   invalid_site: "This site has problems that block publishing.",
   publish_failed: "Publishing failed. Your live site wasn't changed. Please try again.",
+  document_too_large: "This site is too big to save. Remove some content and try again.",
+  conflict: "This site was changed in another tab or on another device.",
 };
 
 // `overrides` lets a form give its own wording for generic codes (e.g. invalid_request).

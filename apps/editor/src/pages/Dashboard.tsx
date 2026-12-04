@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { LogOut, Plus } from "lucide-react";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
+import { clearDemoSession, wasDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
 import SiteRow from "../components/SiteRow";
+import Wordmark from "../components/Wordmark";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
+const DEMO_ENDED = { message: "Your demo has ended." };
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -26,8 +30,15 @@ export default function Dashboard() {
         setSites(sites);
       } catch (err) {
         if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) navigate("/login", { replace: true });
-        else setError(errorMessage("unknown"));
+        if (err instanceof ApiError && err.status === 401) {
+          // A demo that expired while the tab was closed: say so instead of asking for a password.
+          if (wasDemoSession()) {
+            clearDemoSession();
+            navigate("/try", { replace: true, state: DEMO_ENDED });
+          } else {
+            navigate("/login", { replace: true });
+          }
+        } else setError(errorMessage("unknown"));
       }
     })();
     return () => {
@@ -36,8 +47,10 @@ export default function Dashboard() {
   }, [navigate]);
 
   function onUnauthorized() {
-    if (user?.isDemo) navigate("/try", { replace: true, state: { message: "Your demo has ended." } });
-    else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+    if (user?.isDemo) {
+      clearDemoSession();
+      navigate("/try", { replace: true, state: DEMO_ENDED });
+    } else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
   }
 
   async function onCreate(e: FormEvent) {
@@ -69,48 +82,85 @@ export default function Dashboard() {
 
   async function onLogout() {
     await api.logout().catch(() => undefined);
+    clearDemoSession();
     navigate("/login");
   }
 
-  if (!user) return <main className="card">{error ? <p role="alert" className="error">{error}</p> : <p className="muted">Loading…</p>}</main>;
+  if (!user) {
+    return (
+      <div className="app">
+        <header className="topbar">
+          <Wordmark />
+        </header>
+        <main className="page page--center">
+          {error ? <p role="alert" className="form-error">{error}</p> : <p className="muted">Loading…</p>}
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <main className="dashboard">
-      <header>
-        <h1>Your sites</h1>
-        <span className="muted">{user.email ?? "Demo guest"}</span>
-        <button type="button" className="link" onClick={onLogout}>Log out</button>
+    <div className="app">
+      <header className="topbar">
+        <Wordmark />
+        <div className="topbar__end">
+          <span className="topbar__user">{user.email ?? "Demo guest"}</span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onLogout}>
+            <LogOut size={14} aria-hidden="true" />
+            Log out
+          </button>
+        </div>
       </header>
-      {user.isDemo && <p className="banner">Demo — deleted after 24 hours</p>}
-      {sites.length === 0 ? (
-        <p className="muted">No sites yet.</p>
-      ) : (
-        <ul className="sites">
-          {sites.map((s) => (
-            <SiteRow
-              key={s.id}
-              site={s}
-              onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
-              onUnauthorized={onUnauthorized}
-            />
-          ))}
-        </ul>
+      {user.isDemo && (
+        <p className="demo-bar">This is a demo. It and its site are deleted 24 hours after you started.</p>
       )}
-      <form onSubmit={onCreate} className="new-site">
-        <h2>New site</h2>
-        <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
-        {!user.isDemo && (
-          <label>
-            Address
-            <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-site" required />
-          </label>
-        )}
-        {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" disabled={busy}>Create site</button>
-      </form>
-    </main>
+      <main className="page dashboard">
+        <div className="dashboard__head">
+          <h1 className="page__title">Sites</h1>
+          {sites.length > 0 && <span className="count">{sites.length}</span>}
+        </div>
+        <div className="dashboard__grid">
+          <section aria-label="Your sites">
+            {sites.length === 0 ? (
+              <div className="empty">
+                <h2 className="empty__title">No sites yet</h2>
+                <p className="muted">Name your first site to start building it.</p>
+              </div>
+            ) : (
+              <ul className="sites">
+                {sites.map((s) => (
+                  <SiteRow
+                    key={s.id}
+                    site={s}
+                    onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
+                    onUnauthorized={onUnauthorized}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+          <aside className="panel new-site">
+            <h2 className="panel__title">New site</h2>
+            <form onSubmit={onCreate} className="form">
+              <label className="field">
+                <span className="field__label">Name</span>
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Corner Cafe" required />
+              </label>
+              {!user.isDemo && (
+                <label className="field">
+                  <span className="field__label">Address</span>
+                  <input className="input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="corner-cafe" required />
+                </label>
+              )}
+              {error && <p role="alert" className="form-error">{error}</p>}
+              <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
+                <Plus size={14} aria-hidden="true" />
+                Create site
+              </button>
+            </form>
+          </aside>
+        </div>
+      </main>
+    </div>
   );
 }

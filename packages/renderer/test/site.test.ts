@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite } from "@webfy/schema";
-import { renderSite, validateForPublish, sha256Hex } from "../src/index";
+import { renderSite, renderSiteCss, validateForPublish, sha256Hex } from "../src/index";
 
 const CSS_RE = /^assets\/site\.[0-9a-f]{8}\.css$/;
 const JS_RE = /^assets\/site\.[0-9a-f]{8}\.js$/;
@@ -132,5 +132,44 @@ describe("sha256Hex vs WebCrypto", () => {
       const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
       expect(sha256Hex(s)).toBe(hex);
     }
+  });
+});
+
+describe("renderSiteCss and metadata safety", () => {
+  it("renderSiteCss equals the css file body from renderSite", () => {
+    for (const isDemo of [false, true]) {
+      const doc = createStarterSite("Acme");
+      const css = renderSite(doc, { isDemo }).find((f) => CSS_RE.test(f.path))!;
+      expect(renderSiteCss(doc, { isDemo })).toBe(css.body);
+    }
+  });
+
+  it("keeps the starter site css hash unchanged (recorded before this task)", () => {
+    const paths = renderSite(createStarterSite("Acme"), { isDemo: false }).map((f) => f.path);
+    expect(paths).toContain("assets/site.387cd482.css");
+  });
+
+  it("includes STYLE_CSS only when a section uses a background", () => {
+    const doc = createStarterSite("Acme");
+    expect(renderSiteCss(doc, { isDemo: false })).not.toContain("wf-bg-");
+    doc.pages[0]!.sections[2]!.style = { background: "surface" };
+    expect(renderSiteCss(doc, { isDemo: false })).toContain(".wf-bg-surface");
+    doc.pages[0]!.sections[2]!.style = { background: "red" };
+    expect(renderSiteCss(doc, { isDemo: false })).not.toContain("wf-bg-");
+  });
+
+  it("renders a hostile seo description inert", () => {
+    const doc = createStarterSite("Acme");
+    doc.pages[0]!.seo.description = '"><script>alert(1)</script>';
+    const html = renderSite(doc, { isDemo: false }).find((f) => f.path === "index.html")!.body;
+    expect(html).not.toContain("<script>alert");
+  });
+
+  it("reports section errors with stringified paths", () => {
+    const doc = createStarterSite("Acme");
+    doc.pages[0]!.sections[1]!.props = { title: 5 };
+    const r = validateForPublish(doc);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]!.message).toContain("title");
   });
 });
