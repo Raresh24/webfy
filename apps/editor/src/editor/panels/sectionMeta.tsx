@@ -1,7 +1,31 @@
-import { Heading1, PanelBottom, PanelTop, Square, Text, type LucideIcon } from "lucide-react";
+import {
+  Heading1,
+  Images,
+  LayoutGrid,
+  Megaphone,
+  PanelBottom,
+  PanelTop,
+  PanelsLeftRight,
+  Play,
+  Quote,
+  Square,
+  Text,
+  type LucideIcon,
+} from "lucide-react";
 import { SECTION_TYPES, isSectionType } from "@webfy/renderer";
 
-const ICONS: Record<string, LucideIcon> = { navbar: PanelTop, hero: Heading1, text: Text, footer: PanelBottom };
+const ICONS: Record<string, LucideIcon> = {
+  navbar: PanelTop,
+  hero: Heading1,
+  text: Text,
+  "text-image": PanelsLeftRight,
+  cards: LayoutGrid,
+  testimonials: Quote,
+  cta: Megaphone,
+  gallery: Images,
+  video: Play,
+  footer: PanelBottom,
+};
 
 export function SectionIcon({ type, size = 15 }: { type: string; size?: number }) {
   const Icon = ICONS[type] ?? Square;

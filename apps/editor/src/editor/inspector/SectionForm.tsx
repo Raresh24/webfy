@@ -17,6 +17,7 @@ import { SectionIcon, variantName } from "../panels/sectionMeta";
 import ImageField from "./fields/ImageField";
 import LinkField from "./fields/LinkField";
 import LinksField from "./fields/LinksField";
+import ListField from "./fields/ListField";
 import NavLinksField from "./fields/NavLinksField";
 import RichTextField from "./fields/RichTextField";
 import TextareaField from "./fields/TextareaField";
@@ -43,6 +44,16 @@ export function paletteOf(doc: SiteDocument): Palette {
   return Object.prototype.hasOwnProperty.call(PALETTES, key) ? PALETTES[key as keyof typeof PALETTES] : PALETTES.neutral;
 }
 
+/** Stand-in for the gallery's image list until the media library lands. */
+function ImagesHint({ label }: { label: string }) {
+  return (
+    <div className="insp-field">
+      <span className="insp-label">{label}</span>
+      <p className="insp-hint">Gallery images arrive with the media library.</p>
+    </div>
+  );
+}
+
 function Field({ field, ...rest }: { field: FieldDef; value: unknown; set: SetProp; doc: SiteDocument; fallback: unknown }) {
   switch (field.kind) {
     case "text":
@@ -59,9 +70,16 @@ function Field({ field, ...rest }: { field: FieldDef; value: unknown; set: SetPr
       return <NavLinksField field={field} {...rest} />;
     case "image":
       return <ImageField field={field} {...rest} />;
-    default:
-      // "images" and "list" fields get their editors in a later task.
-      return null;
+    case "list":
+      return (
+        <ListField
+          field={field}
+          {...rest}
+          renderField={(sub, value) => <Field field={sub} value={value} set={rest.set} doc={rest.doc} fallback={undefined} />}
+        />
+      );
+    case "images":
+      return <ImagesHint label={field.label} />;
   }
 }
 

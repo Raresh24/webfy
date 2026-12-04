@@ -103,6 +103,9 @@ describe("SectionsPanel", () => {
     const options = within(dialog).getAllByRole("button", { name: /^(Navigation bar|Hero|Text(?! \+)|Footer)\b/ });
     expect(options).toHaveLength(4);
     expect(within(dialog).getByText("A heading with one or more paragraphs of text.")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(dialog).getByRole("button", { name: /^Gallery\b/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Video\b/ })).toBeInTheDocument();
     expect(within(dialog).getAllByText("3 layouts").length).toBeGreaterThan(0); // hero (and cards, cta)
     await user.click(within(dialog).getByRole("button", { name: /^Text(?! \+)\b/ }));
     expect(types()).toEqual(["navbar", "hero", "text", "text", "footer"]);

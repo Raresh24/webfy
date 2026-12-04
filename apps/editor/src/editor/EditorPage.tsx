@@ -200,6 +200,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
       </aside>
       <main className="editor__canvas" aria-label="Preview">
         <PreviewFrame
+          siteId={site.id}
           doc={doc}
           pageId={selection.pageId}
           device={device}

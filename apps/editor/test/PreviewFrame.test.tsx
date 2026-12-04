@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { fontFacesFor } from "@webfy/renderer";
 import { createEmptySite, createStarterSite, type SiteDocument } from "@webfy/schema";
 import PreviewFrame from "../src/editor/canvas/PreviewFrame";
-import { moveSection, removeSection, updateSectionProp } from "../src/editor/ops";
+import { addSection, moveSection, removeSection, updateSectionProp } from "../src/editor/ops";
+import { mediaBase } from "../src/lib/api";
+import { previewFontUrl } from "../src/lib/fonts";
 
 const site = createStarterSite("Cafe");
 const home = site.pages[0]!;
@@ -10,6 +13,7 @@ const home = site.pages[0]!;
 function renderFrame(doc = site, pageId = home.id, extra: Partial<Parameters<typeof PreviewFrame>[0]> = {}) {
   return render(
     <PreviewFrame
+      siteId="site-1"
       doc={doc}
       pageId={pageId}
       device="desktop"
@@ -41,10 +45,33 @@ describe("PreviewFrame", () => {
     expect(onAddSection).toHaveBeenCalled();
   });
 
+  it("serves media images from the site's media base", () => {
+    const file = `${"a".repeat(24)}-960.webp`;
+    const doc = updateSectionProp(site, home.id, home.sections[1]!.id, "image", { src: `/media/${file}`, alt: "Shop" });
+    renderFrame(doc);
+    const srcdoc = screen.getByTitle("Site preview").getAttribute("srcdoc") ?? "";
+    const img = new DOMParser().parseFromString(srcdoc, "text/html").querySelector("img");
+    expect(mediaBase("site-1")).toMatch(/^https?:/);
+    expect(img?.getAttribute("src")).toBe(`${mediaBase("site-1")}/${file}`);
+  });
+
+  it("loads the theme's fonts from the editor's bundled font files", () => {
+    renderFrame();
+    const srcdoc = screen.getByTitle("Site preview").getAttribute("srcdoc") ?? "";
+    const faces = fontFacesFor(site.theme.fontPair);
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      const url = previewFontUrl(face);
+      expect(url).toContain(face.file.replace(/\.woff2$/, ""));
+      expect(srcdoc).toContain(`url("${url}")`);
+    }
+    expect(srcdoc).not.toContain("assets/fonts/");
+  });
+
   describe("inline editing vs. panel edits", () => {
     // jsdom does not load srcdoc: write the preview into the frame and fire load by hand.
     function mount(doc: SiteDocument, selectedSectionId: string) {
-      const props = { pageId: home.id, device: "desktop" as const, onSelect: vi.fn(), onInlineEdit: vi.fn() };
+      const props = { siteId: "site-1", pageId: home.id, device: "desktop" as const, onSelect: vi.fn(), onInlineEdit: vi.fn() };
       const r = render(<PreviewFrame doc={doc} selectedSectionId={selectedSectionId} {...props} />);
       const iframe = screen.getByTitle("Site preview") as HTMLIFrameElement;
       const d = iframe.contentDocument!;
@@ -55,7 +82,7 @@ describe("PreviewFrame", () => {
       if (win) win.Element.prototype.scrollIntoView = () => {}; // not in jsdom
       fireEvent.load(iframe);
       const rerender = (next: SiteDocument) => r.rerender(<PreviewFrame doc={next} selectedSectionId={selectedSectionId} {...props} />);
-      return { d, rerender };
+      return { d, rerender, onInlineEdit: props.onInlineEdit };
     }
     const heroId = home.sections[1]!.id;
     const heroTitle = (d: Document) => d.querySelector(`[data-wf-section="${heroId}"] [data-wf-field="title"]`) as HTMLElement | null;
@@ -96,6 +123,51 @@ describe("PreviewFrame", () => {
       rerender(withHeroTitle(site, "Changed from the inspector"));
       expect(heroTitle(d)).toHaveTextContent("Changed from the inspector");
       expect(d.querySelector("[contenteditable]")).toBeNull();
+    });
+
+    describe("list items and images", () => {
+      const { doc: withCards, sectionId: cardsId } = addSection(site, home.id, "cards", 2);
+      const cardField = (d: Document, path: string) =>
+        d.querySelector(`[data-wf-section="${cardsId}"] [data-wf-field="${path}"]`) as HTMLElement;
+      const typeInto = (el: HTMLElement, text: string) => {
+        el.textContent = text;
+        fireEvent.input(el);
+      };
+
+      it("inline-editing a card's text commits items.1.text with its newlines (textarea kind)", () => {
+        const { d, onInlineEdit } = mount(withCards, cardsId);
+
+        const text = cardField(d, "items.1.text");
+        fireEvent.click(text);
+        expect(text).toHaveAttribute("contenteditable", "plaintext-only");
+        typeInto(text, "Line one\nLine two");
+        expect(onInlineEdit).toHaveBeenLastCalledWith(cardsId, "items.1.text", "Line one\nLine two");
+
+        fireEvent.blur(text); // ends editing; the section re-renders from the document
+        fireEvent.click(cardField(d, "items.1.title"));
+        const title = cardField(d, "items.1.title");
+        expect(title).toHaveAttribute("contenteditable", "plaintext-only");
+        typeInto(title, "Build\nfast");
+        expect(onInlineEdit).toHaveBeenLastCalledWith(cardsId, "items.1.title", "Build fast");
+      });
+
+      it("clicking the hero image does not start inline editing", () => {
+        const withImage = updateSectionProp(site, home.id, heroId, "image", { src: "https://example.com/a.jpg", alt: "Shop" });
+        const { d } = mount(withImage, heroId);
+        const img = d.querySelector(`[data-wf-section="${heroId}"] img`) as HTMLElement;
+        expect(img).toHaveAttribute("data-wf-field", "image");
+        fireEvent.click(img);
+        expect(img).not.toHaveAttribute("contenteditable");
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+      });
+
+      it("a link label inside a list item is editable as plain text", () => {
+        const doc = updateSectionProp(withCards, home.id, cardsId, "items.0.link", { label: "Read more", href: "/more" });
+        const { d } = mount(doc, cardsId);
+        const label = cardField(d, "items.0.link.label");
+        fireEvent.click(label);
+        expect(label).toHaveAttribute("contenteditable", "plaintext-only");
+      });
     });
 
     it("ends editing when the edited section is moved", () => {
