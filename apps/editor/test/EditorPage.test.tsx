@@ -127,7 +127,7 @@ describe("EditorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^About\b/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Add a section" }));
     const dialog = screen.getByRole("dialog", { name: "Add a section" });
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Text\b/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Text(?! \+)\b/ }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Sections" })).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("This page is empty")).not.toBeInTheDocument();

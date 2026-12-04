@@ -28,8 +28,8 @@ describe("RenderContext", () => {
 });
 
 describe("SECTION_TYPES", () => {
-  it("defines the four section types", () => {
-    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["footer", "hero", "navbar", "text"]);
+  it("defines the section types", () => {
+    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["cards", "cta", "footer", "hero", "navbar", "testimonials", "text", "text-image"]);
   });
   for (const def of Object.values(SECTION_TYPES)) {
     it(`${def.type}: defaultProps are valid`, () => {

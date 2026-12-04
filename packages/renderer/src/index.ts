@@ -21,6 +21,10 @@ export {
 export type { NavbarProps } from "./sections/navbar";
 export type { HeroProps } from "./sections/hero";
 export type { TextProps } from "./sections/text";
+export type { TextImageProps } from "./sections/text-image";
+export type { CardsProps } from "./sections/cards";
+export type { TestimonialsProps } from "./sections/testimonials";
+export type { CtaProps } from "./sections/cta";
 export type { FooterProps } from "./sections/footer";
 export { sha256Hex } from "./hash";
 export { renderSite, validateForPublish, SITE_JS, type RenderedFile, type PublishError, type ValidateResult } from "./site";
