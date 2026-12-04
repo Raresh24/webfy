@@ -104,9 +104,9 @@ describe("SectionForm", () => {
     expect(section().props.links).toHaveLength(2);
   });
 
-  it("image: URL and alt text, with the uploads note", async () => {
+  it("image: the image link fallback writes the URL", async () => {
     const { user, section } = setupSection("hero");
-    expect(screen.getByText("Image uploads arrive in a later update.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Use an image link instead" }));
     await user.type(screen.getByRole("textbox", { name: "Image URL" }), "https://x.test/a.jpg");
     expect(section().props.image).toEqual({ src: "https://x.test/a.jpg", alt: "" });
     await user.clear(screen.getByRole("textbox", { name: "Image URL" }));

@@ -111,7 +111,7 @@ describe("ListField", () => {
     expect(add).toHaveAttribute("data-tooltip", "Up to 12 cards");
   });
 
-  it("the gallery's images field shows a placeholder hint", () => {
+  it("the gallery's images field is the image list editor", () => {
     const base = createStarterSite("Cafe");
     const home = base.pages[0]!;
     const { doc, sectionId } = addSection(base, home.id, "gallery", 2);
@@ -119,6 +119,6 @@ describe("ListField", () => {
       const section = ed.doc.pages[0]!.sections.find((s) => s.id === sectionId)!;
       return <SectionForm doc={ed.doc} section={section} pageId={home.id} apply={ed.apply} />;
     }, doc);
-    expect(screen.getByText("Gallery images arrive with the media library.")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Images" })).getByRole("button", { name: /^Add images/ })).toBeInTheDocument();
   });
 });

@@ -15,6 +15,7 @@ import { replaceSectionProps, setSectionBackground, setSectionVariant, updateSec
 import type { Editor } from "../useEditor";
 import { SectionIcon, variantName } from "../panels/sectionMeta";
 import ImageField from "./fields/ImageField";
+import ImagesField from "./fields/ImagesField";
 import LinkField from "./fields/LinkField";
 import LinksField from "./fields/LinksField";
 import ListField from "./fields/ListField";
@@ -44,16 +45,6 @@ export function paletteOf(doc: SiteDocument): Palette {
   return Object.prototype.hasOwnProperty.call(PALETTES, key) ? PALETTES[key as keyof typeof PALETTES] : PALETTES.neutral;
 }
 
-/** Stand-in for the gallery's image list until the media library lands. */
-function ImagesHint({ label }: { label: string }) {
-  return (
-    <div className="insp-field">
-      <span className="insp-label">{label}</span>
-      <p className="insp-hint">Gallery images arrive with the media library.</p>
-    </div>
-  );
-}
-
 function Field({ field, ...rest }: { field: FieldDef; value: unknown; set: SetProp; doc: SiteDocument; fallback: unknown }) {
   switch (field.kind) {
     case "text":
@@ -79,7 +70,7 @@ function Field({ field, ...rest }: { field: FieldDef; value: unknown; set: SetPr
         />
       );
     case "images":
-      return <ImagesHint label={field.label} />;
+      return <ImagesField field={field} {...rest} />;
   }
 }
 
