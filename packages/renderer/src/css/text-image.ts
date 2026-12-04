@@ -16,6 +16,6 @@ export const TEXT_IMAGE_CSS = `
 @media (min-width:900px){
 .wf-text-image__inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(2.5rem,6vw,5.5rem)}
 .wf-text-image__media{aspect-ratio:1/1}
-.wf-text-image--image-right .wf-text-image__content{order:-1}
+.wf-text-image--image-left .wf-text-image__media{order:-1}
 }
 `;

@@ -121,6 +121,9 @@ describe("text-image", () => {
     expect(html).toContain("<strong>b</strong>");
     expect(html).toContain('href="#"');
   });
+  it("orders the media first for image-left", () => {
+    expect(def.css).toMatch(/\.wf-text-image--image-left \.wf-text-image__media\{[^}]*order:-1/);
+  });
 });
 
 describe("cards", () => {
