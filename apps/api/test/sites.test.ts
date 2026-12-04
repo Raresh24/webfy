@@ -222,6 +222,19 @@ describe("sites", () => {
     expect((await env.SITES.list({ prefix: `sites/${site.id}/` })).objects).toEqual([]);
   });
 
+  it("DELETE removes the site's form submissions", async () => {
+    const u = await realUser();
+    const { site } = (await (await api(u.cookie, "POST", "/sites", { name: "F", slug: "delete-forms" })).json()) as { site: Site };
+    await env.DB.prepare(
+      "INSERT INTO form_submissions (id, site_id, page, name, email, message, created_at) VALUES ('s1', ?, 'home', 'N', 'n@e.com', 'hi', 1)",
+    )
+      .bind(site.id)
+      .run();
+    expect((await api(u.cookie, "DELETE", `/sites/${site.id}`)).status).toBe(204);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM form_submissions WHERE site_id = ?").bind(site.id).first<{ n: number }>();
+    expect(n!.n).toBe(0);
+  });
+
   describe("templates", () => {
     it("creates from a template", async () => {
       const u = await realUser();
