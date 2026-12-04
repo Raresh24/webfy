@@ -5,6 +5,7 @@ import { escapeAttr } from "../escape";
 import { cards, type CardsProps } from "./cards";
 import { cta, type CtaProps } from "./cta";
 import { footer, type FooterProps } from "./footer";
+import { gallery, type GalleryProps } from "./gallery";
 import { hero, type HeroProps } from "./hero";
 import { navbar, type NavbarProps } from "./navbar";
 import { testimonials, type TestimonialsProps } from "./testimonials";
@@ -19,6 +20,7 @@ export interface SectionPropsMap {
   cards: CardsProps;
   testimonials: TestimonialsProps;
   cta: CtaProps;
+  gallery: GalleryProps;
   footer: FooterProps;
 }
 export type SectionType = keyof SectionPropsMap;
@@ -32,6 +34,7 @@ export const SECTION_TYPES: { readonly [K in SectionType]: SectionDefinition<Pro
   cards,
   testimonials,
   cta,
+  gallery,
   footer,
 };
 
@@ -78,6 +81,8 @@ export function renderSection(section: Section, ctx: RenderContext): string {
       return renderWith(SECTION_TYPES.testimonials, section, ctx);
     case "cta":
       return renderWith(SECTION_TYPES.cta, section, ctx);
+    case "gallery":
+      return renderWith(SECTION_TYPES.gallery, section, ctx);
     case "footer":
       return renderWith(SECTION_TYPES.footer, section, ctx);
   }

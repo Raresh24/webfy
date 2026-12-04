@@ -1,6 +1,7 @@
 import { SiteDocumentSchema, type SiteDocument } from "@webfy/schema";
 import { BASE_CSS } from "./css";
 import { sha256Hex } from "./hash";
+import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
@@ -11,21 +12,6 @@ export interface RenderedFile {
   contentType: string;
   body: string;
 }
-
-/** Enhances the no-JS `<details>` menu: aria-expanded, close on link click, Escape and outside click. */
-export const SITE_JS = `(function(){
-var menus=document.querySelectorAll("details[data-wf-menu]");
-function sync(m){var s=m.querySelector("summary");if(s)s.setAttribute("aria-expanded",m.open?"true":"false");}
-function close(m){if(m.open){m.open=false;sync(m);}}
-menus.forEach(function(m){
-sync(m);
-m.addEventListener("toggle",function(){sync(m);});
-m.addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("a"))close(m);});
-});
-document.addEventListener("keydown",function(e){if(e.key==="Escape"){menus.forEach(function(m){if(m.open){close(m);var s=m.querySelector("summary");if(s)s.focus();}});}});
-document.addEventListener("click",function(e){menus.forEach(function(m){if(m.open&&!m.contains(e.target))close(m);});});
-})();
-`;
 
 function hashed(base: string, ext: string, body: string): string {
   return `assets/${base}.${sha256Hex(body).slice(0, 8)}.${ext}`;
@@ -66,7 +52,9 @@ export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): Render
   const hasNavbar = doc.pages.some((page) => page.sections.some((s) => s.type === "navbar"));
   const css = renderSiteCss(doc, opts);
   const cssPath = hashed("site", "css", css);
-  const jsPath = hasNavbar ? hashed("site", "js", SITE_JS) : null;
+  const hasGallery = doc.pages.some((page) => page.sections.some((s) => s.type === "gallery"));
+  const js = siteJs({ menu: hasNavbar, gallery: hasGallery });
+  const jsPath = js === null ? null : hashed("site", "js", js);
   const assets = { css: cssPath, js: jsPath };
 
   const files: RenderedFile[] = doc.pages.map((page) => ({
@@ -80,7 +68,7 @@ export function renderSite(doc: SiteDocument, opts: { isDemo: boolean }): Render
     body: renderNotFoundHtml(doc, { isDemo: opts.isDemo, assets }),
   });
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
-  if (jsPath) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: SITE_JS });
+  if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
   return files;
 }
 

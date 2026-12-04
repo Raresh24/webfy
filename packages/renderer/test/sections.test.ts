@@ -29,7 +29,7 @@ describe("RenderContext", () => {
 
 describe("SECTION_TYPES", () => {
   it("defines the section types", () => {
-    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["cards", "cta", "footer", "hero", "navbar", "testimonials", "text", "text-image"]);
+    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["cards", "cta", "footer", "gallery", "hero", "navbar", "testimonials", "text", "text-image"]);
   });
   for (const def of Object.values(SECTION_TYPES)) {
     it(`${def.type}: defaultProps are valid`, () => {
@@ -195,7 +195,7 @@ describe("footer", () => {
 
 describe("renderSection errors", () => {
   it("throws unknown_section for an unknown type", () => {
-    for (const type of ["gallery", "toString", "__proto__"]) {
+    for (const type of ["video-reel", "toString", "__proto__"]) {
       try {
         renderSection(sec(type, "x", {}, "abc"), ctx);
         expect.unreachable();
