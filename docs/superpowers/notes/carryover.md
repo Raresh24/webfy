@@ -49,7 +49,22 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 - **Verify the editor in Safari.** Only Chromium was tested (the container has no WebKit). Check inline editing (`contenteditable="plaintext-only"`), drag reordering, the keyboard shortcuts and the preview iframe, and log in with the cookie flow at the same time.
 - **Image uploads (Plan 4)** replace the image URL field in the inspector.
-- **Page address commits per valid prefix.** While you type a page address, each valid prefix is committed (and saved). Revisit this if the final review keeps it; a commit-on-blur field would be calmer.
+- **Editor polish backlog (from the Plan 3 final review, none blocking):**
+  - In Safari, check that blur-to-close on the add-page field keeps its error, and that inspector drafts refresh when undo changes the value under a focused field.
+  - Keyboard focus is lost after a page delete. In the links list, focus doesn't follow a moved row. Two sections of the same type both get the label "Reorder Hero"; add their position.
+  - An inline field emptied to "" collapses and can't be clicked in the preview. Give `[data-wf-field]:empty` a min-height in `PREVIEW_CSS`.
+  - The save-status live region wraps its buttons and announces every save. Narrow it to a visually hidden text span.
+  - When the editor unmounts, a 401 on its last save still triggers the auth redirect. Guard it with the disposed flag.
+  - "Reset to defaults" shows raw zod messages. An empty link href gives no warning. A `too_large` status is cleared by the next keystroke.
+  - Fold the three "demo ended / unauthorized" navigation copies (Dashboard, SiteRow, EditorPage) into one helper.
+  - Test debt:
+    - no test for `HTTPException` → `http_<status>`;
+    - no test that Register clears the demo flag;
+    - no test for a navLinks list over 8 entries;
+    - `replaceSectionProps` needs a test that its input is unchanged;
+    - Delete inside an input;
+    - the wf-bg class across all section variants.
+  - Check control border contrast against WCAG 1.4.11. `slugifyPage` drops letters with no NFKD decomposition (ß, ø, ł).
 - **Smoke test is Chromium only and not in CI.** `pnpm --filter editor e2e` needs Playwright for Python and a browser; wire it into CI when a runner with browsers exists.
 - **Not tested:** touch devices and screen readers (the editor is desktop-first; under 900 px it only shows a notice).
 
