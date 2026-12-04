@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 
 const CSP =
-  "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; img-src 'self' https: data:; font-src 'self'; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
 
 async function seedSite(opts: {
   slug: string;
@@ -39,8 +39,11 @@ beforeAll(async () => {
       "about/index.html": "<h1>about</h1>",
       "404.html": "<h1>nope</h1>",
       "assets/site.abcd1234.css": "body{}",
+      "v1.2/index.html": "<h1>v1.2</h1>",
     },
   });
+  await env.SITES.put("sites/s1/media/0123456789abcdef01234567-960.webp", "IMG");
+  await env.SITES.put("sites/s1/deploys/d1/assets/fonts/inter-latin.abcd1234.woff2", "FONT");
   await seedSite({
     slug: "bob",
     id: "s2",
@@ -251,5 +254,56 @@ describe("sites worker", () => {
     expect(res.headers.get("etag")).toBe(etag);
     expect(res.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
     expect(await res.text()).toBe("");
+  });
+
+  it("serves media with the immutable cache header and deploy headers", async () => {
+    const res = await get("alice.webfy.localhost", "/media/0123456789abcdef01234567-960.webp");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("IMG");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(res.headers.get("content-security-policy")).toBe(CSP);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("redirects uppercase media paths to lowercase", async () => {
+    const r = await get("alice.webfy.localhost", "/media/0123456789ABCDEF01234567-960.webp", { redirect: "manual" });
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/media/0123456789abcdef01234567-960.webp");
+    const ok = await get("alice.webfy.localhost", new URL(r.headers.get("location")!).pathname);
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe("IMG");
+  });
+
+  it("serves the 404 page for invalid or missing media files", async () => {
+    for (const p of ["/media/x.webp", "/media/0123456789abcdef01234567-960.jpg", "/media/a/b.webp"]) {
+      const res = await get("alice.webfy.localhost", p);
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe("<h1>nope</h1>");
+      expect(res.headers.get("content-security-policy")).toBe(CSP);
+    }
+  });
+
+  it("does not serve media for an unpublished site", async () => {
+    const res = await get("draft.webfy.localhost", "/media/0123456789abcdef01234567-960.webp");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("hasn't been published");
+  });
+
+  it("types woff2 fonts stored without metadata", async () => {
+    const res = await get("alice.webfy.localhost", "/assets/fonts/inter-latin.abcd1234.woff2");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("font/woff2");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("redirects a dotted directory name to its trailing-slash URL", async () => {
+    const r = await get("alice.webfy.localhost", "/v1.2?x=1", { redirect: "manual" });
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/v1.2/?x=1");
+    const ok = await get("alice.webfy.localhost", "/v1.2/");
+    expect(await ok.text()).toBe("<h1>v1.2</h1>");
+    const missing = await get("alice.webfy.localhost", "/v9.9");
+    expect(missing.status).toBe(404);
   });
 });
