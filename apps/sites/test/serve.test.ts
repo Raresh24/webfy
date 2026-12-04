@@ -276,7 +276,7 @@ describe("sites worker", () => {
   });
 
   it("serves the 404 page for invalid or missing media files", async () => {
-    for (const p of ["/media/x.webp", "/media/0123456789abcdef01234567-960.jpg", "/media/a/b.webp"]) {
+    for (const p of ["/media/x.webp", "/media/0123456789abcdef01234567-960.jpg", "/media/a/b.webp", "/media/0123456789abcdef01234567-960.webp/"]) {
       const res = await get("alice.webfy.localhost", p);
       expect(res.status).toBe(404);
       expect(await res.text()).toBe("<h1>nope</h1>");

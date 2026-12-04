@@ -56,7 +56,11 @@ export const gallery: SectionDefinition<GalleryProps> = {
       const caption = image.caption?.trim()
         ? `<figcaption class="wf-gallery__caption"${fieldAttr(ctx, `images.${i}.caption`)}>${escapeHtml(image.caption)}</figcaption>`
         : "";
-      const link = `<a class="wf-gallery__link" href="${escapeAttr(largestHref(image, src, ctx))}" data-wf-lightbox>${picture}</a>`;
+      // An image with no alt text leaves the link without a name: fall back to the caption, then the position.
+      const label = image.alt.trim()
+        ? ""
+        : ` aria-label="${escapeAttr(image.caption?.trim() || `Open image ${i + 1} of ${props.images.length}`)}"`;
+      const link = `<a class="wf-gallery__link" href="${escapeAttr(largestHref(image, src, ctx))}"${label} data-wf-lightbox>${picture}</a>`;
       return [`<li class="wf-gallery__item">${link}${caption}</li>`];
     });
     const list =

@@ -142,7 +142,7 @@ export default {
     // file name falls through to the 404 page.
     let obj: R2Object | R2ObjectBody | null = null;
     if (segments[0] === "media") {
-      if (segments.length === 2 && MEDIA_FILE_RE.test(last)) {
+      if (!trailing && segments.length === 2 && MEDIA_FILE_RE.test(last)) {
         key = `sites/${site.id}/media/${last}`;
         obj = await load(key);
       }

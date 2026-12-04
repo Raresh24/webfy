@@ -28,6 +28,12 @@ describe("imageHtml", () => {
     expect(html).toContain('src="https://images.example.com/a.jpg"');
     expect(html).not.toContain("srcset");
   });
+  it("drops widths whose file name the server would not accept", () => {
+    const html = imageHtml({ src: `/media/${id}-960.webp`, alt: "A", widths: [1, 480, 999999, 960] }, ctx, opts);
+    expect(html).toContain(`srcset="/media/${id}-480.webp 480w, /media/${id}-960.webp 960w"`);
+    expect(html).not.toContain("-1.webp");
+    expect(html).not.toContain("999999");
+  });
   it("renders media images with srcset", () => {
     const html = imageHtml({ src: `/media/${id}-960.webp`, alt: "A", width: 960, height: 540, widths: [480, 960] }, ctx, opts);
     expect(html).toContain(`srcset="/media/${id}-480.webp 480w, /media/${id}-960.webp 960w"`);

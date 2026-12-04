@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MEDIA_SRC_RE, mediaFileName, parseMediaSrc } from "@webfy/schema";
+import { MEDIA_FILE_RE, MEDIA_SRC_RE, mediaFileName, parseMediaSrc } from "@webfy/schema";
 import { escapeAttr } from "./escape";
 import type { RenderContext } from "./types";
 
@@ -36,10 +36,11 @@ export function imageHtml(
   const attrs: string[] = [`class="${escapeAttr(opts.cls)}"`, `src="${escapeAttr(ctx.mediaUrl(src))}"`];
   const media = parseMediaSrc(src);
   if (media && img.widths && img.widths.length > 0) {
-    const set = img.widths
+    const widths = img.widths.filter((w) => MEDIA_FILE_RE.test(mediaFileName(media.id, w, media.ext)));
+    const set = widths
       .map((w) => `${ctx.mediaUrl(`/media/${mediaFileName(media.id, w, media.ext)}`)} ${w}w`)
       .join(", ");
-    attrs.push(`srcset="${escapeAttr(set)}"`, `sizes="${escapeAttr(opts.sizes)}"`);
+    if (set) attrs.push(`srcset="${escapeAttr(set)}"`, `sizes="${escapeAttr(opts.sizes)}"`);
   }
   attrs.push(`alt="${escapeAttr(img.alt)}"`);
   if (img.width) attrs.push(`width="${img.width}"`);

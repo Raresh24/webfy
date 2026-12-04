@@ -1,6 +1,14 @@
 import { targetWidths, type MediaExt } from "@webfy/schema";
 
-export type ImageErrorCode = "unsupported_type" | "too_large" | "too_many_pixels" | "decode_failed";
+export type ImageErrorCode =
+  | "unsupported_type"
+  | "too_large"
+  | "gif_too_large"
+  | "too_many_pixels"
+  | "bad_dimensions"
+  | "too_large_encoded"
+  | "decode_failed"
+  | "encode_failed";
 
 export class ImageError extends Error {
   constructor(public readonly code: ImageErrorCode) {
@@ -12,8 +20,12 @@ export class ImageError extends Error {
 const MESSAGES: Record<ImageErrorCode, string> = {
   unsupported_type: "This file type isn't supported. Use JPG, PNG, WebP, AVIF or GIF.",
   too_large: "This file is larger than 15 MB.",
+  gif_too_large: "Animated GIFs can be at most 3 MB.",
   too_many_pixels: "This image is too large to process (over 40 megapixels).",
+  bad_dimensions: "This image is too tall or too small to use.",
+  too_large_encoded: "This image is still too large after resizing. Try a smaller image.",
   decode_failed: "This file couldn't be read as an image.",
+  encode_failed: "This image couldn't be processed in your browser.",
 };
 
 export function imageErrorMessage(code: ImageErrorCode): string {
@@ -36,6 +48,9 @@ export interface ImageDeps {
 const ACCEPTED = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_GIF_BYTES = 3 * 1024 * 1024;
+const MAX_VARIANT_BYTES = 3 * 1024 * 1024; // the server's per-file limit
+const MAX_HEIGHT = 10_000;
+const MIN_WIDTH = 10;
 const MAX_PIXELS = 40_000_000;
 const WEBP_QUALITY = 0.82;
 const JPEG_QUALITY = 0.85;
@@ -84,7 +99,7 @@ export async function prepareImage(file: File, deps: ImageDeps = {}): Promise<Pr
   if (!ACCEPTED.has(file.type)) throw new ImageError("unsupported_type");
   if (file.size > MAX_BYTES) throw new ImageError("too_large");
   const isGif = file.type === "image/gif";
-  if (isGif && file.size > MAX_GIF_BYTES) throw new ImageError("too_large");
+  if (isGif && file.size > MAX_GIF_BYTES) throw new ImageError("gif_too_large");
 
   let bmp: ImageBitmap;
   try {
@@ -99,12 +114,14 @@ export async function prepareImage(file: File, deps: ImageDeps = {}): Promise<Pr
     if (isGif) return { width: W, height: H, ext: "gif", variants: [{ width: W, blob: file }] };
 
     const sized = targetWidths(W).map((width) => ({ width, height: Math.round((H * width) / W) }));
+    const largest = sized[sized.length - 1]!;
+    if (largest.height > MAX_HEIGHT || largest.width < MIN_WIDTH) throw new ImageError("bad_dimensions");
     const run = async (list: typeof sized, type: string, quality: number) => {
       const blobs: Blob[] = [];
       try {
         for (const s of list) blobs.push(await encode(bmp, s.width, s.height, type, quality));
       } catch {
-        throw new ImageError("decode_failed");
+        throw new ImageError("encode_failed");
       }
       return blobs;
     };
@@ -123,7 +140,7 @@ export async function prepareImage(file: File, deps: ImageDeps = {}): Promise<Pr
       ext = "jpg";
       blobs = await run(sized, "image/jpeg", JPEG_QUALITY);
     }
-    const largest = sized[sized.length - 1]!;
+    if (blobs.some((b) => b.size > MAX_VARIANT_BYTES)) throw new ImageError("too_large_encoded");
     return {
       width: largest.width,
       height: largest.height,

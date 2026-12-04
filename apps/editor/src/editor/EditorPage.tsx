@@ -175,7 +175,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   );
 
   return (
-    <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush}>
+    <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush} saveStatus={autosave.status}>
       <div className="editor">
         <p className="editor__small-screen">The editor works best on a larger screen.</p>
         <TopBar

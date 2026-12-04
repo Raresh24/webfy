@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMedia } from "../src/editor/media/useMedia";
-import { deleteMedia, uploadMedia } from "../src/lib/api";
+import { ApiError, deleteMedia, uploadMedia } from "../src/lib/api";
 import { prepareImage, type PreparedImage } from "../src/lib/images";
 import { flush, item } from "./mediaFixtures";
 
@@ -25,6 +25,21 @@ beforeEach(() => {
 });
 
 describe("useMedia", () => {
+  it("maps a server invalid_upload to a specific message", async () => {
+    vi.mocked(uploadMedia).mockRejectedValue(new ApiError(400, "invalid_upload"));
+    const { result } = renderHook(() => useMedia("s1"));
+    await act(async () => {
+      await result.current.upload([file("a.png")]);
+    });
+    expect(result.current.uploads[0]!.message).toBe("This image couldn't be uploaded. Try a smaller or differently shaped image.");
+  });
+
+  it("remove during a save conflict says to reload, not to save", async () => {
+    const { result } = renderHook(() => useMedia("s1", { flush: async () => false, saveStatus: "conflict" }));
+    await expect(result.current.remove(item(1).id)).rejects.toThrow("This site was changed elsewhere. Reload the editor before deleting images.");
+    expect(deleteMedia).not.toHaveBeenCalled();
+  });
+
   it("a new batch replaces the finished batch's progress, even when React defers the update", async () => {
     vi.mocked(uploadMedia).mockResolvedValueOnce(item(1)).mockReturnValueOnce(new Promise(() => {})); // b stays in flight
     const { result } = renderHook(() => {

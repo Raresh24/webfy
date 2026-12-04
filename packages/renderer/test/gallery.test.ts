@@ -24,6 +24,16 @@ describe("gallery", () => {
       expect(html.match(/<section/g)).toHaveLength(1);
     });
   }
+  it("names links of images without alt text: caption, else position", () => {
+    const html = renderSection(
+      sec("grid", { images: [{ ...img(1), alt: " ", caption: "A <b>cap</b>" }, { ...img(2), alt: "" }, img(3)] }),
+      pub,
+    );
+    expect(html).toContain('aria-label="A &lt;b&gt;cap&lt;/b&gt;"');
+    expect(html).toContain('aria-label="Open image 2 of 3"');
+    expect(html).not.toContain("Open image 3 of 3");
+    expect(html.match(/aria-label="Open image/g)).toHaveLength(1);
+  });
   it("rejects 25 images", () => {
     expect(def.propsSchema.safeParse({ images: Array.from({ length: 25 }, (_, i) => img(i)) }).success).toBe(false);
     expect(def.propsSchema.safeParse({ images: Array.from({ length: 24 }, (_, i) => img(i)) }).success).toBe(true);

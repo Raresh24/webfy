@@ -25,6 +25,7 @@ function uploadMessage(err: unknown, isDemo: boolean): string {
   if (err instanceof ApiError) {
     if (err.code === "media_limit")
       return isDemo ? "Demo sites can hold up to 20 images." : "You've reached the image limit for this site.";
+    if (err.code === "invalid_upload") return "This image couldn't be uploaded. Try a smaller or differently shaped image.";
     if (err.code === "media_too_large") return "This image is too large to upload, even after resizing.";
     return errorMessage(err.code);
   }
@@ -33,8 +34,12 @@ function uploadMessage(err: unknown, isDemo: boolean): string {
 
 /** Thrown by `remove` when the latest edits could not be saved first. */
 export class UnsavedChangesError extends Error {
-  constructor() {
-    super("Save your changes before deleting images.");
+  constructor(conflict = false) {
+    super(
+      conflict
+        ? "This site was changed elsewhere. Reload the editor before deleting images."
+        : "Save your changes before deleting images.",
+    );
   }
 }
 
@@ -44,10 +49,12 @@ let nextUploadId = 1;
  * The site's media library: fetched once per editor session, on first use. Uploads run one at a
  * time, in the order they were started; each new image goes to the front of the list.
  */
-export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () => Promise<boolean> } = {}): Media {
+export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () => Promise<boolean>; saveStatus?: string } = {}): Media {
   const isDemo = opts.isDemo ?? false;
   const flushRef = useRef(opts.flush);
   flushRef.current = opts.flush;
+  const conflictRef = useRef(false);
+  conflictRef.current = opts.saveStatus === "conflict";
   const [items, setItems] = useState<MediaItem[]>([]);
   const [status, setStatus] = useState<MediaStatus>("loading");
   const [uploads, setUploads] = useState<UploadEntry[]>([]);
@@ -114,7 +121,7 @@ export function useMedia(siteId: string, opts: { isDemo?: boolean; flush?: () =>
     async (id: string) => {
       // Save pending edits first: the server refuses to delete an image its saved document still uses.
       // If they cannot be saved, the server would check a stale document, so do not delete.
-      if (flushRef.current && !(await flushRef.current())) throw new UnsavedChangesError();
+      if (flushRef.current && !(await flushRef.current())) throw new UnsavedChangesError(conflictRef.current);
       await deleteMedia(siteId, id);
       setItems((prev) => prev.filter((m) => m.id !== id));
     },
@@ -130,15 +137,18 @@ export function MediaProvider({
   siteId,
   isDemo,
   flush,
+  saveStatus,
   children,
 }: {
   siteId: string;
   isDemo: boolean;
   /** Saves pending edits; called before a delete. */
   flush?: () => Promise<boolean>;
+  /** The autosave status; a conflict changes the message when a delete is refused. */
+  saveStatus?: string;
   children: ReactNode;
 }) {
-  const media = useMedia(siteId, { isDemo, flush });
+  const media = useMedia(siteId, { isDemo, flush, saveStatus });
   const value = useMemo(() => ({ ...media, siteId, isDemo }), [media, siteId, isDemo]);
   return createElement(MediaContext.Provider, { value }, children);
 }

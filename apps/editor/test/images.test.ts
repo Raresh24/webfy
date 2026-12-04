@@ -101,14 +101,48 @@ describe("prepareImage", () => {
     expect(out.variants[0]).toMatchObject({ width: 800, blob: gif });
   });
 
-  it("rejects GIFs over 3 MB", async () => {
+  it("rejects GIFs over 3 MB with the GIF limit, not the 15 MB one", async () => {
     await expect(
-      prepareImage(file("image/gif", 4 * MB), { decode: async () => bitmap(10, 10) }),
-    ).rejects.toMatchObject({ code: "too_large" });
+      prepareImage(file("image/gif", 5 * MB), { decode: async () => bitmap(10, 10) }),
+    ).rejects.toMatchObject({ code: "gif_too_large" });
+    expect(imageErrorMessage("gif_too_large")).toBe("Animated GIFs can be at most 3 MB.");
+  });
+
+  it("rejects images the server would refuse: too tall or too narrow, before encoding", async () => {
+    const encode = vi.fn();
+    await expect(
+      prepareImage(file("image/png", MB), { decode: async () => bitmap(500, 12000), encode }),
+    ).rejects.toMatchObject({ code: "bad_dimensions" });
+    await expect(
+      prepareImage(file("image/png", MB), { decode: async () => bitmap(8, 400), encode }),
+    ).rejects.toMatchObject({ code: "bad_dimensions" });
+    expect(encode).not.toHaveBeenCalled();
+    expect(imageErrorMessage("bad_dimensions")).toBe("This image is too tall or too small to use.");
+  });
+
+  it("rejects encoded variants over 3 MiB", async () => {
+    const encode = vi.fn(async (_b: ImageBitmap, _w: number, _h: number, type: string) =>
+      new Blob([new Uint8Array(3 * MB + 1)], { type }),
+    );
+    await expect(
+      prepareImage(file("image/jpeg", 5 * MB), { decode: async () => bitmap(2000, 1000), encode }),
+    ).rejects.toMatchObject({ code: "too_large_encoded" });
+    expect(imageErrorMessage("too_large_encoded")).toBe("This image is still too large after resizing. Try a smaller image.");
+  });
+
+  it("maps encoder failures to encode_failed", async () => {
+    const err = await prepareImage(file("image/png", 1000), {
+      decode: async () => bitmap(2000, 1000),
+      encode: async () => {
+        throw new Error("boom");
+      },
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "encode_failed" });
+    expect(imageErrorMessage("encode_failed")).toBe("This image couldn't be processed in your browser.");
   });
 
   it("has a message for every error code", () => {
-    for (const code of ["unsupported_type", "too_large", "too_many_pixels", "decode_failed"] as const) {
+    for (const code of ["unsupported_type", "too_large", "gif_too_large", "too_many_pixels", "bad_dimensions", "too_large_encoded", "decode_failed", "encode_failed"] as const) {
       expect(imageErrorMessage(code)).not.toBe("");
     }
   });

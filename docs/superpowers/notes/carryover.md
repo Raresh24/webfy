@@ -70,7 +70,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### Done in Plan 4 (media)
 - Images have their own URL allow-list: `https:` and `/media/` only.
-- Media lives at `sites/{siteId}/media/{hash}.{ext}`, outside `deploys/`, with lowercase file names; gif, avif and woff2 content types and dotted directory names are handled.
+- Media lives at `sites/{siteId}/media/{id}-{width}.{ext}`, outside `deploys/`, with lowercase file names; gif, avif and woff2 content types and dotted directory names are handled.
 - Fonts are self-hosted (Inter, Source Serif 4, JetBrains Mono), only the faces a theme uses are published.
 - Image uploads replaced the image URL field in the inspector.
 - Plan 3 polish backlog, done: `[data-wf-field]:empty` min-height in `PREVIEW_CSS`; numbered drag-handle labels ("Reorder Hero (1 of 2)"); save-status live region narrowed to a visually hidden text span; no auth redirect after unmount; `slugifyPage` folds ß, ø and ł; navbar links capped at 8. Test debt: `HTTPException` mapping, Register clearing the demo flag, `navLinks` over 8, `replaceSectionProps` immutability.
