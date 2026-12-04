@@ -267,23 +267,6 @@
   border-left: 1px solid var(--border);
 }
 
-.panel-slot {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-5) var(--space-4);
-}
-
-.panel-slot__title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.panel-slot__text {
-  color: var(--text-subtle);
-  font-size: var(--text-sm);
-}
-
 /* ---------- Canvas ---------- */
 .editor__canvas {
   grid-area: canvas;

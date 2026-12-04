@@ -9,6 +9,7 @@ import {
   pageSlugError,
   removePage,
   removeSection,
+  replaceSectionProps,
   renameSite,
   setSectionBackground,
   setSectionVariant,
@@ -206,5 +207,19 @@ describe("page ops", () => {
     expect(t.pages).toBe(doc.pages);
     expect(renameSite(doc, "New").name).toBe("New");
     valid(t);
+  });
+});
+
+describe("replaceSectionProps", () => {
+  it("replaces props with a copy, leaving other sections alone", () => {
+    const doc = starter();
+    const home = doc.pages[0]!;
+    const hero = home.sections[1]!;
+    const props = { title: "Fresh" };
+    const next = replaceSectionProps(doc, home.id, hero.id, props);
+    expect(next.pages[0]!.sections[1]!.props).toEqual({ title: "Fresh" });
+    expect(next.pages[0]!.sections[1]!.props).not.toBe(props);
+    expect(next.pages[0]!.sections[0]).toBe(home.sections[0]);
+    valid(next);
   });
 });

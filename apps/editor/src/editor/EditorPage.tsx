@@ -6,6 +6,7 @@ import { clearDemoSession, wasDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
 import Wordmark from "../components/Wordmark";
 import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
+import Inspector from "./inspector/Inspector";
 import PagesPanel from "./panels/PagesPanel";
 import SectionsPanel from "./panels/SectionsPanel";
 import TopBar from "./TopBar";
@@ -207,12 +208,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         />
       </main>
       <aside className="editor__panel editor__panel--right" aria-label="Inspector">
-        <div className="panel-slot">
-          <h2 className="panel-slot__title">Inspector</h2>
-          <p className="panel-slot__text">
-            {selection.sectionId ? "Settings for the selected section will appear here." : "Select a section in the preview to edit it."}
-          </p>
-        </div>
+        <Inspector doc={doc} selection={selection} apply={apply} />
       </aside>
     </div>
   );

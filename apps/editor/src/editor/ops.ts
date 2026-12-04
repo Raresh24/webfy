@@ -227,3 +227,8 @@ export function updateTheme(doc: SiteDocument, patch: Partial<Theme>): SiteDocum
 export function renameSite(doc: SiteDocument, name: string): SiteDocument {
   return name === doc.name ? doc : { ...doc, name };
 }
+
+/** Replace a section's props wholesale (e.g. "Reset to defaults" for props that fail validation). */
+export function replaceSectionProps(doc: SiteDocument, pageId: string, sectionId: string, props: Props): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => ({ ...s, props: structuredClone(props) }));
+}
