@@ -40,10 +40,34 @@ describe("PageForm", () => {
     await env.user.clear(address);
     await env.user.type(address, "about");
     expect(screen.getByText("Duplicate page address")).toBeInTheDocument();
-    expect(env.ed().doc.pages[2]!.slug).toBe("abou"); // the last valid value; "about" was never applied
+    expect(env.ed().doc.pages[2]!.slug).toBe("team"); // nothing is applied while typing
     await env.user.type(address, "-us");
     expect(screen.queryByText("Duplicate page address")).not.toBeInTheDocument();
+    expect(env.ed().doc.pages[2]!.slug).toBe("team");
+    await env.user.tab();
     expect(env.ed().doc.pages[2]!.slug).toBe("about-us");
+  });
+
+  it("typing a new address and blurring never leaves a half-typed prefix behind", async () => {
+    const { user, page } = setupPage(1);
+    const address = screen.getByRole("textbox", { name: "Address" });
+    await user.clear(address);
+    await user.type(address, "our team"); // "our team" is invalid
+    expect(page().slug).toBe("about");
+    await user.tab();
+    expect(page().slug).toBe("about");
+    expect(address).toHaveValue("about");
+  });
+
+  it("Enter commits a valid address in one apply", async () => {
+    const { user, page, ed } = setupPage(1);
+    const address = screen.getByRole("textbox", { name: "Address" });
+    await user.clear(address);
+    await user.type(address, "our-team{Enter}");
+    expect(page().slug).toBe("our-team");
+    expect(ed().canUndo).toBe(true);
+    await user.tab();
+    expect(page().slug).toBe("our-team");
   });
 
   it("title: an empty title is kept locally with an error, never applied", async () => {

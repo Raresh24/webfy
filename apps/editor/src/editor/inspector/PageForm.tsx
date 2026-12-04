@@ -38,6 +38,8 @@ export default function PageForm({ doc, pageId, apply }: Props) {
     (v) => {
       if (page && v !== page.slug) apply((d) => updatePage(d, pageId, { slug: v }), { key: `page:${pageId}:slug` });
     },
+    // Half-typed addresses ("our" on the way to "our-team") must never reach the document.
+    { onBlurOnly: true },
   );
 
   if (!page) return null;
@@ -94,6 +96,12 @@ export default function PageForm({ doc, pageId, apply }: Props) {
               aria-invalid={slug.error ? true : undefined}
               aria-describedby={slugMsgId}
               onChange={(e) => slug.onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  slug.submit();
+                }
+              }}
               onBlur={slug.reset}
             />
           </div>
