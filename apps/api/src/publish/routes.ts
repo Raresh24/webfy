@@ -78,7 +78,7 @@ publish.post("/:id/publish", async (c) => {
     if ((recent?.n ?? 0) >= DEMO_PUBLISH_LIMIT) throw new HttpError(429, "too_many_publishes");
   }
 
-  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes });
+  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes, siteUrl: siteUrl(c.env, site.slug) });
   const deployId = crypto.randomUUID();
   const bytes = files.reduce(
     (n, f) => n + (typeof f.body === "string" ? encoder.encode(f.body).byteLength : f.body.byteLength),

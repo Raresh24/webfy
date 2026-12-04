@@ -40,6 +40,8 @@ beforeAll(async () => {
       "404.html": "<h1>nope</h1>",
       "assets/site.abcd1234.css": "body{}",
       "v1.2/index.html": "<h1>v1.2</h1>",
+      "robots.txt": "User-agent: *\n",
+      "sitemap.xml": "<urlset/>",
     },
   });
   await env.SITES.put("sites/s1/media/0123456789abcdef01234567-960.webp", "IMG");
@@ -83,6 +85,17 @@ describe("sites worker", () => {
       "public, max-age=0, must-revalidate",
     );
     expect(res.headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("serves /robots.txt and /sitemap.xml from the deploy with their types", async () => {
+    const robots = await get("alice.webfy.localhost", "/robots.txt");
+    expect(robots.status).toBe(200);
+    expect(await robots.text()).toBe("User-agent: *\n");
+    expect(robots.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    const sm = await get("alice.webfy.localhost", "/sitemap.xml");
+    expect(sm.status).toBe(200);
+    expect(await sm.text()).toBe("<urlset/>");
+    expect(sm.headers.get("content-type")).toBe("application/xml; charset=utf-8");
   });
 
   it("serves /about/ and redirects /about", async () => {

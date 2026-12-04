@@ -16,7 +16,7 @@ describe("templates", () => {
 
       it("validates and renders", () => {
         expect(validateForPublish(doc).ok).toBe(true);
-        const files = renderSite(doc, { isDemo: false, fontBytes });
+        const files = renderSite(doc, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
         const home = files.find((f) => f.path === "index.html")!;
         expect(home.body).toContain("Acme &amp; Co");
         expect(home.body).not.toContain("Acme & Co");

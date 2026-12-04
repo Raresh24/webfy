@@ -2,6 +2,7 @@ import { SiteDocumentSchema, type SiteDocument } from "@webfy/schema";
 import { BASE_CSS } from "./css";
 import { fontAssetPath, fontFaceCss, fontFacesFor, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
+import { faviconAsset, faviconTag, headTags, robotsTxt, sitemapXml } from "./seo";
 import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
@@ -60,7 +61,7 @@ export function renderSiteCss(
  */
 export function renderSite(
   doc: SiteDocument,
-  opts: { isDemo: boolean; fontBytes: (file: string) => Uint8Array },
+  opts: { isDemo: boolean; fontBytes: (file: string) => Uint8Array; siteUrl: string },
 ): RenderedFile[] {
   const hasNavbar = doc.pages.some((page) => page.sections.some((s) => s.type === "navbar"));
   const css = renderSiteCss(doc, { isDemo: opts.isDemo });
@@ -70,23 +71,35 @@ export function renderSite(
   const js = siteJs({ menu: hasNavbar, gallery: hasGallery, form: hasForm });
   const jsPath = js === null ? null : hashed("site", "js", js);
   const assets = { css: cssPath, js: jsPath };
+  const siteUrl = opts.siteUrl.replace(/\/+$/, "");
+  const icon = faviconTag(doc);
 
   const files: RenderedFile[] = doc.pages.map((page) => ({
     path: page.slug === "" ? "index.html" : `${page.slug}/index.html`,
     contentType: "text/html; charset=utf-8",
-    body: renderPageHtml(doc, page, { isDemo: opts.isDemo, assets }),
+    body: renderPageHtml(doc, page, {
+      isDemo: opts.isDemo,
+      assets,
+      headExtra: headTags(doc, page, { siteUrl, isDemo: opts.isDemo }) + icon,
+    }),
   }));
   files.push({
     path: "404.html",
     contentType: "text/html; charset=utf-8",
-    body: renderNotFoundHtml(doc, { isDemo: opts.isDemo, assets }),
+    body: renderNotFoundHtml(doc, { isDemo: opts.isDemo, assets, headExtra: icon }),
   });
   if (hasForm) {
     files.push({
       path: "_webfy/sent/index.html",
       contentType: "text/html; charset=utf-8",
-      body: renderFormSentHtml(doc, { isDemo: opts.isDemo, assets }),
+      body: renderFormSentHtml(doc, { isDemo: opts.isDemo, assets, headExtra: icon }),
     });
+  }
+  const favicon = faviconAsset(doc);
+  if (favicon) files.push({ path: favicon.path, contentType: "image/svg+xml", body: favicon.body });
+  files.push({ path: "robots.txt", contentType: "text/plain; charset=utf-8", body: robotsTxt(siteUrl, opts.isDemo) });
+  if (!opts.isDemo) {
+    files.push({ path: "sitemap.xml", contentType: "application/xml; charset=utf-8", body: sitemapXml(doc, siteUrl) });
   }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });

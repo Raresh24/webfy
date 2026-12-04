@@ -87,7 +87,7 @@ describe("site js", () => {
     d.pages = [d.pages[0]!];
     return d;
   };
-  const js = (d: typeof site) => renderSite(d, { isDemo: false, fontBytes }).filter((f) => /\.js$/.test(f.path));
+  const js = (d: typeof site) => renderSite(d, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" }).filter((f) => /\.js$/.test(f.path));
   it("emits nothing without navbar or gallery", () => expect(js(withSections(["text"]))).toHaveLength(0));
   it("gallery only has lightbox, no menu", () => {
     const f = js(withSections(["gallery"]));

@@ -41,3 +41,4 @@ export { SECTION_BACKGROUNDS, sectionBackground, STYLE_CSS, type SectionBackgrou
 export { fieldAttr } from "./sections/shared";
 export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts, type PreviewOptions } from "./preview";
 export { TEMPLATE_IDS, TEMPLATES, createSiteFromTemplate, type TemplateId, type TemplateInfo } from "./templates/index";
+export { headTags, faviconTag, faviconAsset, robotsTxt, sitemapXml } from "./seo";

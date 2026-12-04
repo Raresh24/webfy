@@ -134,4 +134,17 @@ describe("SiteDocumentSchema", () => {
       expect(r.success && r.data.pages[0]!.title).toBe("About");
     });
   });
+  it("parses old documents without favicon or a social image, and accepts both", () => {
+    const old = createEmptySite("T");
+    expect(SiteDocumentSchema.safeParse(old).success).toBe(true);
+    const doc = { ...old, favicon: "/media/x.webp", pages: [{ ...old.pages[0]!, seo: { image: "https://x.test/a.png" } }] };
+    expect(SiteDocumentSchema.safeParse(doc).success).toBe(true);
+  });
+  it("rejects a favicon over 200 chars and a social image over 2048", () => {
+    const old = createEmptySite("T");
+    expect(SiteDocumentSchema.safeParse({ ...old, favicon: "a".repeat(200) }).success).toBe(true);
+    expect(SiteDocumentSchema.safeParse({ ...old, favicon: "a".repeat(201) }).success).toBe(false);
+    const page = { ...old.pages[0]!, seo: { image: "a".repeat(2049) } };
+    expect(SiteDocumentSchema.safeParse({ ...old, pages: [page] }).success).toBe(false);
+  });
 });
