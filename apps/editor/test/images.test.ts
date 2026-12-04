@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ImageError, imageErrorMessage, prepareImage } from "../src/lib/images";
+import { ImageError, drawToContext, imageErrorMessage, prepareImage } from "../src/lib/images";
 
 const MB = 1024 * 1024;
 
@@ -36,6 +36,29 @@ describe("prepareImage", () => {
     const jpegCalls = encode.mock.calls.filter((c) => (c as unknown[])[3] === "image/jpeg");
     expect(jpegCalls).toHaveLength(4);
     expect(jpegCalls.every((c) => (c as unknown[])[4] === 0.85)).toBe(true);
+    expect(encode.mock.calls.filter((c) => (c as unknown[])[3] === "image/webp")).toHaveLength(1);
+    expect((encode.mock.calls[0] as unknown[])[1]).toBe(480);
+  });
+
+  it("fills the canvas white before drawing for JPEG only", () => {
+    const make = () => {
+      const calls: string[] = [];
+      const ctx = {
+        fillStyle: "",
+        imageSmoothingQuality: "low",
+        fillRect: () => calls.push("fillRect"),
+        drawImage: () => calls.push("drawImage"),
+      };
+      return { ctx, calls };
+    };
+    const bmp = bitmap(10, 10);
+    const jpeg = make();
+    drawToContext(jpeg.ctx as never, bmp, 5, 5, "image/jpeg");
+    expect(jpeg.calls).toEqual(["fillRect", "drawImage"]);
+    expect(jpeg.ctx.fillStyle).toBe("#fff");
+    const webp = make();
+    drawToContext(webp.ctx as never, bmp, 5, 5, "image/webp");
+    expect(webp.calls).toEqual(["drawImage"]);
   });
 
   it("rejects unsupported types before decoding", async () => {

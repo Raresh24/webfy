@@ -42,13 +42,24 @@ const JPEG_QUALITY = 0.85;
 
 const defaultDecode = (f: File): Promise<ImageBitmap> => createImageBitmap(f, { imageOrientation: "from-image" });
 
+type Ctx2D = Pick<CanvasRenderingContext2D, "drawImage" | "fillRect"> & { fillStyle: unknown; imageSmoothingQuality: unknown };
+
+/** Draws the bitmap scaled to w x h. JPEG has no alpha, so it gets a white backdrop first. */
+export function drawToContext(ctx: Ctx2D, bmp: ImageBitmap, w: number, h: number, type: string): void {
+  ctx.imageSmoothingQuality = "high";
+  if (type === "image/jpeg") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.drawImage(bmp, 0, 0, w, h);
+}
+
 async function defaultEncode(bmp: ImageBitmap, w: number, h: number, type: string, quality: number): Promise<Blob> {
   if (typeof OffscreenCanvas !== "undefined") {
     const canvas = new OffscreenCanvas(w, h);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("no 2d context");
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, w, h);
+    drawToContext(ctx, bmp, w, h, type);
     return canvas.convertToBlob({ type, quality });
   }
   const canvas = document.createElement("canvas");
@@ -56,11 +67,14 @@ async function defaultEncode(bmp: ImageBitmap, w: number, h: number, type: strin
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bmp, 0, 0, w, h);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), type, quality),
-  );
+  drawToContext(ctx, bmp, w, h, type);
+  try {
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), type, quality),
+    );
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
 }
 
 export async function prepareImage(file: File, deps: ImageDeps = {}): Promise<PreparedImage> {
@@ -85,21 +99,29 @@ export async function prepareImage(file: File, deps: ImageDeps = {}): Promise<Pr
     if (isGif) return { width: W, height: H, ext: "gif", variants: [{ width: W, blob: file }] };
 
     const sized = targetWidths(W).map((width) => ({ width, height: Math.round((H * width) / W) }));
-    const run = async (type: string, quality: number) => {
+    const run = async (list: typeof sized, type: string, quality: number) => {
       const blobs: Blob[] = [];
       try {
-        for (const s of sized) blobs.push(await encode(bmp, s.width, s.height, type, quality));
+        for (const s of list) blobs.push(await encode(bmp, s.width, s.height, type, quality));
       } catch {
         throw new ImageError("decode_failed");
       }
       return blobs;
     };
 
+    // Probe WebP support on the smallest variant; browsers that can't encode it return PNG.
     let ext: MediaExt = "webp";
-    let blobs = await run("image/webp", WEBP_QUALITY);
-    if (blobs.some((b) => b.type !== "image/webp")) {
+    let blobs: Blob[];
+    const [probe] = await run(sized.slice(0, 1), "image/webp", WEBP_QUALITY);
+    if (probe!.type === "image/webp") {
+      blobs = [probe!, ...(await run(sized.slice(1), "image/webp", WEBP_QUALITY))];
+      if (blobs.some((b) => b.type !== "image/webp")) {
+        ext = "jpg";
+        blobs = await run(sized, "image/jpeg", JPEG_QUALITY);
+      }
+    } else {
       ext = "jpg";
-      blobs = await run("image/jpeg", JPEG_QUALITY);
+      blobs = await run(sized, "image/jpeg", JPEG_QUALITY);
     }
     const largest = sized[sized.length - 1]!;
     return {
