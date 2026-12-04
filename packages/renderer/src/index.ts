@@ -1,5 +1,6 @@
 export { escapeHtml, escapeAttr, safeUrl } from "./escape";
-export { themeCss, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { themeCss, fontPairOf, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { fontFaceCss, fontAssetPath, fontFacesFor, type FontFace } from "./fonts";
 export { BASE_CSS } from "./css";
 export {
   RenderError,
@@ -21,12 +22,20 @@ export {
 export type { NavbarProps } from "./sections/navbar";
 export type { HeroProps } from "./sections/hero";
 export type { TextProps } from "./sections/text";
+export type { TextImageProps } from "./sections/text-image";
+export type { CardsProps } from "./sections/cards";
+export type { TestimonialsProps } from "./sections/testimonials";
+export type { CtaProps } from "./sections/cta";
+export type { GalleryProps } from "./sections/gallery";
+export type { VideoProps } from "./sections/video";
+export { parseVideoUrl, type ParsedVideo } from "./video";
 export type { FooterProps } from "./sections/footer";
 export { sha256Hex } from "./hash";
-export { renderSite, validateForPublish, SITE_JS, type RenderedFile, type PublishError, type ValidateResult } from "./site";
+export { renderSite, validateForPublish, type RenderedFile, type PublishError, type ValidateResult } from "./site";
 export { DEMO_BADGE_TEXT } from "./page";
 export { renderSiteCss } from "./site";
-export type { FieldDef } from "./fields";
+export { fieldAt, type FieldDef, type ItemFieldDef } from "./fields";
+export { ImageSchema, imageHtml, safeImageSrc, type Image } from "./image";
 export { SECTION_BACKGROUNDS, sectionBackground, STYLE_CSS, type SectionBackground } from "./style";
 export { fieldAttr } from "./sections/shared";
-export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts } from "./preview";
+export { renderSectionSafe, renderPreviewParts, renderPreviewHtml, PREVIEW_CSS, type PreviewParts, type PreviewOptions } from "./preview";

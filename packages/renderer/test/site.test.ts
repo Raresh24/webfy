@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite } from "@webfy/schema";
+import { fontBytes } from "@webfy/fonts/data";
 import { renderSite, renderSiteCss, validateForPublish, sha256Hex } from "../src/index";
 
 const CSS_RE = /^assets\/site\.[0-9a-f]{8}\.css$/;
 const JS_RE = /^assets\/site\.[0-9a-f]{8}\.js$/;
+const FONT_RE = /^assets\/fonts\/[a-z0-9-]+\.[0-9a-f]{8}\.woff2$/;
 
 describe("sha256Hex", () => {
   it("matches known vectors", () => {
@@ -18,12 +20,17 @@ describe("sha256Hex", () => {
 
 describe("renderSite", () => {
   const doc = createStarterSite("Acme");
-  const files = renderSite(doc, { isDemo: false });
+  const files = renderSite(doc, { isDemo: false, fontBytes });
   const byPath = (p: string) => files.find((f) => f.path === p)!;
 
   it("produces the expected files", () => {
     const paths = files.map((f) => f.path);
-    expect(paths.filter((p) => !CSS_RE.test(p) && !JS_RE.test(p)).sort()).toEqual(["404.html", "about/index.html", "index.html"]);
+    expect(paths.filter((p) => !CSS_RE.test(p) && !JS_RE.test(p) && !FONT_RE.test(p)).sort()).toEqual(["404.html", "about/index.html", "index.html"]);
+    // The starter theme uses the `inter` pair: the latin and latin-ext subsets of Inter.
+    expect(paths.filter((p) => FONT_RE.test(p)).sort()).toEqual([
+      expect.stringMatching(/^assets\/fonts\/inter-latin-ext\./),
+      expect.stringMatching(/^assets\/fonts\/inter-latin\./),
+    ]);
     expect(paths.filter((p) => CSS_RE.test(p))).toHaveLength(1);
     expect(paths.filter((p) => JS_RE.test(p))).toHaveLength(1);
     expect(byPath("index.html").contentType).toMatch(/^text\/html/);
@@ -32,14 +39,14 @@ describe("renderSite", () => {
   });
 
   it("is stable and the hash is the body's sha256 prefix", () => {
-    const again = renderSite(doc, { isDemo: false });
+    const again = renderSite(doc, { isDemo: false, fontBytes });
     expect(again.map((f) => f.path)).toEqual(files.map((f) => f.path));
     const css = files.find((f) => CSS_RE.test(f.path))!;
-    expect(css.path).toBe(`assets/site.${sha256Hex(css.body).slice(0, 8)}.css`);
+    expect(css.path).toBe(`assets/site.${sha256Hex(css.body as string).slice(0, 8)}.css`);
   });
 
   it("builds well-formed pages", () => {
-    const html = byPath("index.html").body;
+    const html = byPath("index.html").body as string;
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<html lang="en">');
     expect(html).toContain('<meta name="viewport"');
@@ -58,7 +65,7 @@ describe("renderSite", () => {
   it("only includes CSS of used section types, and no js without navbar", () => {
     const d = createStarterSite("Acme");
     for (const p of d.pages) p.sections = p.sections.filter((s) => s.type === "text");
-    const out = renderSite(d, { isDemo: false });
+    const out = renderSite(d, { isDemo: false, fontBytes });
     expect(out.some((f) => JS_RE.test(f.path))).toBe(false);
     expect(out.find((f) => f.path === "index.html")!.body).not.toContain("<script");
     const css = out.find((f) => CSS_RE.test(f.path))!.body;
@@ -67,7 +74,7 @@ describe("renderSite", () => {
   });
 
   it("demo mode adds noindex and badge to every page, non-demo neither", () => {
-    const demo = renderSite(doc, { isDemo: true });
+    const demo = renderSite(doc, { isDemo: true, fontBytes });
     for (const f of demo.filter((x) => x.path.endsWith(".html"))) {
       expect(f.body).toContain('<meta name="robots" content="noindex">');
       expect(f.body).toContain("Made with Webfy · demo");
@@ -80,13 +87,13 @@ describe("renderSite", () => {
 
   it("escapes the site name in titles", () => {
     const d = createStarterSite("<b>x</b>");
-    expect(renderSite(d, { isDemo: false })[0]!.body).not.toContain("<title><b>");
+    expect(renderSite(d, { isDemo: false, fontBytes })[0]!.body).not.toContain("<title><b>");
   });
 
   it("throws RenderError for bad props", () => {
     const d = createStarterSite("Acme");
     d.pages[0]!.sections[1]!.props = {};
-    expect(() => renderSite(d, { isDemo: false })).toThrow();
+    expect(() => renderSite(d, { isDemo: false, fontBytes })).toThrow();
   });
 });
 
@@ -139,14 +146,17 @@ describe("renderSiteCss and metadata safety", () => {
   it("renderSiteCss equals the css file body from renderSite", () => {
     for (const isDemo of [false, true]) {
       const doc = createStarterSite("Acme");
-      const css = renderSite(doc, { isDemo }).find((f) => CSS_RE.test(f.path))!;
+      const css = renderSite(doc, { isDemo, fontBytes }).find((f) => CSS_RE.test(f.path))!;
       expect(renderSiteCss(doc, { isDemo })).toBe(css.body);
     }
   });
 
   it("keeps the starter site css hash unchanged (recorded before this task)", () => {
-    const paths = renderSite(createStarterSite("Acme"), { isDemo: false }).map((f) => f.path);
-    expect(paths).toContain("assets/site.387cd482.css");
+    const paths = renderSite(createStarterSite("Acme"), { isDemo: false, fontBytes }).map((f) => f.path);
+    // Updated once in Plan 4 Task 5: self-hosted fonts changed the CSS (the @font-face rules and the
+    // "Inter Variable" family at the front of the stacks). Without them it is still the Plan 3 hash 387cd482.
+    // Preview-only options must never change this.
+    expect(paths).toContain("assets/site.16b098b6.css");
   });
 
   it("includes STYLE_CSS only when a section uses a background", () => {
@@ -161,7 +171,7 @@ describe("renderSiteCss and metadata safety", () => {
   it("renders a hostile seo description inert", () => {
     const doc = createStarterSite("Acme");
     doc.pages[0]!.seo.description = '"><script>alert(1)</script>';
-    const html = renderSite(doc, { isDemo: false }).find((f) => f.path === "index.html")!.body;
+    const html = renderSite(doc, { isDemo: false, fontBytes }).find((f) => f.path === "index.html")!.body;
     expect(html).not.toContain("<script>alert");
   });
 

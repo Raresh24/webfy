@@ -12,6 +12,8 @@ export interface RenderContext {
   mode: "publish" | "preview";
   /** Link to a page by slug: `""` → `"/"`, `"about"` → `"/about/"`. */
   hrefFor(pageSlug: string): string;
+  /** Maps a `/media/{file}` source to its served URL: identity when publishing, `mediaBase` in preview. */
+  mediaUrl(src: string): string;
 }
 
 export interface SectionDefinition<P> {
@@ -51,7 +53,7 @@ export function pageHref(pageSlug: string): string {
 export function makeRenderContext(
   site: SiteDocument,
   page: Page,
-  opts: { isDemo: boolean; mode?: "publish" | "preview"; hrefFor?: (pageSlug: string) => string },
+  opts: { isDemo: boolean; mode?: "publish" | "preview"; hrefFor?: (pageSlug: string) => string; mediaBase?: string },
 ): RenderContext {
   return {
     site,
@@ -60,5 +62,9 @@ export function makeRenderContext(
     isDemo: opts.isDemo,
     mode: opts.mode ?? "publish",
     hrefFor: opts.hrefFor ?? pageHref,
+    mediaUrl: (src) => {
+      const base = opts.mediaBase;
+      return base !== undefined && src.startsWith("/media/") ? `${base.replace(/\/+$/, "")}/${src.slice("/media/".length)}` : src;
+    },
   };
 }

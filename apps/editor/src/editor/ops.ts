@@ -139,9 +139,13 @@ export function setSectionBackground(
   });
 }
 
+/** Letters that NFKD does not split into a base letter and a mark. */
+const FOLD: Record<string, string> = { ß: "ss", ø: "o", ł: "l", đ: "d", æ: "ae", œ: "oe", þ: "th" };
+
 export function slugifyPage(title: string, taken: ReadonlySet<string>): string {
   const base =
     title
+      .replace(/[ßøłđæœþ]/gi, (ch) => FOLD[ch.toLowerCase()] ?? ch)
       .normalize("NFKD")
       .replace(/[̀-ͯ]/g, "")
       .toLowerCase()

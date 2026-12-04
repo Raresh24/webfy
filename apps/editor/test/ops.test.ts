@@ -148,6 +148,7 @@ describe("page ops", () => {
     expect(slugifyPage("!!!", new Set())).toBe("page");
     expect(slugifyPage("Ăâî Șț", new Set())).toBe("aai-st");
     expect(slugifyPage("x".repeat(60), new Set()).length).toBe(40);
+    expect(slugifyPage("Straße Øl Łódź", new Set())).toBe("strasse-ol-lodz");
   });
 
   it("addPage copies navbar and footer and adds a text section", () => {
@@ -221,5 +222,13 @@ describe("replaceSectionProps", () => {
     expect(next.pages[0]!.sections[1]!.props).not.toBe(props);
     expect(next.pages[0]!.sections[0]).toBe(home.sections[0]);
     valid(next);
+  });
+
+  it("leaves its input document unchanged", () => {
+    const doc = starter();
+    const before = structuredClone(doc);
+    const home = doc.pages[0]!;
+    replaceSectionProps(doc, home.id, home.sections[1]!.id, { title: "Fresh" });
+    expect(doc).toEqual(before);
   });
 });

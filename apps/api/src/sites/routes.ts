@@ -6,6 +6,7 @@ import type { SiteDocument } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
 import { requireUser } from "../auth/session";
+import { media } from "../media/routes";
 import { publish } from "../publish/routes";
 import { deletePrefix, siteUrl } from "../publish/storage";
 
@@ -143,10 +144,12 @@ sites.delete("/:id", async (c) => {
   await deletePrefix(c.env.SITES, `sites/${id}/`);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM deploys WHERE site_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM media WHERE site_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM sites WHERE id = ? AND owner_id = ?").bind(id, userId),
   ]);
   return c.body(null, 204);
 });
 
-// Publish and deploy routes share this router so the session lookup runs once per request.
+// Publish, deploy and media routes share this router so the session lookup runs once per request.
 sites.route("/", publish);
+sites.route("/", media);

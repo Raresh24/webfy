@@ -1,0 +1,33 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import SaveStatus from "../src/editor/SaveStatus";
+
+describe("SaveStatus", () => {
+  it("the live region is a visually hidden text span, not the visible status or its buttons", () => {
+    render(<SaveStatus status="conflict" issues={[]} onReload={() => {}} />);
+    const live = screen.getByRole("status");
+    expect(live.tagName).toBe("SPAN");
+    expect(live).toHaveClass("sr-only");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live.querySelector("button")).toBeNull();
+    expect(live).toHaveTextContent("Changed elsewhere. Reload to see the latest version.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
+  it("does not announce routine saves", () => {
+    const { rerender } = render(<SaveStatus status="saving" issues={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    rerender(<SaveStatus status="saved" issues={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+  });
+
+  it("announces problems", () => {
+    const { rerender } = render(<SaveStatus status="retrying" issues={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn't save — retrying");
+    rerender(<SaveStatus status="invalid" issues={[{ path: "a", message: "x" }, { path: "b", message: "y" }]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Fix 2 problems to save");
+    rerender(<SaveStatus status="too_large" issues={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Too big to save");
+  });
+});

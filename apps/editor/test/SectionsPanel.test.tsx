@@ -31,6 +31,16 @@ describe("SectionsPanel", () => {
     expect(screen.getByRole("button", { name: "Reorder Hero" })).toBeInTheDocument();
   });
 
+  it("numbers the drag handles of sections that share a type", () => {
+    const doc = createStarterSite("Cafe");
+    const home = doc.pages[0]!;
+    const hero = home.sections[1]!;
+    setup({ ...doc, pages: [{ ...home, sections: [...home.sections.slice(0, 2), { ...hero, id: "hero-2" }, ...home.sections.slice(2)] }, ...doc.pages.slice(1)] });
+    expect(screen.getByRole("button", { name: "Reorder Hero (1 of 2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Hero (2 of 2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Text" })).toBeInTheDocument();
+  });
+
   it("clicking a row selects the section", async () => {
     const { ed, user, home } = setup();
     await user.click(screen.getByRole("button", { name: /^Hero\b/ }));
@@ -94,17 +104,20 @@ describe("SectionsPanel", () => {
     expect(types()).toEqual(["navbar", "hero", "footer"]);
   });
 
-  it("the Add section dialog lists the four types; picking Text inserts it after the selected section and selects it", async () => {
+  it("the Add section dialog lists the section types; picking Text inserts it after the selected section and selects it", async () => {
     const { ed, types, user, home } = setup();
     act(() => ed().select({ pageId: home.id, sectionId: home.sections[1]!.id })); // Hero
     const opener = screen.getByRole("button", { name: "Add section" });
     await user.click(opener);
     const dialog = screen.getByRole("dialog", { name: "Add a section" });
-    const options = within(dialog).getAllByRole("button", { name: /^(Navigation bar|Hero|Text|Footer)\b/ });
+    const options = within(dialog).getAllByRole("button", { name: /^(Navigation bar|Hero|Text(?! \+)|Footer)\b/ });
     expect(options).toHaveLength(4);
     expect(within(dialog).getByText("A heading with one or more paragraphs of text.")).toBeInTheDocument();
-    expect(within(dialog).getByText("3 layouts")).toBeInTheDocument(); // hero
-    await user.click(within(dialog).getByRole("button", { name: /^Text\b/ }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(dialog).getByRole("button", { name: /^Gallery\b/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Video\b/ })).toBeInTheDocument();
+    expect(within(dialog).getAllByText("3 layouts").length).toBeGreaterThan(0); // hero (and cards, cta)
+    await user.click(within(dialog).getByRole("button", { name: /^Text(?! \+)\b/ }));
     expect(types()).toEqual(["navbar", "hero", "text", "text", "footer"]);
     const added = ed().doc.pages[0]!.sections[2]!;
     expect(added.id).not.toBe(home.sections[2]!.id);

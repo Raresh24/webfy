@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { fontBytes } from "@webfy/fonts/data";
 import { renderSite, validateForPublish } from "@webfy/renderer";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
@@ -77,9 +78,12 @@ publish.post("/:id/publish", async (c) => {
     if ((recent?.n ?? 0) >= DEMO_PUBLISH_LIMIT) throw new HttpError(429, "too_many_publishes");
   }
 
-  const files = renderSite(valid.doc, { isDemo: user.isDemo });
+  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes });
   const deployId = crypto.randomUUID();
-  const bytes = files.reduce((n, f) => n + encoder.encode(f.body).byteLength, 0);
+  const bytes = files.reduce(
+    (n, f) => n + (typeof f.body === "string" ? encoder.encode(f.body).byteLength : f.body.byteLength),
+    0,
+  );
 
   try {
     await putDeployFiles(c.env.SITES, site.id, deployId, files);

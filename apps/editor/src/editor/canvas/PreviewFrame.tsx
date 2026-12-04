@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { SECTION_TYPES, isSectionType, renderPreviewHtml, renderPreviewParts, type PreviewParts } from "@webfy/renderer";
+import {
+  SECTION_TYPES,
+  fieldAt,
+  isSectionType,
+  renderPreviewHtml,
+  renderPreviewParts,
+  type FieldDef,
+  type PreviewOptions,
+  type PreviewParts,
+} from "@webfy/renderer";
 import type { SiteDocument } from "@webfy/schema";
+import { mediaBase } from "../../lib/api";
+import { previewFontUrl } from "../../lib/fonts";
 
 export type Device = "desktop" | "tablet" | "phone";
 
@@ -9,6 +20,7 @@ export const DEVICE_WIDTHS: Record<Device, number> = { desktop: 1280, tablet: 76
 const DEVICE_LABELS: Record<Device, string> = { desktop: "Desktop", tablet: "Tablet", phone: "Phone" };
 
 type Props = {
+  siteId: string;
   doc: SiteDocument;
   pageId: string;
   device: Device;
@@ -20,14 +32,35 @@ type Props = {
 
 type Editing = { el: HTMLElement; sectionId: string; path: string; multiline: boolean; original: string; changed: boolean };
 
-/** True when the field at `path` (e.g. `subtitle`, `primary.label`) is a textarea-kind field. */
-function isMultilineField(doc: SiteDocument, pageId: string, sectionId: string, path: string): boolean {
+/** The field a `data-wf-field` path (e.g. `subtitle`, `primary.label`, `items.1.text`) points at. */
+function fieldOf(doc: SiteDocument, pageId: string, sectionId: string, path: string): FieldDef | null {
   const section = doc.pages.find((p) => p.id === pageId)?.sections.find((s) => s.id === sectionId);
-  if (!section || !isSectionType(section.type)) return false;
-  const key = path.split(".")[0];
-  const fields: readonly { key: string; kind: string }[] = SECTION_TYPES[section.type].fields;
-  return fields.find((f) => f.key === key)?.kind === "textarea";
+  if (!section || !isSectionType(section.type)) return null;
+  return fieldAt(SECTION_TYPES[section.type].fields, path);
 }
+
+/**
+ * Whether the element at `path` holds plain text that can be edited in place. `fieldAt` resolves a
+ * sub-path of a non-list field (`links.0.label`, `images.2.caption`) to the top-level field, so the
+ * sub-key decides: a whole image or collection, and richtext (markup), are edited in the inspector.
+ */
+function isInlineText(el: Element, field: FieldDef | null, path: string): boolean {
+  if (!field || el.tagName === "IMG") return false;
+  switch (field.kind) {
+    case "text":
+    case "textarea":
+    case "link":
+      return true;
+    case "links":
+    case "navLinks":
+    case "images":
+      return path.split(".").length > 2; // `links.0.label`, `images.0.caption`; not the collection itself
+    default:
+      return false; // image, richtext, list
+  }
+}
+
+const previewOptions = (siteId: string): PreviewOptions => ({ mediaBase: mediaBase(siteId), fontUrl: previewFontUrl });
 
 /** The stored string at a dot path in a section's props (e.g. `primary.label`), or null. */
 function fieldValue(doc: SiteDocument, pageId: string, sectionId: string, path: string): string | null {
@@ -91,14 +124,14 @@ function isEditableTarget(t: EventTarget | null): boolean {
   return asElement(t)?.closest("[contenteditable]") != null;
 }
 
-export default function PreviewFrame({ doc, pageId, device, selectedSectionId, onSelect, onInlineEdit, onAddSection }: Props) {
+export default function PreviewFrame({ siteId, doc, pageId, device, selectedSectionId, onSelect, onInlineEdit, onAddSection }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
 
   // Latest props for the iframe's event listeners, which live as long as the iframe document.
-  const latest = useRef({ doc, pageId, selectedSectionId, onSelect, onInlineEdit });
-  latest.current = { doc, pageId, selectedSectionId, onSelect, onInlineEdit };
+  const latest = useRef({ siteId, doc, pageId, selectedSectionId, onSelect, onInlineEdit });
+  latest.current = { siteId, doc, pageId, selectedSectionId, onSelect, onInlineEdit };
 
   const deviceWidth = DEVICE_WIDTHS[device];
   const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
@@ -135,7 +168,7 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
   const patch = useCallback(() => {
     const d = frameDoc();
     if (!d) return;
-    const parts = renderPreviewParts(latest.current.doc, latest.current.pageId);
+    const parts = renderPreviewParts(latest.current.doc, latest.current.pageId, previewOptions(latest.current.siteId));
     const rendered = renderedRef.current;
     if (parts.css !== rendered.css) {
       const style = d.querySelector("style[data-wf-preview-css]");
@@ -231,9 +264,10 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     if (!iframe) return;
     editingRef.current = null;
     loadedRef.current = false;
-    pendingRef.current = renderPreviewParts(latest.current.doc, pageId);
-    iframe.setAttribute("srcdoc", renderPreviewHtml(latest.current.doc, pageId));
-  }, [pageId]);
+    const opts = previewOptions(siteId);
+    pendingRef.current = renderPreviewParts(latest.current.doc, pageId, opts);
+    iframe.setAttribute("srcdoc", renderPreviewHtml(latest.current.doc, pageId, opts));
+  }, [siteId, pageId]);
 
   useEffect(() => {
     patch();
@@ -258,10 +292,19 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     applyScale();
     renderedRef.current = { css: parts.css, html: new Map(parts.sections.map((s) => [s.id, s.html])) };
 
+    /** The field under `target` that can be edited in place, or null (e.g. an image). */
+    const inlineField = (target: Element | null, section: HTMLElement): HTMLElement | null => {
+      const el = target?.closest<HTMLElement>("[data-wf-field]") ?? null;
+      if (!el || !section.contains(el)) return null;
+      const { doc: current, pageId: page } = latest.current;
+      const field = fieldOf(current, page, section.dataset.wfSection ?? "", el.dataset.wfField ?? "");
+      return isInlineText(el, field, el.dataset.wfField ?? "") ? el : null;
+    };
+
     const startEditing = (el: HTMLElement, sectionId: string, e: MouseEvent) => {
       const path = el.dataset.wfField ?? "";
       const { doc: current, pageId: page } = latest.current;
-      const multiline = isMultilineField(current, page, sectionId, path);
+      const multiline = fieldOf(current, page, sectionId, path)?.kind === "textarea";
       const original = fieldValue(current, page, sectionId, path) ?? readText(el);
       editingRef.current = { el, sectionId, path, multiline, original, changed: false };
       el.setAttribute("contenteditable", "plaintext-only");
@@ -296,8 +339,8 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
         return;
       }
       const id = section.dataset.wfSection ?? "";
-      const field = target?.closest<HTMLElement>("[data-wf-field]") ?? null;
-      if (field && section.contains(field) && id === latest.current.selectedSectionId) {
+      const field = inlineField(target, section);
+      if (field && id === latest.current.selectedSectionId) {
         endEditing();
         startEditing(field, id, e);
         return;

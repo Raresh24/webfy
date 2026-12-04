@@ -173,6 +173,7 @@ export default function SectionsPanel({ doc, selection, apply, select, dialogOpe
               <SortableRow
                 key={s.id}
                 section={s}
+                handleLabel={handleLabel(sections, i)}
                 index={i}
                 count={n}
                 selected={s.id === selection.sectionId}
@@ -200,6 +201,15 @@ export default function SectionsPanel({ doc, selection, apply, select, dialogOpe
   );
 }
 
+/** "Reorder Hero", or "Reorder Hero (2 of 3)" when the page has more than one section of that type. */
+function handleLabel(sections: Section[], index: number): string {
+  const type = sections[index]!.type;
+  const same = sections.filter((s) => s.type === type);
+  const label = `Reorder ${sectionLabel(type)}`;
+  if (same.length < 2) return label;
+  return `${label} (${same.indexOf(sections[index]!) + 1} of ${same.length})`;
+}
+
 /** `CSS.escape` (the global one; `CSS` in this file is dnd-kit's helper). */
 function cssEscape(id: string): string {
   return globalThis.CSS?.escape ? globalThis.CSS.escape(id) : id.replace(/["\\]/g, "\\$&");
@@ -207,6 +217,7 @@ function cssEscape(id: string): string {
 
 type RowProps = {
   section: Section;
+  handleLabel: string;
   index: number;
   count: number;
   selected: boolean;
@@ -216,7 +227,7 @@ type RowProps = {
   onDelete: () => void;
 };
 
-function SortableRow({ section, index, count, selected, onSelect, onMove, onDuplicate, onDelete }: RowProps) {
+function SortableRow({ section, handleLabel, index, count, selected, onSelect, onMove, onDuplicate, onDelete }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: section.id,
   });
@@ -250,7 +261,7 @@ function SortableRow({ section, index, count, selected, onSelect, onMove, onDupl
         data-tooltip-side="top"
         {...attributes}
         {...listeners}
-        aria-label={`Reorder ${label}`}
+        aria-label={handleLabel}
       >
         <GripVertical size={14} aria-hidden="true" />
       </button>

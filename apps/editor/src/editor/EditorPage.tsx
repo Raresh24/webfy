@@ -7,6 +7,7 @@ import { errorMessage } from "../lib/errors";
 import Wordmark from "../components/Wordmark";
 import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
+import { MediaProvider } from "./media/useMedia";
 import PagesPanel from "./panels/PagesPanel";
 import SectionsPanel from "./panels/SectionsPanel";
 import PublishButton from "./PublishButton";
@@ -119,6 +120,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const leavingRef = useRef(false); // a back-click flush is in progress
   const autosave = useAutosave({ siteId: site.id, doc, baseUpdatedAt: site.updatedAt, onUnauthorized: handleUnauthorized });
   const { flush } = autosave;
+  // Only used to word the image-limit message: demo sites have a demo- slug.
+  const [isDemo] = useState(() => site.slug.startsWith("demo-") || wasDemoSession());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,46 +175,57 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   );
 
   return (
-    <div className="editor">
-      <p className="editor__small-screen">The editor works best on a larger screen.</p>
-      <TopBar
-        siteName={doc.name}
-        onBack={onBack}
-        canUndo={editor.canUndo}
-        canRedo={editor.canRedo}
-        onUndo={undo}
-        onRedo={redo}
-        device={device}
-        onDevice={setDevice}
-        status={autosave.status}
-        issues={autosave.issues}
-        slot={<PublishButton siteId={site.id} flush={flush} status={autosave.status} onUnauthorized={handleUnauthorized} isUnauthorized={() => unauthorizedRef.current} />}
-      />
-      <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
-        <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
-        <SectionsPanel
-          doc={doc}
-          selection={selection}
-          apply={apply}
-          select={select}
-          dialogOpen={addOpen}
-          onDialogOpenChange={setAddOpen}
-        />
-      </aside>
-      <main className="editor__canvas" aria-label="Preview">
-        <PreviewFrame
-          doc={doc}
-          pageId={selection.pageId}
+    <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush} saveStatus={autosave.status}>
+      <div className="editor">
+        <p className="editor__small-screen">The editor works best on a larger screen.</p>
+        <TopBar
+          siteName={doc.name}
+          onBack={onBack}
+          canUndo={editor.canUndo}
+          canRedo={editor.canRedo}
+          onUndo={undo}
+          onRedo={redo}
           device={device}
-          selectedSectionId={selection.sectionId}
-          onSelect={onSelectSection}
-          onInlineEdit={onInlineEdit}
-          onAddSection={openAddSection}
+          onDevice={setDevice}
+          status={autosave.status}
+          issues={autosave.issues}
+          slot={
+            <PublishButton
+              siteId={site.id}
+              flush={flush}
+              status={autosave.status}
+              onUnauthorized={handleUnauthorized}
+              isUnauthorized={() => unauthorizedRef.current}
+            />
+          }
         />
-      </main>
-      <aside className="editor__panel editor__panel--right" aria-label="Inspector">
-        <Inspector doc={doc} selection={selection} apply={apply} />
-      </aside>
-    </div>
+        <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
+          <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
+          <SectionsPanel
+            doc={doc}
+            selection={selection}
+            apply={apply}
+            select={select}
+            dialogOpen={addOpen}
+            onDialogOpenChange={setAddOpen}
+          />
+        </aside>
+        <main className="editor__canvas" aria-label="Preview">
+          <PreviewFrame
+            siteId={site.id}
+            doc={doc}
+            pageId={selection.pageId}
+            device={device}
+            selectedSectionId={selection.sectionId}
+            onSelect={onSelectSection}
+            onInlineEdit={onInlineEdit}
+            onAddSection={openAddSection}
+          />
+        </main>
+        <aside className="editor__panel editor__panel--right" aria-label="Inspector">
+          <Inspector doc={doc} selection={selection} apply={apply} />
+        </aside>
+      </div>
+    </MediaProvider>
   );
 }

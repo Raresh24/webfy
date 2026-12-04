@@ -6,7 +6,7 @@ import { buttonHtml, fieldAttr, LinkSchema, linkHtml, rootAttrs, type Link } fro
 
 export const navbarProps = z.object({
   brand: z.string(),
-  links: z.union([z.literal("auto"), z.array(LinkSchema)]),
+  links: z.union([z.literal("auto"), z.array(LinkSchema).max(8)]),
   cta: LinkSchema.optional(),
 });
 export type NavbarProps = z.infer<typeof navbarProps>;

@@ -30,6 +30,7 @@ export function buildDeleteStatements(
     stmts.push(
       db.prepare(`DELETE FROM deploys WHERE site_id IN (SELECT id FROM sites WHERE owner_id IN (${guarded(c)}))`).bind(...c, now),
       db.prepare(`DELETE FROM publish_log WHERE user_id IN (${guarded(c)})`).bind(...c, now),
+      db.prepare(`DELETE FROM media WHERE site_id IN (SELECT id FROM sites WHERE owner_id IN (${guarded(c)}))`).bind(...c, now),
       db.prepare(`DELETE FROM sites WHERE owner_id IN (${guarded(c)})`).bind(...c, now),
       db.prepare(`DELETE FROM sessions WHERE user_id IN (${guarded(c)})`).bind(...c, now),
     );

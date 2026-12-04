@@ -28,8 +28,8 @@ describe("RenderContext", () => {
 });
 
 describe("SECTION_TYPES", () => {
-  it("defines the four section types", () => {
-    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["footer", "hero", "navbar", "text"]);
+  it("defines the section types", () => {
+    expect(Object.keys(SECTION_TYPES).sort()).toEqual(["cards", "cta", "footer", "gallery", "hero", "navbar", "testimonials", "text", "text-image", "video"]);
   });
   for (const def of Object.values(SECTION_TYPES)) {
     it(`${def.type}: defaultProps are valid`, () => {
@@ -78,6 +78,12 @@ describe("starter site", () => {
 });
 
 describe("navbar", () => {
+  it("accepts at most 8 explicit links", () => {
+    const links = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `L${i}`, href: `/p${i}/` }));
+    const schema = SECTION_TYPES.navbar.propsSchema;
+    expect(schema.safeParse({ brand: "b", links: links(8) }).success).toBe(true);
+    expect(schema.safeParse({ brand: "b", links: links(9) }).success).toBe(false);
+  });
   it("escapes the brand href", () => {
     const evil = { ...ctx, hrefFor: () => '/"><x' } as RenderContext;
     const html = renderSection(sec("navbar", "simple", { brand: "b", links: [] }), evil);
@@ -195,7 +201,7 @@ describe("footer", () => {
 
 describe("renderSection errors", () => {
   it("throws unknown_section for an unknown type", () => {
-    for (const type of ["gallery", "toString", "__proto__"]) {
+    for (const type of ["video-reel", "toString", "__proto__"]) {
       try {
         renderSection(sec(type, "x", {}, "abc"), ctx);
         expect.unreachable();
@@ -321,5 +327,15 @@ describe("section background style", () => {
   it("STYLE_CSS defines both classes", () => {
     expect(STYLE_CSS).toContain(".wf-bg-surface{background:var(--color-surface)}");
     expect(STYLE_CSS).toContain(".wf-bg-accent-soft{background:var(--color-accent-soft)}");
+  });
+});
+
+describe("hero image", () => {
+  it("renders srcset for media images and keeps the old shape valid", () => {
+    const id = "c".repeat(24);
+    const html = renderSection(sec("hero", "split", { title: "T", image: { src: `/media/${id}-960.webp`, alt: "A", width: 960, height: 540, widths: [480, 960] } }), ctx);
+    expect(html).toContain("srcset=");
+    expect(html).toContain("wf-hero__img");
+    expect(SECTION_TYPES.hero.propsSchema.safeParse({ title: "T", image: { src: "https://a.test/x.jpg", alt: "A" } }).success).toBe(true);
   });
 });

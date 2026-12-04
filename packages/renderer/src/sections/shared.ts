@@ -10,6 +10,11 @@ export function rootAttrs(type: string, variant: string, extra = ""): string {
   return `class="wf-section wf-${type} wf-${type}--${variant}${extra ? ` ${extra}` : ""}"`;
 }
 
+/** ` {block}__list--1` / `--2` for lists of one or two items, so their grid has no empty columns. */
+export function fewClass(type: string, count: number): string {
+  return count === 1 || count === 2 ? ` wf-${type}__list--${count}` : "";
+}
+
 /** ` data-wf-field="path"` in preview mode (the editor's inline-edit hook), nothing when publishing. */
 export function fieldAttr(ctx: RenderContext, path: string): string {
   return ctx.mode === "preview" ? ` data-wf-field="${escapeAttr(path)}"` : "";

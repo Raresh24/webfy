@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { SECTION_TYPES } from "../src/index";
+import { SECTION_TYPES, fieldAt, type FieldDef } from "../src/index";
 
 describe("section field metadata", () => {
   for (const def of Object.values(SECTION_TYPES)) {
@@ -21,5 +21,34 @@ describe("section field metadata", () => {
     expect(kinds("hero")).toEqual({ eyebrow: "text", title: "text", subtitle: "textarea", primary: "link", secondary: "link", image: "image" });
     expect(kinds("text")).toEqual({ heading: "text", body: "richtext" });
     expect(kinds("footer")).toEqual({ text: "textarea", links: "links" });
+  });
+});
+
+describe("fieldAt", () => {
+  const fields: readonly FieldDef[] = [
+    { key: "title", label: "Title", kind: "text" },
+    { key: "primary", label: "Button", kind: "link" },
+    {
+      key: "items",
+      label: "Items",
+      kind: "list",
+      max: 6,
+      min: 1,
+      itemLabel: "Item",
+      fields: [{ key: "title", label: "Item title", kind: "text" }],
+      newItem: { title: "New" },
+    },
+  ];
+  it("resolves paths", () => {
+    expect(fieldAt(fields, "title")?.kind).toBe("text");
+    expect(fieldAt(fields, "primary.label")?.kind).toBe("link");
+    expect(fieldAt(fields, "items.2.title")).toEqual({ key: "title", label: "Item title", kind: "text" });
+    expect(fieldAt(fields, "nope")).toBeNull();
+    expect(fieldAt(fields, "items.2.nope")).toBeNull();
+  });
+  it("list fields cover their newItem keys", () => {
+    for (const def of Object.values(SECTION_TYPES))
+      for (const f of def.fields)
+        if (f.kind === "list") for (const k of Object.keys(f.newItem)) expect(f.fields.map((x) => x.key)).toContain(k);
   });
 });

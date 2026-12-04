@@ -201,4 +201,23 @@ describe("sites", () => {
     expect((await api(u.cookie, "GET", `/sites/${site.id}`)).status).toBe(404);
     expect((await api(u.cookie, "DELETE", `/sites/${site.id}`)).status).toBe(404);
   });
+
+  it("DELETE removes the site's media rows and files", async () => {
+    const u = await realUser();
+    const { site } = (await (await api(u.cookie, "POST", "/sites", { name: "M", slug: "delete-media" })).json()) as { site: Site };
+    const fd = new FormData();
+    fd.set("width", "480");
+    fd.set("height", "300");
+    const bytes = new Uint8Array(64);
+    bytes.set([0xff, 0xd8, 0xff, 0xe0]);
+    fd.append("w480", new File([bytes], "a.jpg"));
+    const up = await call(`/sites/${site.id}/media`, { method: "POST", headers: { cookie: u.cookie }, body: fd });
+    expect(up.status).toBe(201);
+    const count = () =>
+      env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE site_id = ?").bind(site.id).first<{ n: number }>();
+    expect((await count())!.n).toBe(1);
+    expect((await api(u.cookie, "DELETE", `/sites/${site.id}`)).status).toBe(204);
+    expect((await count())!.n).toBe(0);
+    expect((await env.SITES.list({ prefix: `sites/${site.id}/` })).objects).toEqual([]);
+  });
 });

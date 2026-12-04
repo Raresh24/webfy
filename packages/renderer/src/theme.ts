@@ -99,10 +99,11 @@ export interface FontPair {
   headingScale: number;
 }
 
+// Each stack starts with the self-hosted variable family (see fonts.ts); the system stack after it is the fallback.
 const SANS =
-  'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif';
-const MONO = 'ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace';
+  '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const SERIF = '"Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif';
+const MONO = '"JetBrains Mono Variable", ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
 export const FONT_PAIRS = {
   inter: { heading: SANS, body: SANS, headingWeight: 700, headingTracking: "-0.032em", headingScale: 1 },
@@ -127,10 +128,15 @@ function pick<T extends object>(table: T, key: string, fallback: keyof T): T[key
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key as keyof T] : table[fallback];
 }
 
+/** The font pair for a theme's `fontPair`; unknown names fall back to `inter`. */
+export function fontPairOf(name: string): FontPair {
+  return pick(FONT_PAIRS, name, "inter");
+}
+
 /** CSS custom properties for a theme. Unknown palettes/font pairs fall back to `neutral`/`inter`. */
 export function themeCss(theme: Theme): string {
   const p: Palette = pick(PALETTES, theme.palette, "neutral");
-  const f: FontPair = pick(FONT_PAIRS, theme.fontPair, "inter");
+  const f: FontPair = fontPairOf(theme.fontPair);
   const r = RADII[theme.radius] ?? RADII.md;
   const s = SPACING[theme.spacing] ?? SPACING.normal;
   const vars: [string, string | number][] = [

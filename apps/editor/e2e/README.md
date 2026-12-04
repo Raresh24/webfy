@@ -29,16 +29,17 @@ The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Tur
 7. Switch the palette to Midnight.
 8. Switch the preview to phone (375 px).
 9. Publish and see the live URL.
+10. Add a Gallery section, upload three generated 1200 x 800 PNGs through the media library (the mock API stores the resized variants and serves them under `/media/`), check that the preview shows an `<img>` from `/media/` and that the inspector shows thumbnails, fill alt text and captions, and pick a library image for the hero.
 
 It also checks that the preview iframe is sandboxed without `allow-scripts` and that the page logs no console errors.
 
 ## It mocks the API
 
-Every request to `http://api.test` is answered inside the browser by an in-memory site (`FakeApi` in `editor_smoke.py`). No API, database or network is needed, and nothing real is published.
+Every request to `http://api.test` (sites, publishing and the media library, including multipart uploads and the `/media/` files) is answered inside the browser by an in-memory site (`FakeApi` in `editor_smoke.py`). No API, database or network is needed, and nothing real is published.
 
 ## Screenshot
 
-A passing run rewrites `docs/images/editor.png` (1440 x 900, desktop, hero selected), which the root README shows. Commit the new image when the editor's look changes.
+A passing run rewrites `docs/images/editor.png` (1440 x 900, desktop, gallery selected), which the root README shows. Commit the new image when the editor's look changes.
 
 ## Not covered
 

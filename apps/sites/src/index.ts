@@ -1,9 +1,9 @@
-import { RESERVED_SLUGS } from "@webfy/schema";
+import { MEDIA_FILE_RE, RESERVED_SLUGS } from "@webfy/schema";
 import type { Env } from "./env";
 
 
 const CSP =
-  "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; img-src 'self' https: data:; font-src 'self'; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'self'";
 
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -12,6 +12,10 @@ const TYPES: Record<string, string> = {
   svg: "image/svg+xml",
   png: "image/png",
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  avif: "image/avif",
+  woff2: "font/woff2",
   webp: "image/webp",
   ico: "image/x-icon",
   txt: "text/plain; charset=utf-8",
@@ -47,6 +51,8 @@ function contentType(key: string, obj: R2Object): string {
   return TYPES[ext] ?? "application/octet-stream";
 }
 
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
 function deployHeaders(path: string, isDemo: boolean): Headers {
   const h = new Headers();
   h.set("Content-Security-Policy", CSP);
@@ -54,8 +60,8 @@ function deployHeaders(path: string, isDemo: boolean): Headers {
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set(
     "Cache-Control",
-    path.startsWith("assets/")
-      ? "public, max-age=31536000, immutable"
+    path.startsWith("assets/") || path.startsWith("media/")
+      ? IMMUTABLE
       : "public, max-age=0, must-revalidate",
   );
   if (isDemo) h.set("X-Robots-Tag", "noindex");
@@ -104,7 +110,7 @@ export default {
     const needsSlash = !trailing && segments.length > 0 && !last.includes(".");
     // Redirect targets are absolute same-origin URLs built from re-encoded
     // segments, so a leading "//" can never become a protocol-relative URL.
-    const redirect = () =>
+    const redirect = (forceSlash = false) =>
       new Response(null, {
         status: 301,
         headers: {
@@ -112,7 +118,7 @@ export default {
             url.origin +
             "/" +
             segments.map(encodeURIComponent).join("/") +
-            (segments.length > 0 && (trailing || needsSlash) ? "/" : "") +
+            (segments.length > 0 && (trailing || needsSlash || forceSlash) ? "/" : "") +
             url.search,
         },
       });
@@ -132,7 +138,20 @@ export default {
     const isHead = request.method === "HEAD";
     // HEAD only needs metadata: head() never opens a body stream.
     const load = (k: string): Promise<R2Object | R2ObjectBody | null> => (isHead ? env.SITES.head(k) : env.SITES.get(k));
-    let obj = path === "404.html" ? null : await load(key);
+    // Media lives outside deploys; any /media/... path that is not a valid
+    // file name falls through to the 404 page.
+    let obj: R2Object | R2ObjectBody | null = null;
+    if (segments[0] === "media") {
+      if (!trailing && segments.length === 2 && MEDIA_FILE_RE.test(last)) {
+        key = `sites/${site.id}/media/${last}`;
+        obj = await load(key);
+      }
+    } else if (path !== "404.html") {
+      obj = await load(key);
+      if (!obj && !trailing && last.includes(".") && (await env.SITES.head(`${key}/index.html`))) {
+        return redirect(true);
+      }
+    }
     if (!obj) {
       status = 404;
       path = "404.html";
@@ -146,7 +165,7 @@ export default {
       }
     }
 
-    const headers = deployHeaders(path, isDemo);
+    const headers = deployHeaders(status === 200 && segments[0] === "media" ? "media/" : path, isDemo);
     headers.set("Content-Type", contentType(key, obj));
     headers.set("ETag", obj.httpEtag);
 

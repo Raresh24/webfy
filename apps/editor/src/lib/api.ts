@@ -1,4 +1,5 @@
-import type { SiteDocument } from "@webfy/schema";
+import type { MediaExt, SiteDocument } from "@webfy/schema";
+import type { PreparedImage } from "./images";
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
@@ -41,6 +42,17 @@ export interface Deploy {
   active: boolean;
 }
 
+export interface MediaItem {
+  id: string;
+  ext: MediaExt;
+  width: number;
+  height: number;
+  widths: number[];
+  bytes: number;
+  createdAt: number;
+  src: string;
+}
+
 async function request<T>(
   path: string,
   method: string,
@@ -51,8 +63,9 @@ async function request<T>(
     method,
     credentials: "include",
     ...(opts?.keepalive ? { keepalive: true } : {}),
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // FormData: no Content-Type, so the browser sets the multipart boundary.
+    headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
   if (!res.ok) {
     let code = "unknown";
@@ -74,6 +87,25 @@ async function request<T>(
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+export const mediaBase = (siteId: string): string => `${API_URL}/media/${siteId}`;
+
+export async function uploadMedia(siteId: string, img: PreparedImage): Promise<MediaItem> {
+  const form = new FormData();
+  form.append("width", String(img.width));
+  form.append("height", String(img.height));
+  for (const v of img.variants) form.append(`w${v.width}`, v.blob, `w${v.width}.${img.ext}`);
+  const { media } = await request<{ media: MediaItem }>(`/sites/${encodeURIComponent(siteId)}/media`, "POST", form);
+  return media;
+}
+
+export async function listMedia(siteId: string): Promise<MediaItem[]> {
+  const { media } = await request<{ media: MediaItem[] }>(`/sites/${encodeURIComponent(siteId)}/media`, "GET");
+  return media;
+}
+
+export const deleteMedia = (siteId: string, mediaId: string): Promise<void> =>
+  request<void>(`/sites/${encodeURIComponent(siteId)}/media/${encodeURIComponent(mediaId)}`, "DELETE");
 
 export const api = {
   register: (email: string, password: string, inviteCode: string) =>

@@ -12,4 +12,13 @@ Short version: `pnpm install`, copy `apps/api/.dev.vars.example` to `apps/api/.d
 
 The editor shows your site as it will be published, in a live preview you can switch between desktop, tablet and phone widths. Click a section to select it, then edit its text right in the preview or use the inspector on the right for buttons, links, variants, backgrounds, and the site's colours, fonts and corners. The left panel holds your pages and sections: add, duplicate or delete them, and drag sections into a new order. Every change is undoable, saves automatically (and flushes when you leave), and a site with a problem is never saved half-broken. **Publish** saves, then puts the site live on its subdomain.
 
-The browser smoke test that produces this screenshot is described in [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+### Sections and media
+
+- **Image uploads.** Drop JPEG, PNG, WebP, AVIF or GIF files into the media library (up to 15 MB each). The browser resizes them into several sizes and stores them for you; published pages pick the right size for each screen.
+- **Sections.** Navigation bar, hero, text, text with image, cards, testimonials, gallery, video, call to action and footer, each with a few variants.
+- **Galleries.** Grid, masonry or carousel, with captions and a lightbox. Without JavaScript every picture is still a plain link to the full-size file.
+- **Video.** Paste a YouTube or Vimeo link; the page embeds it privacy-friendly (no cookies until played).
+- **Self-hosted fonts.** Inter, Source Serif 4 and JetBrains Mono are served from the site's own address, so there are no calls to Google Fonts. Only the fonts a site uses are included.
+- **Limits.** 20 images for a demo site, 500 per real site.
+
+The screenshot shows a gallery with uploaded images, and the browser smoke test that produces it is described in [apps/editor/e2e/README.md](apps/editor/e2e/README.md).

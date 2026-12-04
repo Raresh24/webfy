@@ -6,8 +6,12 @@ the first failed check. It also writes docs/images/editor.png for the README.
 
 Run it with `pnpm --filter editor e2e` (builds first). See e2e/README.md.
 """
+import base64
 import copy
+import email.parser
+import email.policy
 import functools
+import hashlib
 import http.server
 import json
 import os
@@ -100,6 +104,8 @@ class FakeApi:
         self.updated_at = int(time.time() * 1000)
         self.puts = 0
         self.publishes = 0
+        self.media = []  # library items, newest first
+        self.files = {}  # file name -> bytes, as the media host serves them
 
     def install(self, page):
         page.route(API + "/**", self.handle)
@@ -133,7 +139,42 @@ class FakeApi:
             self.publishes += 1
             deploy = {"id": "d1", "createdAt": int(time.time() * 1000), "fileCount": 4, "bytes": 2048, "active": True}
             return reply(200, {"deploy": deploy, "url": LIVE_URL})
+        if path == "/sites/s1/media" and req.method == "GET":
+            return reply(200, {"media": self.media})
+        if path == "/sites/s1/media" and req.method == "POST":
+            return reply(201, {"media": self.store_upload(req.headers["content-type"], req.post_data_buffer)})
+        if path.startswith("/media/s1/") and req.method == "GET":
+            name = path[len("/media/s1/"):]
+            if name in self.files:
+                ext = name.rsplit(".", 1)[1]
+                ctype = {"webp": "image/webp", "jpg": "image/jpeg", "gif": "image/gif"}[ext]
+                return route.fulfill(status=200, headers={"Content-Type": ctype, "Access-Control-Allow-Origin": "*"}, body=self.files[name])
         return reply(404, {"error": "not_found"})
+
+    def store_upload(self, content_type, body):
+        """Parses the multipart upload like the real API: fields width, height and files w{width}."""
+        msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+            b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + body)
+        fields, variants = {}, {}
+        for part in msg.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            data = part.get_payload(decode=True)
+            if re.fullmatch(r"w[0-9]+", name):
+                variants[int(name[1:])] = (data, part.get_filename().rsplit(".", 1)[1])
+            else:
+                fields[name] = data.decode()
+        widths = sorted(variants)
+        largest, ext = variants[widths[-1]]
+        media_id = hashlib.sha256(largest).hexdigest()[:24]
+        for w in widths:
+            self.files[f"{media_id}-{w}.{ext}"] = variants[w][0]
+        item = {
+            "id": media_id, "ext": ext, "width": int(fields["width"]), "height": int(fields["height"]), "widths": widths,
+            "bytes": sum(len(d) for d, _ in variants.values()), "createdAt": int(time.time() * 1000),
+            "src": f"/media/{media_id}-{widths[-1]}.{ext}",
+        }
+        self.media.insert(0, item)
+        return item
 
     # helpers over the saved document
     def home_ids(self):
@@ -141,6 +182,44 @@ class FakeApi:
 
     def hero(self):
         return next(s for s in self.doc["pages"][0]["sections"] if s["id"] == "s-hero")
+
+    def section_of_type(self, type):
+        return next((s for s in self.doc["pages"][0]["sections"] if s["type"] == type), None)
+
+
+# ---------------------------------------------------------------- generated test images
+# Painted in the browser's canvas (no image files in the repo): soft landscapes, so the README
+# screenshot reads like a real gallery. Returns a PNG data URL.
+PAINT_JS = """([w, h, sky, sun, hills]) => {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  sky.forEach((col, i) => grad.addColorStop(i / (sky.length - 1), col));
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  g.fillStyle = sun; g.beginPath(); g.arc(w * 0.68, h * 0.42, h * 0.13, 0, Math.PI * 2); g.fill();
+  hills.forEach((col, i) => {
+    const base = h * (0.55 + i * 0.13), amp = h * (0.06 - i * 0.012), f = 1.6 + i * 0.9, ph = i * 1.7;
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, base - amp * Math.sin((x / w) * Math.PI * f + ph) - amp * 0.4 * Math.sin((x / w) * Math.PI * f * 3.1));
+    g.lineTo(w, h); g.closePath(); g.fill();
+  });
+  return c.toDataURL("image/png");
+}"""
+PICTURES = [
+    ("morning-light.png", ["#f9d7b5", "#f4a98a", "#e07a6b"], "#fff3d6", ["#b65a5f", "#7d3f55", "#40253f"]),
+    ("harbour-dusk.png", ["#2b3a67", "#6b5b95", "#f2a07b"], "#ffd29d", ["#3e4a7a", "#28305a", "#151a36"]),
+    ("orchard-noon.png", ["#bfe3f2", "#e3f1e6", "#f6efd9"], "#fffaf0", ["#9cc49a", "#5f9466", "#2f5d45"]),
+]
+
+
+def paint_pngs(page):
+    """Three generated 1200 x 800 PNGs as Playwright file payloads."""
+    files = []
+    for name, sky, sun, hills in PICTURES:
+        data_url = page.evaluate(PAINT_JS, [1200, 800, sky, sun, hills])
+        files.append({"name": name, "mimeType": "image/png", "buffer": base64.b64decode(data_url.split(",", 1)[1])})
+    return files
 
 
 # ---------------------------------------------------------------- tiny test harness
@@ -280,24 +359,84 @@ def run(base, fake):
             check("9. publishing happened once", fake.publishes == 1, str(fake.publishes))
             check("9. everything was saved before publishing", fake.doc["theme"]["palette"] == "midnight" and len(fake.doc["pages"]) == 3)
 
-            # The README screenshot: desktop, home page, hero selected.
+            # Back to the home page on desktop; tidy the demo edits so the screenshot shows a finished-looking site.
             page.keyboard.press("Escape")
             page.get_by_role("button", name=re.compile(r"^Home\b")).click()
             page.get_by_role("button", name="Desktop").click()
             frame.locator('[data-wf-section="s-hero"]').wait_for()
-            hero = frame.locator('[data-wf-section="s-hero"]')
-            box = hero.bounding_box()
-            page.mouse.click(box["x"] + 12, box["y"] + 12)
-            page.wait_for_function("document.querySelector('iframe[title=\"Site preview\"]').contentDocument.querySelector('[data-wf-selected]')")
-            # Tidy the demo edits so the image shows a finished-looking site.
             page.locator(f'.srows > li[data-section-id="{new_id}"] .srow__main').focus()
             page.keyboard.press("Delete")
             wait_until(page, lambda: new_id not in fake.home_ids())
             page.get_by_role("button", name=re.compile(r"^Hero\b")).click()
             inspector.get_by_role("textbox", name="Title", exact=True).fill(HERO_TITLE)
             wait_until(page, lambda: fake.hero()["props"]["title"] == HERO_TITLE)
+
+            # 10. add a Gallery after the hero and fill it with uploaded images
+            page.get_by_role("button", name="Add section").click()
+            page.get_by_role("dialog", name="Add a section").get_by_role("button", name="Gallery").first.click()
+            check("10. the gallery is saved", wait_until(page, lambda: fake.section_of_type("gallery") is not None))
+            gallery_id = fake.section_of_type("gallery")["id"]
+            check("10. it sits right after the hero", fake.home_ids().index(gallery_id) == fake.home_ids().index("s-hero") + 1, str(fake.home_ids()))
+            inspector.get_by_role("textbox", name="Heading", exact=True).fill("Fresh from the oven")
+            inspector.get_by_role("textbox", name="Intro", exact=True).fill("Mornings, evenings and the orchard down the lane.")
+            inspector.get_by_role("button", name=re.compile(r"^Add images")).click()
+            library = page.get_by_role("dialog", name="Media library")
+            library.wait_for()
+            library.get_by_label("Upload images").set_input_files(paint_pngs(page))
+            add = library.get_by_role("button", name="Add 3 images")
+            add.wait_for(timeout=15000)
+            check("10. three images are uploaded", len(fake.media) == 3, str(len(fake.media)))
+            check("10. each upload is a set of resized variants", all(m["width"] == 1200 and m["widths"][-1] == 1200 and len(m["widths"]) > 1 for m in fake.media),
+                  json.dumps(fake.media))
+            add.click()
+            images = lambda: (fake.section_of_type("gallery") or {}).get("props", {}).get("images", [])
+            check("10. the gallery's images are saved", wait_until(page, lambda: len(images()) == 3), str(images()))
+            check("10. they point at /media/ files", all(re.fullmatch(r"/media/[a-f0-9]{24}-1200\.(webp|jpg)", i["src"]) for i in images()), str(images()))
+            preview_img = frame.locator(f'[data-wf-section="{gallery_id}"] img').first
+            preview_img.wait_for()
+            src = preview_img.get_attribute("src") or ""
+            check("10. the preview shows the uploaded image", "/media/" in src, src)
+            page.wait_for_function(
+                f"""[...document.querySelector('iframe[title="Site preview"]').contentDocument
+                    .querySelectorAll('[data-wf-section="{gallery_id}"] img')].every(i => i.complete && i.naturalWidth > 0)""")
+            thumbs = inspector.locator(".img-row__thumb img")
+            check("10. the inspector shows a thumbnail per image", thumbs.count() == 3, str(thumbs.count()))
+            page.wait_for_function("[...document.querySelectorAll('.img-row__thumb img')].every(i => i.complete && i.naturalWidth > 0)")
+            check("10. the thumbnail loads from the media host", "/media/s1/" in (thumbs.first.get_attribute("src") or ""))
+
+            # Alt text and captions, then the same library from the hero's single-image field.
+            words = [("Green hills under a pale noon sun", "The orchard at noon"),
+                     ("Violet hills at dusk below a low sun", "Harbour at dusk"),
+                     ("Rose-coloured hills in the morning light", "Morning light")]
+            for i, (alt, caption) in enumerate(words):
+                row = inspector.locator(".img-row").nth(i)
+                row.get_by_label("Alt text").fill(alt)
+                row.get_by_label("Caption").fill(caption)
+            check("10. alt text and captions are saved", wait_until(page, lambda: [i.get("caption") for i in images()] == [c for _, c in words]),
+                  str(images()))
+            page.get_by_role("button", name=re.compile(r"^Hero\b")).click()
+            inspector.get_by_role("button", name="Choose image").click()
+            library.wait_for()
+            library.get_by_role("button", name=re.compile(r"^Image 2,")).click()
+            library.get_by_role("button", name="Use image").click()
+            hero_image = lambda: fake.hero()["props"].get("image") or {}
+            check("10. the hero image is picked from the library", wait_until(page, lambda: hero_image().get("src", "").startswith("/media/")),
+                  str(hero_image()))
+            inspector.get_by_label("Alt text").fill("Violet hills at dusk below a low sun")
+            frame.locator('[data-wf-section="s-hero"] img').wait_for()
+            page.get_by_role("button", name=re.compile(r"^Gallery\b")).click()
+            frame.locator(f'[data-wf-section="{gallery_id}"][data-wf-selected]').wait_for()
+            page.wait_for_function(
+                """[...document.querySelector('iframe[title="Site preview"]').contentDocument.images].every(i => i.complete && i.naturalWidth > 0)""")
+
+            check("10. everything is saved", wait_until(page, lambda: hero_image().get("alt", "").startswith("Violet")), str(hero_image()))
+            page.get_by_text("Saved", exact=True).wait_for()
+
+            # The README screenshot: desktop, gallery selected, scrolled to show the hero's headline above it.
+            preview.element_handle().content_frame().evaluate(
+                "() => scrollTo(0, document.querySelector('[data-wf-section=\"s-hero\"] .wf-hero__eyebrow').getBoundingClientRect().top + scrollY - 16)")
             page.mouse.move(720, 4)
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(400)
             image = page.screenshot()
 
             check("no console errors", not console_errors, "; ".join(console_errors))

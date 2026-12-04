@@ -2,15 +2,27 @@ import type { Section } from "@webfy/schema";
 import { sectionBackground } from "../style";
 import { RenderError, type RenderContext, type SectionDefinition } from "../types";
 import { escapeAttr } from "../escape";
+import { cards, type CardsProps } from "./cards";
+import { cta, type CtaProps } from "./cta";
 import { footer, type FooterProps } from "./footer";
+import { gallery, type GalleryProps } from "./gallery";
 import { hero, type HeroProps } from "./hero";
 import { navbar, type NavbarProps } from "./navbar";
+import { testimonials, type TestimonialsProps } from "./testimonials";
 import { text, type TextProps } from "./text";
+import { video, type VideoProps } from "./video";
+import { textImage, type TextImageProps } from "./text-image";
 
 export interface SectionPropsMap {
   navbar: NavbarProps;
   hero: HeroProps;
   text: TextProps;
+  "text-image": TextImageProps;
+  cards: CardsProps;
+  testimonials: TestimonialsProps;
+  cta: CtaProps;
+  gallery: GalleryProps;
+  video: VideoProps;
   footer: FooterProps;
 }
 export type SectionType = keyof SectionPropsMap;
@@ -20,6 +32,12 @@ export const SECTION_TYPES: { readonly [K in SectionType]: SectionDefinition<Pro
   navbar,
   hero,
   text,
+  "text-image": textImage,
+  cards,
+  testimonials,
+  cta,
+  gallery,
+  video,
   footer,
 };
 
@@ -58,6 +76,18 @@ export function renderSection(section: Section, ctx: RenderContext): string {
       return renderWith(SECTION_TYPES.hero, section, ctx);
     case "text":
       return renderWith(SECTION_TYPES.text, section, ctx);
+    case "text-image":
+      return renderWith(SECTION_TYPES["text-image"], section, ctx);
+    case "cards":
+      return renderWith(SECTION_TYPES.cards, section, ctx);
+    case "testimonials":
+      return renderWith(SECTION_TYPES.testimonials, section, ctx);
+    case "cta":
+      return renderWith(SECTION_TYPES.cta, section, ctx);
+    case "gallery":
+      return renderWith(SECTION_TYPES.gallery, section, ctx);
+    case "video":
+      return renderWith(SECTION_TYPES.video, section, ctx);
     case "footer":
       return renderWith(SECTION_TYPES.footer, section, ctx);
   }
