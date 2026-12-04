@@ -9,6 +9,7 @@ import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
 import PagesPanel from "./panels/PagesPanel";
 import SectionsPanel from "./panels/SectionsPanel";
+import PublishButton from "./PublishButton";
 import TopBar from "./TopBar";
 import { updateSectionProp } from "./ops";
 import { useAutosave } from "./useAutosave";
@@ -184,6 +185,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         onDevice={setDevice}
         status={autosave.status}
         issues={autosave.issues}
+        slot={<PublishButton siteId={site.id} flush={flush} status={autosave.status} onUnauthorized={handleUnauthorized} />}
       />
       <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
         <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />

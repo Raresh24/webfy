@@ -1,0 +1,48 @@
+# Editor smoke test
+
+A browser test that drives the real editor UI in headless Chromium. It is not part of `pnpm test` because it needs a browser.
+
+## Run it
+
+One-time setup (Python 3 is already on macOS and most Linux systems):
+
+```sh
+pip install playwright
+python3 -m playwright install chromium
+```
+
+Then, from the repo root:
+
+```sh
+pnpm --filter editor e2e
+```
+
+The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Turnstile key, serves `apps/editor/dist` on a free local port, runs the test, and exits non-zero if anything fails. It takes about 20 seconds.
+
+If Python can't find Playwright (the script runs with `python3 -I`, which ignores per-user installs from `pip install --user`), install it in a virtual environment and activate that first.
+
+## What it covers
+
+1. Open the editor on a site.
+2. Select the hero and edit its title inline; the autosave PUT arrives.
+3. Add a Text section.
+4. Drag it above the hero.
+5. Undo, then redo.
+6. Add the page "Contact" and see it in the preview's navbar.
+7. Switch the palette to Midnight.
+8. Switch the preview to phone (375 px).
+9. Publish and see the live URL.
+
+It also checks that the preview iframe is sandboxed without `allow-scripts` and that the page logs no console errors.
+
+## It mocks the API
+
+Every request to `http://api.test` is answered inside the browser by an in-memory site (`FakeApi` in `editor_smoke.py`). No API, database or network is needed, and nothing real is published.
+
+## Screenshot
+
+A passing run rewrites `docs/images/editor.png` (1440 x 900, desktop, hero selected), which the root README shows. Commit the new image when the editor's look changes.
+
+## Not covered
+
+Chromium only. WebKit (Safari) is not tested here; see `docs/superpowers/notes/carryover.md`.

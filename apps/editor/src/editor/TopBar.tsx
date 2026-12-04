@@ -21,7 +21,7 @@ type Props = {
   onDevice: (d: Device) => void;
   status: Status;
   issues: SaveIssue[];
-  /** Task 9's Publish button. */
+  /** The Publish button. */
   slot?: ReactNode;
 };
 
