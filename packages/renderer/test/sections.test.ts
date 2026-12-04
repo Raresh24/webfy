@@ -323,3 +323,13 @@ describe("section background style", () => {
     expect(STYLE_CSS).toContain(".wf-bg-accent-soft{background:var(--color-accent-soft)}");
   });
 });
+
+describe("hero image", () => {
+  it("renders srcset for media images and keeps the old shape valid", () => {
+    const id = "c".repeat(24);
+    const html = renderSection(sec("hero", "split", { title: "T", image: { src: `/media/${id}-960.webp`, alt: "A", width: 960, height: 540, widths: [480, 960] } }), ctx);
+    expect(html).toContain("srcset=");
+    expect(html).toContain("wf-hero__img");
+    expect(SECTION_TYPES.hero.propsSchema.safeParse({ title: "T", image: { src: "https://a.test/x.jpg", alt: "A" } }).success).toBe(true);
+  });
+});

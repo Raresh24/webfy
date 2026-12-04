@@ -59,6 +59,9 @@ function Field({ field, ...rest }: { field: FieldDef; value: unknown; set: SetPr
       return <NavLinksField field={field} {...rest} />;
     case "image":
       return <ImageField field={field} {...rest} />;
+    default:
+      // "images" and "list" fields get their editors in a later task.
+      return null;
   }
 }
 

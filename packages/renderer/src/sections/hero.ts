@@ -1,6 +1,7 @@
 import { HERO_CSS } from "../css";
 import { z } from "zod";
-import { escapeAttr, escapeHtml, safeUrl } from "../escape";
+import { escapeHtml } from "../escape";
+import { ImageSchema, imageHtml } from "../image";
 import type { SectionDefinition } from "../types";
 import { buttonHtml, fieldAttr, LinkSchema, rootAttrs } from "./shared";
 
@@ -10,7 +11,7 @@ export const heroProps = z.object({
   subtitle: z.string().optional(),
   primary: LinkSchema.optional(),
   secondary: LinkSchema.optional(),
-  image: z.object({ src: z.string(), alt: z.string() }).optional(),
+  image: ImageSchema.optional(),
 });
 export type HeroProps = z.infer<typeof heroProps>;
 
@@ -45,11 +46,12 @@ export const hero: SectionDefinition<HeroProps> = {
   },
   propsSchema: heroProps,
   render(props, variant, ctx) {
-    const src = props.image ? safeUrl(props.image.src) : "#";
-    const img =
-      props.image && src !== "#"
-        ? `<img class="wf-hero__img" src="${escapeAttr(src)}" alt="${escapeAttr(props.image.alt)}" decoding="async">`
-        : "";
+    const img = imageHtml(props.image, ctx, {
+      cls: "wf-hero__img",
+      sizes: "(min-width: 900px) 50vw, 100vw",
+      eager: true,
+      fieldPath: "image",
+    });
     const eyebrow = props.eyebrow?.trim() ? `<p class="wf-eyebrow wf-hero__eyebrow"${fieldAttr(ctx, "eyebrow")}>${escapeHtml(props.eyebrow)}</p>` : "";
     const subtitle = props.subtitle?.trim() ? `<p class="wf-hero__subtitle"${fieldAttr(ctx, "subtitle")}>${escapeHtml(props.subtitle)}</p>` : "";
     const buttons = buttonHtml(props.primary, "primary", "", fieldAttr(ctx, "primary.label")) +
