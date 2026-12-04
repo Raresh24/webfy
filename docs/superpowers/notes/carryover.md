@@ -68,13 +68,22 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Smoke test is Chromium only and not in CI.** `pnpm --filter editor e2e` needs Playwright for Python and a browser; wire it into CI when a runner with browsers exists.
 - **Not tested:** touch devices and screen readers (the editor is desktop-first; under 900 px it only shows a notice).
 
-### Plan 4 (media)
-- Images get their own URL allow-list: `https:` and `/media/` only.
-- Media lives at `sites/{siteId}/media/{hash}.{ext}`, outside `deploys/`.
-- Lowercase file names.
-- Add gif, avif and woff2 content types.
-- Handle dotted directory names.
-- Fonts are self-hosted.
+### Done in Plan 4 (media)
+- Images have their own URL allow-list: `https:` and `/media/` only.
+- Media lives at `sites/{siteId}/media/{hash}.{ext}`, outside `deploys/`, with lowercase file names; gif, avif and woff2 content types and dotted directory names are handled.
+- Fonts are self-hosted (Inter, Source Serif 4, JetBrains Mono), only the faces a theme uses are published.
+- Image uploads replaced the image URL field in the inspector.
+- Plan 3 polish backlog, done: `[data-wf-field]:empty` min-height in `PREVIEW_CSS`; numbered drag-handle labels ("Reorder Hero (1 of 2)"); save-status live region narrowed to a visually hidden text span; no auth redirect after unmount; `slugifyPage` folds ß, ø and ł; navbar links capped at 8. Test debt: `HTTPException` mapping, Register clearing the demo flag, `navLinks` over 8, `replaceSectionProps` immutability.
+- Media polish, done: lightbox focuses Close, closes on outside clicks, clears the old image; carousel honours reduced motion; video titles are trimmed; one- and two-item card and testimonial grids leave no empty columns; the media library catches drops anywhere in the dialog; delete flushes autosave first; GIF uploads take exactly one file; demo detection uses the `demo-` slug.
+
+### From Plan 4 (open)
+- **Safari check of uploads.** Test the media library in Safari: canvas resizing, WebP encoding and the JPEG fallback (browsers that cannot encode WebP return PNG, which triggers the JPEG fallback), AVIF decoding, drag and drop, and the lightbox `<dialog>`. Only Chromium was tested.
+- **Firefox downscale quality.** Canvas downscaling in Firefox can look softer for large reductions (for example 24 MP to 480 px). Look at real photos; step the resize down in halves if needed.
+- **Atomic quotas.** The image quota check and the insert are separate statements, so parallel uploads can overshoot by a few. Make it one conditional INSERT (same family as the Plan 5 atomic rate limit).
+- **Delete races.** Delete checks the saved document, so a picture added in an unsaved edit can be deleted (the editor flushes autosave first, but another tab or a publish in between is not covered). Images referenced only by older deploys can break on a rollback; the delete dialog says so.
+- **Vimeo unlisted links.** Unlisted videos need the `?h=` hash, which the embed URL does not carry yet; those links do not play.
+- **Embeds and consent.** YouTube and Vimeo load inside the visitor's browser on first view with no consent step. Revisit if a cookie banner is ever added.
+- **Smoke test.** The upload flow runs against a mock API, so the real multipart limits and R2 are covered only by the API tests. A run against `wrangler dev` would close that gap.
 
 ### Plan 5 (forms and hardening)
 - Forms are handled on the site's own origin in the sites worker (`POST /_webfy/forms`), not cross-origin to the API. The CSP's `form-action 'self'` and `connect-src` would block a cross-origin post.

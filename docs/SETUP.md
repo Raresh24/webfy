@@ -59,7 +59,7 @@ Nothing is printed. That is normal. The admin password for local use is `dev-adm
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state
 ```
-The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 2 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with the migration files and a green check mark.
+The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 3 migration(s). Ok to proceed?". Type `y` and press Enter. You should see a table with the migration files and a green check mark.
 
 ### 6. Start everything
 
@@ -128,7 +128,7 @@ If Wrangler asks to add the database to your config automatically, say **no**.
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 ```
-Type `y` when asked. You should see `0001_init.sql` and `0002_deploys.sql` with green check marks. (If you set things up with Plan 1 earlier and only `0002_deploys.sql` is new, see "Upgrading from Plan 1" below.)
+Type `y` when asked. You should see `0001_init.sql`, `0002_deploys.sql` and `0003_media.sql` with green check marks. (If you set things up earlier and only the newer files are new, see "Upgrading from Plan 1" and "Upgrading from Plan 3" below.)
 
 ### 4b. Create the file storage for published sites
 
@@ -243,6 +243,27 @@ Do this if you already ran Webfy from the Plan 1 code and now pull Plan 2.
 4. Deploy the sites Worker (Part 2, step 9b).
 
 **Local.** The commands in Part 1 now store the local database in `.wrangler/state` at the project root (`--persist-to ../../.wrangler/state`) so the API and the sites server share it. That is a new, **empty** database, so your old local accounts and sites are not in it. Run the migration step again (Part 1, step 5), start `pnpm dev`, create a new invite (Part 1, step 7) and register again.
+
+---
+
+## Upgrading from Plan 3
+
+Do this if you already ran Webfy from the Plan 3 code and now pull Plan 4 (image uploads, new sections, self-hosted fonts). Plan 4 adds one migration, `0003_media.sql`, which creates the table behind the media library.
+
+**Production.** Order matters:
+1. Apply the new migration **first**:
+   ```
+   pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+   ```
+   It lists `0003_media.sql`. Type `y`.
+2. **Only then** deploy the API (Part 2, step 7). If you deploy the API before the migration, opening the media library returns a 500 error because the new code reads a table that does not exist yet.
+3. Deploy the sites Worker (Part 2, step 9b) and the editor.
+
+Uploaded images are stored in the same R2 bucket as published sites (`webfy-sites`, under `sites/{siteId}/media/`), so there is nothing new to create.
+
+**Local.** Run the migration step again (Part 1, step 5). It applies only `0003_media.sql` to your existing local database; your accounts and sites stay.
+
+**Fonts need no setup.** The three font families (Inter, Source Serif 4 and JetBrains Mono) are committed to the repo as `.woff2` files in `packages/fonts/files` and bundled into the publish step. Published sites serve the ones their theme uses from their own address. There are no keys, accounts or settings. (Maintainers can re-create the bundled data with `pnpm --filter @webfy/fonts generate`; normal setups never need to.)
 
 ---
 
