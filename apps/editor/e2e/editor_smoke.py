@@ -187,6 +187,9 @@ def run(base, fake):
                 inner = preview.element_handle().content_frame()
                 return inner.evaluate("() => [...document.querySelectorAll('main [data-wf-section]')].map(e => e.dataset.wfSection)")
 
+            def preview_follows(expected):
+                return wait_until(page, lambda: preview_ids() == expected)
+
             # 1. open the editor
             page.goto(f"{base}/sites/s1/edit")
             preview.wait_for()
@@ -235,12 +238,12 @@ def run(base, fake):
             above_hero = lambda ids: ids.index(new_id) < ids.index("s-hero")
             check("4. the drag moves the section above the hero", wait_until(page, lambda: above_hero(fake.home_ids())), str(fake.home_ids()))
             dragged_order = fake.home_ids()
-            check("4. the preview follows the new order", preview_ids() == dragged_order, str(preview_ids()))
+            check("4. the preview follows the new order", preview_follows(dragged_order), str(preview_ids()))
 
             # 5. undo, then redo
             page.get_by_role("button", name="Undo").click()
             check("5. undo puts the section back after the hero", wait_until(page, lambda: fake.home_ids() == added_order), str(fake.home_ids()))
-            check("5. the preview follows the undo", preview_ids() == added_order, str(preview_ids()))
+            check("5. the preview follows the undo", preview_follows(added_order), str(preview_ids()))
             page.get_by_role("button", name="Redo").click()
             check("5. redo moves it above the hero again", wait_until(page, lambda: fake.home_ids() == dragged_order), str(fake.home_ids()))
 
@@ -295,10 +298,12 @@ def run(base, fake):
             wait_until(page, lambda: fake.hero()["props"]["title"] == HERO_TITLE)
             page.mouse.move(720, 4)
             page.wait_for_timeout(300)
-            SCREENSHOT.parent.mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=str(SCREENSHOT))
+            image = page.screenshot()
 
             check("no console errors", not console_errors, "; ".join(console_errors))
+            # Only a fully passing run may replace the committed image.
+            SCREENSHOT.parent.mkdir(parents=True, exist_ok=True)
+            SCREENSHOT.write_bytes(image)
         finally:
             browser.close()
 

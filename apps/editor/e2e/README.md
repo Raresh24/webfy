@@ -4,22 +4,19 @@ A browser test that drives the real editor UI in headless Chromium. It is not pa
 
 ## Run it
 
-One-time setup (Python 3 is already on macOS and most Linux systems):
+One-time setup, from `apps/editor` (Python 3 is already on macOS and most Linux systems). A virtual environment is needed because the script runs with `python3 -I`, which ignores per-user installs, and Homebrew Python refuses global ones:
 
 ```sh
-pip install playwright
-python3 -m playwright install chromium
+python3 -m venv .venv && . .venv/bin/activate && pip install playwright && python -m playwright install chromium
 ```
 
-Then, from the repo root:
+Then, with the venv active (`. .venv/bin/activate` in each new terminal), from the repo root or `apps/editor`:
 
 ```sh
 pnpm --filter editor e2e
 ```
 
 The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Turnstile key, serves `apps/editor/dist` on a free local port, runs the test, and exits non-zero if anything fails. It takes about 20 seconds.
-
-If Python can't find Playwright (the script runs with `python3 -I`, which ignores per-user installs from `pip install --user`), install it in a virtual environment and activate that first.
 
 ## What it covers
 
