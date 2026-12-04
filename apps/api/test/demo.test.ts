@@ -187,6 +187,26 @@ describe("cleanupExpiredDemos", () => {
   const expire = (userId: string) =>
     env.DB.prepare("UPDATE users SET expires_at = ? WHERE id = ?").bind(Date.now() - 1000, userId).run();
 
+  it("removes the media rows of expired demos and keeps everyone else's", async () => {
+    const demo = await publishedDemo("10.2.5.1", "demo-media-1");
+    const other = await publishedDemo("10.2.5.2", "demo-media-2"); // stays unexpired
+    const now = Date.now();
+    for (const [mid, sid] of [["a".repeat(24), demo.siteId], ["b".repeat(24), other.siteId]] as const) {
+      await env.DB.prepare(
+        "INSERT INTO media (id, site_id, ext, width, height, widths, bytes, created_at) VALUES (?, ?, 'webp', 480, 300, '[480]', 10, ?)",
+      ).bind(mid, sid, now).run();
+      await env.SITES.put(`sites/${sid}/media/${mid}-480.webp`, "x");
+    }
+    await expire(demo.userId);
+
+    expect(await cleanupExpiredDemos(env, Date.now())).toEqual({ deletedUsers: 1 });
+
+    expect(await n("SELECT COUNT(*) AS n FROM media WHERE site_id = ?", demo.siteId)).toBe(0);
+    expect(await keys(`sites/${demo.siteId}/media/`)).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM media WHERE site_id = ?", other.siteId)).toBe(1);
+    expect(await keys(`sites/${other.siteId}/media/`)).toBe(1);
+  });
+
   it("removes published files, deploys and publish_log of expired demos; leaves real sites; prunes old publish_log", async () => {
     const demo = await publishedDemo("10.2.2.1", "demo-pub-1");
     const other = await publishedDemo("10.2.2.2", "demo-pub-2"); // stays unexpired
@@ -248,6 +268,9 @@ describe("cleanupExpiredDemos", () => {
     await env.DB.prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes) VALUES ('dep-g', 'site-g', ?, 0, 0)").bind(now).run();
     await env.DB.prepare("INSERT INTO publish_log (user_id, at) VALUES ('real-g', ?)").bind(now).run();
     await env.SITES.put("sites/site-g/deploys/dep-g/index.html", "x");
+    await env.DB.prepare(
+      "INSERT INTO media (id, site_id, ext, width, height, widths, bytes, created_at) VALUES (?, 'site-g', 'webp', 480, 300, '[480]', 10, ?)",
+    ).bind("c".repeat(24), now).run();
 
     const { stmts } = buildDeleteStatements(env.DB, ["real-g", live.userId], now);
     await env.DB.batch(stmts);
@@ -257,6 +280,7 @@ describe("cleanupExpiredDemos", () => {
       ["SELECT COUNT(*) AS n FROM sites WHERE id = ?", "site-g"],
       ["SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", "site-g"],
       ["SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ?", "real-g"],
+      ["SELECT COUNT(*) AS n FROM media WHERE site_id = ?", "site-g"],
       ["SELECT COUNT(*) AS n FROM users WHERE id = ?", live.userId],
       ["SELECT COUNT(*) AS n FROM sites WHERE id = ?", live.siteId],
       ["SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?", live.siteId],
