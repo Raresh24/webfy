@@ -4,9 +4,14 @@ import { renderSection } from "./sections/index";
 import { renderSiteCss } from "./site";
 import { RenderError, makeRenderContext, type RenderContext } from "./types";
 
+/**
+ * The editor scales the preview iframe down to fit; `--wf-ed-scale` (set on the preview document's root
+ * element from the parent, through the CSSOM) is that factor, so outlines keep their on-screen thickness.
+ * Editor-only: it never appears in published HTML.
+ */
 export const PREVIEW_CSS = `[data-wf-section]{cursor:default}
-[data-wf-section]:hover{outline:2px solid rgba(79,107,255,.45);outline-offset:-2px}
-[data-wf-selected]{outline:2px solid #4F6BFF;outline-offset:-2px}
+[data-wf-section]:hover{outline:calc(2px / var(--wf-ed-scale, 1)) solid rgba(79,107,255,.7);outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
+[data-wf-selected]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
 [data-wf-field]{cursor:text}
 [data-wf-field]:hover{outline:1px dashed rgba(79,107,255,.6);outline-offset:2px}
 [contenteditable]:focus{outline:2px solid #4F6BFF;outline-offset:2px}

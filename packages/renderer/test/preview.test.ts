@@ -86,6 +86,11 @@ describe("preview rendering", () => {
     expect(css).not.toContain("wf-demo-badge");
   });
 
+  it("scales the selection and hover outlines by --wf-ed-scale, and the hover outline is clearly visible", () => {
+    expect(PREVIEW_CSS).toMatch(/\[data-wf-selected\]\{outline:calc\(2px \/ var\(--wf-ed-scale, 1\)\) solid #4F6BFF/);
+    expect(PREVIEW_CSS).toMatch(/\[data-wf-section\]:hover\{outline:calc\(2px \/ var\(--wf-ed-scale, 1\)\) solid rgba\(79,107,255,\.7\)/);
+  });
+
   it("keeps hostile text escaped", () => {
     const doc = withSections(starter(), (s) => {
       const hero = s.find((x) => x.type === "hero")!;

@@ -100,6 +100,11 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
   const latest = useRef({ doc, pageId, selectedSectionId, onSelect, onInlineEdit });
   latest.current = { doc, pageId, selectedSectionId, onSelect, onInlineEdit };
 
+  const deviceWidth = DEVICE_WIDTHS[device];
+  const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+
   const loadedRef = useRef(false); // the iframe document for the current srcdoc is ready
   const renderedRef = useRef<{ css: string; html: Map<string, string> }>({ css: "", html: new Map() });
   const pendingRef = useRef<PreviewParts | null>(null); // the parts written into srcdoc, awaiting load
@@ -109,6 +114,11 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
   const catchUpRef = useRef(false); // a catch-up patch is deferred until the click is handled
 
   const frameDoc = () => (loadedRef.current ? (iframeRef.current?.contentDocument ?? null) : null);
+
+  // Selection/hover outlines are drawn at 2 / scale CSS px so they stay 2 px on screen (CSSOM, never a style attribute in HTML).
+  const applyScale = useCallback(() => {
+    iframeRef.current?.contentDocument?.documentElement.style.setProperty("--wf-ed-scale", String(scaleRef.current));
+  }, []);
 
   const markSelection = useCallback(() => {
     const d = frameDoc();
@@ -235,12 +245,17 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     fromCanvasRef.current = false;
   }, [selectedSectionId, markSelection]);
 
+  useEffect(() => {
+    if (loadedRef.current) applyScale();
+  }, [scale, applyScale]);
+
   const onLoad = useCallback(() => {
     const iframe = iframeRef.current;
     const d = iframe?.contentDocument;
     const parts = pendingRef.current;
     if (!d || !parts || !d.querySelector("main[data-wf-preview-main]")) return;
     loadedRef.current = true;
+    applyScale();
     renderedRef.current = { css: parts.css, html: new Map(parts.sections.map((s) => [s.id, s.html])) };
 
     const startEditing = (el: HTMLElement, sectionId: string, e: MouseEvent) => {
@@ -350,7 +365,7 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [endEditing, flushCatchUp, markSelection, patch]);
+  }, [applyScale, endEditing, flushCatchUp, markSelection, patch]);
 
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
@@ -364,8 +379,6 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     return () => ro.disconnect();
   }, []);
 
-  const deviceWidth = DEVICE_WIDTHS[device];
-  const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
   const frameHeight = box.height > 0 ? box.height : 600;
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;

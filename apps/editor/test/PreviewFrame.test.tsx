@@ -62,6 +62,29 @@ describe("PreviewFrame", () => {
     const withHeroTitle = (doc: SiteDocument, title: string): SiteDocument =>
       updateSectionProp(doc, home.id, heroId, "title", title);
 
+    it("sets --wf-ed-scale on the preview root through the CSSOM (never in the srcdoc)", () => {
+      const { d } = mount(site, heroId);
+      expect(d.documentElement.style.getPropertyValue("--wf-ed-scale")).toBe("1");
+      expect(screen.getByTitle("Site preview").getAttribute("srcdoc")).not.toMatch(/\sstyle=/); // no inline style attribute in the HTML
+    });
+
+    it("passes the fit-to-width scale so selection outlines keep their on-screen thickness", () => {
+      class RO {
+        constructor(private cb: (e: { contentRect: { width: number; height: number } }[]) => void) {}
+        observe() {
+          this.cb([{ contentRect: { width: 640, height: 500 } }]);
+        }
+        disconnect() {}
+      }
+      vi.stubGlobal("ResizeObserver", RO);
+      try {
+        const { d } = mount(site, heroId);
+        expect(d.documentElement.style.getPropertyValue("--wf-ed-scale")).toBe("0.5");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("ends editing when the edited section is deleted, so it re-renders normally once it is back", () => {
       const { d, rerender } = mount(site, heroId);
       fireEvent.click(heroTitle(d)!);
