@@ -9,6 +9,7 @@ import {
   clearSessionCookie,
   createSession,
   DEMO_TTL_MS,
+  hashSessionId,
   REAL_SESSION_TTL_MS,
   requireUser,
   SESSION_COOKIE,
@@ -108,22 +109,24 @@ auth.post("/demo", async (c) => {
 
   const key = ip ?? "unknown";
   const now = Date.now();
-  const recent = await db
-    .prepare("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = ? AND at > ?")
-    .bind(key, now - HOUR_MS)
-    .first<{ n: number }>();
-  if ((recent?.n ?? 0) >= DEMO_STARTS_PER_HOUR) throw new HttpError(429, "too_many_demos");
+  // One conditional INSERT decides the quota, so parallel starts cannot all pass a stale count.
+  const slot = await db
+    .prepare(
+      `INSERT INTO demo_starts (ip, at) SELECT ?, ?
+       WHERE (SELECT COUNT(*) FROM demo_starts WHERE ip = ? AND at > ?) < ${DEMO_STARTS_PER_HOUR}`,
+    )
+    .bind(key, now, key, now - HOUR_MS)
+    .run();
+  if (slot.meta.changes === 0) throw new HttpError(429, "too_many_demos");
 
   const id = crypto.randomUUID();
   const expiresAt = now + DEMO_TTL_MS;
-  await db.batch([
-    db.prepare("INSERT INTO demo_starts (ip, at) VALUES (?, ?)").bind(key, now),
-    db
-      .prepare(
-        "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES (?, NULL, NULL, 1, ?, ?)",
-      )
-      .bind(id, now, expiresAt),
-  ]);
+  await db
+    .prepare(
+      "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES (?, NULL, NULL, 1, ?, ?)",
+    )
+    .bind(id, now, expiresAt)
+    .run();
 
   const session = await createSession(c.env, id, DEMO_TTL_MS, now);
   c.header("Set-Cookie", session.cookie);
@@ -132,7 +135,7 @@ auth.post("/demo", async (c) => {
 
 auth.post("/logout", async (c) => {
   const sid = getCookie(c, SESSION_COOKIE);
-  if (sid) await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(sid).run();
+  if (sid) await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(await hashSessionId(sid)).run();
   c.header("Set-Cookie", clearSessionCookie());
   return c.body(null, 204);
 });

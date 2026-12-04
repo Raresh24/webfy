@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index";
+import { hashSessionId } from "../src/auth/session";
 
 const call = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
@@ -107,7 +108,7 @@ describe("auth login/logout/me", () => {
   it("rejects an expired session row", async () => {
     await registerUser("e1@x.com");
     const sid = sidOf(await login("e1@x.com", "password1"));
-    await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").bind(Date.now() - 1000, sid).run();
+    await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").bind(Date.now() - 1000, await hashSessionId(sid)).run();
     expect((await me(`__Host-webfy_session=${sid}`)).status).toBe(401);
   });
 
@@ -118,5 +119,30 @@ describe("auth login/logout/me", () => {
     await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('s-demo2', 'demo2', ?)")
       .bind(Date.now() + 100000).run();
     expect((await me("__Host-webfy_session=s-demo2")).status).toBe(401);
+  });
+});
+
+describe("hashed sessions", () => {
+  it("stores only the SHA-256 of the cookie value, looks up by hash, and logout deletes the row", async () => {
+    await registerUser("hash1@x.com");
+    const res = await login("hash1@x.com", "password1");
+    const sid = sidOf(res);
+    const hashed = await hashSessionId(sid);
+    expect(hashed).toMatch(/^[0-9a-f]{64}$/);
+    const count = async (id: string) =>
+      (await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE id = ?").bind(id).first<{ n: number }>())!.n;
+    expect(await count(sid)).toBe(0);
+    expect(await count(hashed)).toBe(1);
+
+    const cookie = `__Host-webfy_session=${sid}`;
+    expect((await me(cookie)).status).toBe(200);
+    const out = await call("/auth/logout", { method: "POST", headers: { cookie } });
+    expect(out.status).toBe(204);
+    expect(await count(hashed)).toBe(0);
+    expect((await me(cookie)).status).toBe(401);
+  });
+
+  it("hashes to the known SHA-256 hex of the UTF-8 string", async () => {
+    expect(await hashSessionId("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });

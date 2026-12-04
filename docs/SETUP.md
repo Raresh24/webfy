@@ -265,6 +265,12 @@ Uploaded images are stored in the same R2 bucket as published sites (`webfy-site
 
 **Fonts need no setup.** The three font families (Inter, Source Serif 4 and JetBrains Mono) are committed to the repo as `.woff2` files in `packages/fonts/files` and bundled into the publish step. Published sites serve the ones their theme uses from their own address. There are no keys, accounts or settings. (Maintainers can re-create the bundled data with `pnpm --filter @webfy/fonts generate`; normal setups never need to.)
 
+## Upgrading from Plan 4
+
+Plan 5 adds migration `0004_forms_sessions.sql`. Apply it **before** deploying the new API (same command as above). It also **signs everyone out**: session ids are now stored hashed, so every existing session is deleted and each person signs in again once. Demo visitors simply start a new demo.
+
+---
+
 ---
 
 ## When the domain is bought

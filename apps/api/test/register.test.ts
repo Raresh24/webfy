@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { hashSessionId } from "../src/auth/session";
 import worker from "../src/index";
 
 const call = (path: string, init?: RequestInit) =>
@@ -38,7 +39,7 @@ describe("POST /auth/register", () => {
     expect(cookie).toContain("Max-Age=2592000");
     expect(cookie).not.toContain("Domain=");
     const sid = /__Host-webfy_session=([^;]+)/.exec(cookie)![1]!;
-    const s = await env.DB.prepare("SELECT user_id FROM sessions WHERE id = ?").bind(sid).first<{ user_id: string }>();
+    const s = await env.DB.prepare("SELECT user_id FROM sessions WHERE id = ?").bind(await hashSessionId(sid)).first<{ user_id: string }>();
     expect(s?.user_id).toBe(body.user.id);
   });
 

@@ -89,16 +89,14 @@ media.post("/:id/media", uploadLimit, async (c) => {
   const existing = await findMedia(c.env, site.id, id);
   if (existing) return c.json({ media: toItem(existing) }, 200);
 
-  const count = user.isDemo
-    ? await c.env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM media WHERE site_id IN (SELECT id FROM sites WHERE owner_id = ?)",
-      )
-        .bind(user.id)
-        .first<{ n: number }>()
-    : await c.env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE site_id = ?").bind(site.id).first<{ n: number }>();
-  if ((count?.n ?? 0) >= (user.isDemo ? DEMO_MEDIA_LIMIT : SITE_MEDIA_LIMIT)) {
-    throw new HttpError(403, "media_limit");
-  }
+  // Fast path only: the conditional INSERT below is the authority on the quota.
+  const limit = user.isDemo ? DEMO_MEDIA_LIMIT : SITE_MEDIA_LIMIT;
+  const countSql = user.isDemo
+    ? "SELECT COUNT(*) AS n FROM media WHERE site_id IN (SELECT id FROM sites WHERE owner_id = ?)"
+    : "SELECT COUNT(*) AS n FROM media WHERE site_id = ?";
+  const countBind = user.isDemo ? user.id : site.id;
+  const count = await c.env.DB.prepare(countSql).bind(countBind).first<{ n: number }>();
+  if ((count?.n ?? 0) >= limit) throw new HttpError(403, "media_limit");
 
   const keys = upload.files.map((f) => mediaKey(site.id, id, f.width, upload.ext));
   const removeWritten = () => c.env.SITES.delete(keys).catch((err) => console.error("media: cleanup failed", err));
@@ -106,6 +104,8 @@ media.post("/:id/media", uploadLimit, async (c) => {
     upload.files.map((f, i) =>
       c.env.SITES.put(keys[i]!, f.bytes, {
         httpMetadata: { contentType: upload.contentType, cacheControl: MEDIA_CACHE_CONTROL },
+        // Content-addressed: an existing key holds the same bytes, so a null result (precondition failed) is fine.
+        onlyIf: new Headers({ "If-None-Match": "*" }),
       }),
     ),
   );
@@ -127,9 +127,16 @@ media.post("/:id/media", uploadLimit, async (c) => {
   let inserted: boolean;
   try {
     const res = await c.env.DB.prepare(
-      `INSERT INTO media (site_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (site_id, id) DO NOTHING`,
+      `INSERT INTO media (site_id, ${COLUMNS})
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM media WHERE site_id = ? AND id = ?)
+         AND (SELECT COUNT(*) FROM media WHERE ${user.isDemo ? "site_id IN (SELECT id FROM sites WHERE owner_id = ?)" : "site_id = ?"}) < ?`,
     )
-      .bind(site.id, row.id, row.ext, row.width, row.height, row.widths, row.bytes, row.created_at)
+      .bind(
+        site.id, row.id, row.ext, row.width, row.height, row.widths, row.bytes, row.created_at,
+        site.id, row.id,
+        countBind, limit,
+      )
       .run();
     inserted = res.meta.changes > 0;
   } catch (err) {
@@ -141,7 +148,9 @@ media.post("/:id/media", uploadLimit, async (c) => {
     // (re)written with identical content, so they must stay.
     const winner = await findMedia(c.env, site.id, id);
     if (winner) return c.json({ media: toItem(winner) }, 200);
-    throw new HttpError(409, "conflict");
+    // Quota filled by a parallel upload: nothing points at the objects just written.
+    await removeWritten();
+    throw new HttpError(403, "media_limit");
   }
   return c.json({ media: toItem(row) }, 201);
 });
@@ -162,10 +171,21 @@ media.delete("/:id/media/:mediaId", async (c) => {
   if (!MEDIA_ID_RE.test(id)) throw new HttpError(404, "not_found");
   const row = await findMedia(c.env, site.id, id);
   if (!row) throw new HttpError(404, "not_found");
-  if (site.document.includes(`/media/${id}-`)) throw new HttpError(409, "media_in_use");
-  // Objects first: if this fails the row remains and the delete can be retried.
+  // The in-use check reads the live document inside the DELETE, so a save between check and delete cannot slip through.
+  const res = await c.env.DB.prepare(
+    `DELETE FROM media WHERE site_id = ? AND id = ?
+       AND NOT EXISTS (SELECT 1 FROM sites WHERE id = ? AND instr(document, ?) > 0)`,
+  )
+    .bind(site.id, id, site.id, `/media/${id}-`)
+    .run();
+  if (res.meta.changes === 0) {
+    if (await findMedia(c.env, site.id, id)) throw new HttpError(409, "media_in_use");
+    throw new HttpError(404, "not_found");
+  }
+  // Row first: orphaned objects are harmless, a row without objects is not.
   const widths = JSON.parse(row.widths) as number[];
-  await c.env.SITES.delete(widths.map((w) => mediaKey(site.id, id, w, row.ext)));
-  await c.env.DB.prepare("DELETE FROM media WHERE site_id = ? AND id = ?").bind(site.id, id).run();
+  await c.env.SITES.delete(widths.map((w) => mediaKey(site.id, id, w, row.ext))).catch((err) =>
+    console.error("media: object delete failed", err),
+  );
   return c.body(null, 204);
 });

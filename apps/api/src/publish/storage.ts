@@ -17,7 +17,15 @@ export async function putDeployFiles(
   const prefix = deployPrefix(siteId, deployId);
   const results = await Promise.allSettled(
     files.map((f) =>
-      bucket.put(prefix + f.path, f.body, { httpMetadata: { contentType: f.contentType } }),
+      bucket
+        .put(prefix + f.path, f.body, {
+          httpMetadata: { contentType: f.contentType },
+          onlyIf: new Headers({ "If-None-Match": "*" }),
+        })
+        .then((obj) => {
+          // null = precondition failed = the key already exists; deploy ids are unique, so this is a bug.
+          if (obj === null) throw new Error("deploy key exists");
+        }),
     ),
   );
   const failed = results.find((r) => r.status === "rejected");

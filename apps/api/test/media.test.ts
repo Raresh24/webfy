@@ -256,6 +256,32 @@ describe("POST /sites/:id/media", () => {
     expect((await upload(u, other, form(1600, 900, threeWebp(8)))).status).toBe(201);
   });
 
+  it("keeps a demo user at exactly 20 images under parallel uploads, with no orphan objects", async () => {
+    const d = await demoUser();
+    const res = await api(d.cookie, "POST", "/sites", { name: "Demo" });
+    const id = ((await res.json()) as { site: { id: string } }).site.id;
+    const now = Date.now();
+    for (let i = 0; i < 15; i++) {
+      await env.DB.prepare(
+        "INSERT INTO media (id, site_id, ext, width, height, widths, bytes, created_at) VALUES (?, ?, 'webp', 480, 300, '[480]', 10, ?)",
+      )
+        .bind(i.toString(16).padStart(24, "0"), id, now)
+        .run();
+    }
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => upload(d, id, form(1600, 900, threeWebp(100 + i * 10)))),
+    );
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 201).length).toBe(5);
+    expect(statuses.filter((s) => s === 403).length).toBe(5);
+    const rows = (await env.DB.prepare("SELECT id FROM media WHERE site_id = ?").bind(id).all<{ id: string }>()).results;
+    expect(rows.length).toBe(20);
+    const keys = await keysOf(`sites/${id}/media/`);
+    expect(keys.length).toBe(15);
+    const ids = new Set(rows.map((r) => r.id));
+    for (const k of keys) expect(ids.has(/media\/([a-f0-9]{24})-/.exec(k)![1]!)).toBe(true);
+  });
+
   it("returns 404 for another user's site", async () => {
     const a = await realUser();
     const b = await realUser();
