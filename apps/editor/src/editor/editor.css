@@ -1,0 +1,421 @@
+/* Visual editor shell. Tokens from styles/tokens.css only. */
+
+.editor {
+  --panel-left: 264px;
+  --panel-right: 320px;
+  display: grid;
+  grid-template-columns: var(--panel-left) minmax(0, 1fr) var(--panel-right);
+  grid-template-rows: auto var(--topbar-height) minmax(0, 1fr);
+  grid-template-areas:
+    "notice notice notice"
+    "top top top"
+    "left canvas right";
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--grey-100);
+}
+
+.editor__small-screen {
+  grid-area: notice;
+  display: none;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent-soft-border);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* ---------- Top bar: the same three columns as the body below it ---------- */
+.ed-topbar {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: var(--panel-left) minmax(0, 1fr) var(--panel-right);
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 20;
+}
+
+.ed-topbar__start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 0 var(--space-4);
+  border-right: 1px solid var(--border);
+}
+
+.ed-topbar__start .mark {
+  flex: none;
+}
+
+.ed-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-2) 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+/* The label is visible on wide screens; the tooltip is only for the icon-only (narrow) form. */
+.ed-back::after {
+  display: none;
+}
+
+.ed-back:hover {
+  background: var(--grey-100);
+  color: var(--text);
+}
+
+.ed-topbar__center {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  height: 100%;
+  padding: 0 var(--space-4);
+}
+
+.ed-topbar__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ed-topbar__history {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.ed-topbar__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+/* ---------- Device toggle (segmented control) ---------- */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--grey-100);
+  box-shadow: var(--shadow-inset);
+}
+
+.segmented__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.segmented__btn:hover {
+  color: var(--text);
+}
+
+.segmented__btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
+}
+
+/* ---------- Save status ---------- */
+.save-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.save svg {
+  flex: none;
+}
+
+.save--saved svg {
+  color: var(--success);
+}
+
+.save--error {
+  color: var(--danger);
+}
+
+.save--error .btn {
+  margin-left: var(--space-1);
+}
+
+.save__toggle {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--danger-soft-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.save__toggle:hover {
+  border-color: var(--danger);
+}
+
+.save__spin {
+  animation: save-spin 900ms linear infinite;
+}
+
+@keyframes save-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.save__popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 320px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+}
+
+.save__popover-title {
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.save__issues {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save__issues li {
+  display: grid;
+  gap: 2px;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--danger-soft-border);
+  font-size: var(--text-sm);
+}
+
+.save__issue-path {
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Side panels (Tasks 7 and 8 fill them) ---------- */
+.editor__panel {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.editor__panel--left {
+  grid-area: left;
+  border-right: 1px solid var(--border);
+}
+
+.editor__panel--right {
+  grid-area: right;
+  border-left: 1px solid var(--border);
+}
+
+.panel-slot {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+}
+
+.panel-slot__title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.panel-slot__text {
+  color: var(--text-subtle);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Canvas ---------- */
+.editor__canvas {
+  grid-area: canvas;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.canvas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* A faint dot grid: the stage the page is laid out on. */
+  background-color: var(--grey-100);
+  background-image: radial-gradient(var(--grey-200) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+  background-position: -8px -8px;
+}
+
+.canvas__stage {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-6) var(--space-6) 0;
+  display: flex;
+  justify-content: center;
+}
+
+.canvas__device {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow-2);
+}
+
+.canvas--tablet .canvas__device,
+.canvas--phone .canvas__device {
+  border-radius: var(--radius-md);
+}
+
+.canvas__iframe {
+  display: block;
+  border: 0;
+  background: var(--surface);
+  transform-origin: 0 0;
+}
+
+.canvas__caption {
+  flex: none;
+  padding: var(--space-2) var(--space-6) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.canvas__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  background: var(--surface);
+  text-align: center;
+}
+
+.canvas__empty::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-6);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.canvas__empty-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.canvas__empty-text {
+  margin-bottom: var(--space-3);
+  color: var(--text-subtle);
+}
+
+.canvas__empty .btn {
+  position: relative;
+}
+
+/* ---------- Not found ---------- */
+.ed-missing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.ed-missing .btn {
+  margin-top: var(--space-3);
+}
+
+/* ---------- Small screens: usable, with a notice ---------- */
+@media (max-width: 899px) {
+  .editor {
+    --panel-left: 200px;
+    --panel-right: 240px;
+    min-width: 760px;
+    overflow-x: auto;
+  }
+
+  .editor__small-screen {
+    display: block;
+  }
+
+  .ed-back {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .ed-back::after {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save__spin {
+    animation: none;
+  }
+}
