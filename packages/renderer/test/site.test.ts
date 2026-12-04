@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite } from "@webfy/schema";
 import { fontBytes } from "@webfy/fonts/data";
-import { renderSite, renderSiteCss, validateForPublish, sha256Hex } from "../src/index";
+import { renderSite, renderSiteCss, validateForPublish, sha256Hex, SECTION_TYPES } from "../src/index";
 
 const CSS_RE = /^assets\/site\.[0-9a-f]{8}\.css$/;
 const JS_RE = /^assets\/site\.[0-9a-f]{8}\.js$/;
@@ -181,5 +181,29 @@ describe("renderSiteCss and metadata safety", () => {
     const r = validateForPublish(doc);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors[0]!.message).toContain("title");
+  });
+});
+
+describe("renderSite with a form section", () => {
+  const withForm = createStarterSite("Acme");
+  withForm.pages[0]!.sections.push({ id: "contact-form", type: "form", variant: "simple", props: { ...SECTION_TYPES.form.defaultProps } });
+  const hasSent = (files: { path: string }[]) => files.some((f) => f.path === "_webfy/sent/index.html");
+
+  it("publishes the sent page and the form script", () => {
+    const files = renderSite(withForm, { isDemo: false, fontBytes });
+    expect(hasSent(files)).toBe(true);
+    const sent = files.find((f) => f.path === "_webfy/sent/index.html")!;
+    expect(sent.contentType).toMatch(/^text\/html/);
+    expect(sent.body as string).toContain("Thanks, your message was sent.");
+    expect(sent.body as string).toContain('<a href="/">Back to the site</a>');
+    const js = files.find((f) => JS_RE.test(f.path))!;
+    expect(js.body as string).toContain("data-wf-form");
+  });
+
+  it("publishes neither without a form", () => {
+    const files = renderSite(createStarterSite("Acme"), { isDemo: false, fontBytes });
+    expect(hasSent(files)).toBe(false);
+    const js = files.find((f) => JS_RE.test(f.path));
+    expect(js ? (js.body as string) : "").not.toContain("data-wf-form");
   });
 });

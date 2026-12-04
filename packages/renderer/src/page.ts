@@ -62,3 +62,12 @@ export function renderNotFoundHtml(site: SiteDocument, opts: { isDemo: boolean; 
     body: `<main class="wf-404"><h1>Page not found</h1><a href="/">Back to home</a></main>`,
   });
 }
+
+export function renderFormSentHtml(site: SiteDocument, opts: { isDemo: boolean; assets: HeadAssets }): string {
+  return shell({
+    title: `Message sent · ${site.name}`,
+    isDemo: opts.isDemo,
+    assets: opts.assets,
+    body: `<main class="wf-404"><h1>Thanks, your message was sent.</h1><a href="/">Back to the site</a></main>`,
+  });
+}

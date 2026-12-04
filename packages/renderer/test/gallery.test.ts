@@ -102,8 +102,8 @@ describe("site js", () => {
     expect(f[0]!.body).toContain("data-wf-menu");
   });
   it("siteJs and GALLERY_JS", () => {
-    expect(siteJs({ menu: false, gallery: false })).toBeNull();
-    expect(siteJs({ menu: true, gallery: false })).toBe(MENU_JS);
+    expect(siteJs({ menu: false, gallery: false, form: false })).toBeNull();
+    expect(siteJs({ menu: true, gallery: false, form: false })).toBe(MENU_JS);
     expect(() => new Function(GALLERY_JS)).not.toThrow();
     expect(() => new Function(MENU_JS)).not.toThrow();
     expect(GALLERY_JS).not.toContain("innerHTML");

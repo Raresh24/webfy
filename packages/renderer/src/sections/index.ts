@@ -4,6 +4,7 @@ import { RenderError, type RenderContext, type SectionDefinition } from "../type
 import { escapeAttr } from "../escape";
 import { cards, type CardsProps } from "./cards";
 import { cta, type CtaProps } from "./cta";
+import { form, type FormProps } from "./form";
 import { footer, type FooterProps } from "./footer";
 import { gallery, type GalleryProps } from "./gallery";
 import { hero, type HeroProps } from "./hero";
@@ -23,6 +24,7 @@ export interface SectionPropsMap {
   cta: CtaProps;
   gallery: GalleryProps;
   video: VideoProps;
+  form: FormProps;
   footer: FooterProps;
 }
 export type SectionType = keyof SectionPropsMap;
@@ -38,6 +40,7 @@ export const SECTION_TYPES: { readonly [K in SectionType]: SectionDefinition<Pro
   cta,
   gallery,
   video,
+  form,
   footer,
 };
 
@@ -54,7 +57,7 @@ function renderWith<P>(def: SectionDefinition<P>, section: Section, ctx: RenderC
     throw new RenderError("invalid_props", section.id, `Invalid ${def.label.toLowerCase()} settings: ${detail}`);
   }
   const variant = def.variants.includes(section.variant) ? section.variant : (def.variants[0] ?? "");
-  const html = def.render(parsed.data, variant, ctx);
+  const html = def.render(parsed.data, variant, { ...ctx, sectionId: section.id });
   // Tag the root element so the editor preview can map clicks back to sections.
   const bg = sectionBackground(section.style);
   const bgClass = bg === "default" ? "" : ` wf-bg-${bg}`;
@@ -88,6 +91,8 @@ export function renderSection(section: Section, ctx: RenderContext): string {
       return renderWith(SECTION_TYPES.gallery, section, ctx);
     case "video":
       return renderWith(SECTION_TYPES.video, section, ctx);
+    case "form":
+      return renderWith(SECTION_TYPES.form, section, ctx);
     case "footer":
       return renderWith(SECTION_TYPES.footer, section, ctx);
   }

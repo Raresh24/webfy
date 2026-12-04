@@ -3,7 +3,7 @@ import { BASE_CSS } from "./css";
 import { fontAssetPath, fontFaceCss, fontFacesFor, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
 import { siteJs } from "./js";
-import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderNotFoundHtml, renderPageHtml } from "./page";
+import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
 import { themeCss } from "./theme";
@@ -66,7 +66,8 @@ export function renderSite(
   const css = renderSiteCss(doc, { isDemo: opts.isDemo });
   const cssPath = hashed("site", "css", css);
   const hasGallery = doc.pages.some((page) => page.sections.some((s) => s.type === "gallery"));
-  const js = siteJs({ menu: hasNavbar, gallery: hasGallery });
+  const hasForm = doc.pages.some((page) => page.sections.some((s) => s.type === "form"));
+  const js = siteJs({ menu: hasNavbar, gallery: hasGallery, form: hasForm });
   const jsPath = js === null ? null : hashed("site", "js", js);
   const assets = { css: cssPath, js: jsPath };
 
@@ -80,6 +81,13 @@ export function renderSite(
     contentType: "text/html; charset=utf-8",
     body: renderNotFoundHtml(doc, { isDemo: opts.isDemo, assets }),
   });
+  if (hasForm) {
+    files.push({
+      path: "_webfy/sent/index.html",
+      contentType: "text/html; charset=utf-8",
+      body: renderFormSentHtml(doc, { isDemo: opts.isDemo, assets }),
+    });
+  }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
   for (const face of fontFacesFor(doc.theme.fontPair)) {
