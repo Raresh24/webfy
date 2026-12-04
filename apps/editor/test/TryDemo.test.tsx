@@ -10,6 +10,7 @@ vi.mock("../src/lib/api", async (orig) => {
 
 import { ApiError, api } from "../src/lib/api";
 import TryDemo from "../src/pages/TryDemo";
+import { wasDemoSession } from "../src/lib/demo";
 
 type Opts = { callback: (t: string) => void };
 let opts: Opts;
@@ -38,6 +39,29 @@ describe("TryDemo", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete (window as { turnstile?: unknown }).turnstile;
+    localStorage.clear();
+  });
+
+  it("marks the demo session after a successful start", async () => {
+    vi.mocked(api.me).mockRejectedValue(new ApiError(401, "unauthorized"));
+    vi.mocked(api.startDemo).mockResolvedValue({ user: { id: "u", email: null, isDemo: true }, expiresAt: Date.now() + 1000 });
+    view();
+    await vi.waitFor(() => expect(turnstile.render).toHaveBeenCalled());
+    opts.callback("tok");
+    expect(wasDemoSession()).toBe(false);
+    await userEvent.click(await screen.findByRole("button", { name: "Start demo" }));
+    await vi.waitFor(() => expect(wasDemoSession()).toBe(true));
+  });
+
+  it("does not mark the demo session when start fails", async () => {
+    vi.mocked(api.me).mockRejectedValue(new ApiError(401, "unauthorized"));
+    vi.mocked(api.startDemo).mockRejectedValue(new ApiError(403, "captcha_failed"));
+    view();
+    await vi.waitFor(() => expect(turnstile.render).toHaveBeenCalled());
+    opts.callback("tok");
+    await userEvent.click(await screen.findByRole("button", { name: "Start demo" }));
+    await screen.findByRole("alert");
+    expect(wasDemoSession()).toBe(false);
   });
 
   it("resets the widget and shows the captcha message when startDemo fails", async () => {

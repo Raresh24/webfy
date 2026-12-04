@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import AuthLayout from "../components/AuthLayout";
 import { ApiError, api } from "../lib/api";
+import { clearDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
 
 const FORM_MESSAGES = { invalid_request: "Enter your email and password." };
@@ -19,6 +21,7 @@ export default function Login() {
     setError(null);
     try {
       await api.login(email, password);
+      clearDemoSession();
       navigate("/");
     } catch (err) {
       setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
@@ -28,24 +31,28 @@ export default function Login() {
   }
 
   return (
-    <main className="card">
-      <h1>Log in</h1>
-      {notice && <p role="status" className="muted">{notice}</p>}
-      <form onSubmit={onSubmit}>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+    <AuthLayout
+      title="Log in"
+      lede="Build and publish your sites."
+      footer={
+        <>
+          Have an invite? <Link to="/register">Create an account</Link> or <Link to="/try">try the editor</Link>.
+        </>
+      }
+    >
+      {notice && <p role="status" className="notice">{notice}</p>}
+      <form onSubmit={onSubmit} className="form">
+        <label className="field">
+          <span className="field__label">Email</span>
+          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        <label className="field">
+          <span className="field__label">Password</span>
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
-        {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" disabled={busy}>Log in</button>
+        {error && <p role="alert" className="form-error">{error}</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={busy}>Log in</button>
       </form>
-      <p className="muted">
-        Have an invite? <Link to="/register">Create an account</Link> or <Link to="/try">try the editor</Link>.
-      </p>
-    </main>
+    </AuthLayout>
   );
 }

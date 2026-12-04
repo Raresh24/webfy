@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router";
+import { ChevronRight, ExternalLink, Pencil, RotateCcw, Upload } from "lucide-react";
 import { ApiError, api, type Deploy, type SiteSummary, type ValidationIssue } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { formatRelative } from "../lib/time";
+import RelativeTime from "./RelativeTime";
 
 interface Props {
   site: SiteSummary;
@@ -14,9 +16,21 @@ interface Problem {
   issues: ValidationIssue[];
 }
 
+/** The API keeps the newest 10 deploys; a loaded list is trimmed to match after a publish. */
+const MAX_VERSIONS = 10;
+const RESTORE_FAILED = "Couldn't restore that version. Your live site wasn't changed.";
+
 function toProblem(err: unknown): Problem {
   if (err instanceof ApiError) return { message: errorMessage(err.code), issues: err.details ?? [] };
   return { message: errorMessage("unknown"), issues: [] };
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
@@ -25,11 +39,9 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [deploys, setDeploys] = useState<Deploy[] | null>(null);
   const [versionsError, setVersionsError] = useState(false);
-
-  function fail(err: unknown) {
-    if (err instanceof ApiError && err.status === 401) onUnauthorized();
-    else setProblem(toProblem(err));
-  }
+  // Publish and Restore both change what is live: only one may run at a time.
+  const busy = publishing || restoring !== null;
+  const live = site.publishedAt !== null;
 
   async function onPublish() {
     setPublishing(true);
@@ -37,10 +49,13 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
     try {
       const { deploy, url } = await api.publish(site.id);
       onChange({ ...site, url, publishedAt: deploy.createdAt });
-      // Keep an already-loaded version list in step.
-      setDeploys((prev) => (prev ? [deploy, ...prev.map((d) => ({ ...d, active: false }))] : prev));
+      // Keep an already-loaded version list in step with the server (newest 10).
+      setDeploys((prev) =>
+        prev ? [deploy, ...prev.map((d) => ({ ...d, active: false }))].slice(0, MAX_VERSIONS) : prev,
+      );
     } catch (err) {
-      fail(err);
+      if (err instanceof ApiError && err.status === 401) onUnauthorized();
+      else setProblem(toProblem(err));
     } finally {
       setPublishing(false);
     }
@@ -65,32 +80,59 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
       setDeploys((prev) => prev && prev.map((d) => ({ ...d, active: d.id === deploy.id })));
       onChange({ ...site, publishedAt: deploy.createdAt });
     } catch (err) {
-      fail(err);
+      if (err instanceof ApiError && err.status === 401) onUnauthorized();
+      else setProblem({ message: RESTORE_FAILED, issues: [] });
     } finally {
       setRestoring(null);
     }
   }
 
   return (
-    <li className="site-row">
-      <div className="site-main">
-        <div className="site-title">
-          <strong>{site.name}</strong> <span className="muted">{site.slug}</span>
+    <li className="site">
+      <div className="site__row">
+        <div className="site__thumb" aria-hidden="true">
+          <span />
+          <span />
+          <span />
         </div>
-        {site.publishedAt !== null && (
-          <a href={site.url} target="_blank" rel="noopener noreferrer" className="site-url">
-            {site.url}
-          </a>
-        )}
-        <div className="muted">
-          {site.publishedAt !== null ? `Published ${formatRelative(site.publishedAt)}` : "Not published yet"}
+        <div className="site__info">
+          <h3 className="site__name">
+            {site.name}
+            <span className={live ? "badge badge--live" : "badge"}>{live ? "Live" : "Draft"}</span>
+          </h3>
+          <div className="site__meta">
+            {live ? (
+              <a href={site.url} target="_blank" rel="noopener noreferrer" className="site__url">
+                {site.url}
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            ) : (
+              <span className="site__address">{hostOf(site.url)}</span>
+            )}
+          </div>
+          <p className="site__status">
+            {live ? (
+              <>
+                Published <RelativeTime ms={site.publishedAt!} />
+              </>
+            ) : (
+              "Not published yet"
+            )}
+          </p>
+        </div>
+        <div className="site__actions">
+          <button type="button" className="btn" onClick={onPublish} disabled={busy}>
+            <Upload size={14} aria-hidden="true" />
+            {publishing ? "Publishing…" : "Publish"}
+          </button>
+          <Link to={`/sites/${encodeURIComponent(site.id)}/edit`} className="btn btn--primary">
+            <Pencil size={14} aria-hidden="true" />
+            Edit
+          </Link>
         </div>
       </div>
-      <button type="button" onClick={onPublish} disabled={publishing}>
-        {publishing ? "Publishing…" : "Publish"}
-      </button>
       {problem && (
-        <div role="alert" className="error site-error">
+        <div role="alert" className="site__problem">
           <p>{problem.message}</p>
           {problem.issues.length > 0 && (
             <ul>
@@ -107,23 +149,28 @@ export default function SiteRow({ site, onChange, onUnauthorized }: Props) {
           if ((e.currentTarget as HTMLDetailsElement).open && deploys === null) void loadVersions();
         }}
       >
-        <summary>Versions</summary>
+        <summary>
+          <ChevronRight size={14} className="versions__chevron" aria-hidden="true" />
+          Versions
+        </summary>
         {versionsError ? (
-          <p className="error">{errorMessage("unknown")}</p>
+          <p className="versions__note versions__note--error">{errorMessage("unknown")}</p>
         ) : deploys === null ? (
-          <p className="muted">Loading…</p>
+          <p className="versions__note">Loading…</p>
         ) : deploys.length === 0 ? (
-          <p className="muted">No versions yet.</p>
+          <p className="versions__note">Publish to create the first version.</p>
         ) : (
-          <ul>
+          <ul className="versions__list" aria-label="Versions">
             {deploys.map((d) => (
-              <li key={d.id}>
-                <span>{formatRelative(d.createdAt)}</span>
+              <li key={d.id} className={d.active ? "version version--active" : "version"}>
+                <span className="version__dot" aria-hidden="true" />
+                <RelativeTime ms={d.createdAt} />
                 {d.active ? (
-                  <span className="badge">Live</span>
+                  <span className="badge badge--live">Live</span>
                 ) : (
-                  <button type="button" className="secondary" disabled={restoring !== null} onClick={() => onRestore(d.id)}>
-                    Restore
+                  <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => onRestore(d.id)}>
+                    <RotateCcw size={13} aria-hidden="true" />
+                    {restoring === d.id ? "Restoring…" : "Restore"}
                   </button>
                 )}
               </li>

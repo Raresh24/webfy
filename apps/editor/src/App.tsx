@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router";
+import EditorPage from "./editor/EditorPage";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -11,6 +12,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/try" element={<TryDemo />} />
+      <Route path="/sites/:id/edit" element={<EditorPage />} />
     </Routes>
   );
 }
