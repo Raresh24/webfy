@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStarterSite } from "@webfy/schema";
@@ -114,5 +114,22 @@ describe("EditorPage", () => {
     expect(spies.undo).toHaveBeenCalledTimes(1);
     input.remove();
     editable.remove();
+  });
+
+  it("fills the left column with the pages and sections panels; the canvas empty state opens the section picker", async () => {
+    const empty = createStarterSite("Corner Cafe");
+    empty.pages[1]!.sections = [];
+    vi.mocked(api.getSite).mockResolvedValue({ site: { ...site, document: empty } });
+    renderEditor();
+    await screen.findByRole("heading", { name: "Corner Cafe" });
+    expect(screen.getByRole("list", { name: "Pages" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Sections" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^About\b/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a section" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a section" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Text\b/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Sections" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("This page is empty")).not.toBeInTheDocument();
   });
 });

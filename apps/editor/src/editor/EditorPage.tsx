@@ -6,6 +6,8 @@ import { clearDemoSession, wasDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
 import Wordmark from "../components/Wordmark";
 import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
+import PagesPanel from "./panels/PagesPanel";
+import SectionsPanel from "./panels/SectionsPanel";
 import TopBar from "./TopBar";
 import { updateSectionProp } from "./ops";
 import { useAutosave } from "./useAutosave";
@@ -104,6 +106,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const editor = useEditor(site.document);
   const { doc, selection, select, apply, undo, redo } = editor;
   const [device, setDevice] = useState<Device>("desktop");
+  const [addOpen, setAddOpen] = useState(false); // the add-section dialog (panel button or canvas empty state)
+  const openAddSection = useCallback(() => setAddOpen(true), []);
   // Set once a save hit 401: onUnauthorized has already navigated away, so nothing else may navigate.
   const unauthorizedRef = useRef(false);
   const handleUnauthorized = useCallback(() => {
@@ -181,10 +185,15 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         issues={autosave.issues}
       />
       <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
-        <div className="panel-slot">
-          <h2 className="panel-slot__title">Pages &amp; sections</h2>
-          <p className="panel-slot__text">Your pages and the sections on them will be listed here.</p>
-        </div>
+        <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
+        <SectionsPanel
+          doc={doc}
+          selection={selection}
+          apply={apply}
+          select={select}
+          dialogOpen={addOpen}
+          onDialogOpenChange={setAddOpen}
+        />
       </aside>
       <main className="editor__canvas" aria-label="Preview">
         <PreviewFrame
@@ -194,8 +203,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
           selectedSectionId={selection.sectionId}
           onSelect={onSelectSection}
           onInlineEdit={onInlineEdit}
-          // Task 7 wires the section picker here; until then the empty-state button is disabled.
-          onAddSection={undefined}
+          onAddSection={openAddSection}
         />
       </main>
       <aside className="editor__panel editor__panel--right" aria-label="Inspector">

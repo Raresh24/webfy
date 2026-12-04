@@ -134,7 +134,6 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
     }
     const main = d.querySelector("main[data-wf-preview-main]");
     if (!main) return;
-    const editingId = editingRef.current?.sectionId ?? null;
     const existing = new Map<string, Element>();
     for (const child of Array.from(main.children)) {
       const id = child.getAttribute("data-wf-section");
@@ -142,6 +141,20 @@ export default function PreviewFrame({ doc, pageId, device, selectedSectionId, o
       else child.remove();
     }
     const wanted = new Set(parts.sections.map((s) => s.id));
+    // A panel edit deleted or moved the section being edited inline: stop editing first, so the
+    // editing state never points at a detached (or relocated, no longer focused) element.
+    const editing = editingRef.current;
+    if (editing) {
+      const before = [...existing.keys()].filter((id) => wanted.has(id));
+      const after = parts.sections.map((s) => s.id).filter((id) => existing.has(id));
+      if (!wanted.has(editing.sectionId) || before.indexOf(editing.sectionId) !== after.indexOf(editing.sectionId)) {
+        editingRef.current = null;
+        editing.el.removeAttribute("contenteditable");
+        d.getSelection()?.removeAllRanges();
+        rendered.html.delete(editing.sectionId); // re-render it from the document below
+      }
+    }
+    const editingId = editingRef.current?.sectionId ?? null;
     for (const [id, el] of existing) {
       if (!wanted.has(id)) {
         el.remove();
