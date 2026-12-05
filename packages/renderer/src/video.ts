@@ -7,6 +7,7 @@ export interface ParsedVideo {
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const VIMEO_ID = /^\d+$/;
+const VIMEO_HASH = /^[a-f0-9]{6,20}$/;
 const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
 const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
 
@@ -20,9 +21,12 @@ function youtube(id: string | null | undefined): ParsedVideo | null {
   };
 }
 
-function vimeo(id: string | undefined): ParsedVideo | null {
+/** `hash` is the unlisted-link hash, or `null` for a public link. A hash that is present but malformed makes the link invalid. */
+function vimeo(id: string | undefined, hash: string | null = null): ParsedVideo | null {
   if (!id || !VIMEO_ID.test(id)) return null;
-  return { provider: "vimeo", id, embedUrl: `https://player.vimeo.com/video/${id}?dnt=1`, posterUrl: null };
+  if (hash !== null && !VIMEO_HASH.test(hash)) return null;
+  const h = hash === null ? "" : `h=${hash}&`;
+  return { provider: "vimeo", id, embedUrl: `https://player.vimeo.com/video/${id}?${h}dnt=1`, posterUrl: null };
 }
 
 /** Recognise a single YouTube or Vimeo video link. Playlists, channels and other hosts give `null`. */
@@ -43,8 +47,12 @@ export function parseVideoUrl(url: string): ParsedVideo | null {
     return null;
   }
   if (VIMEO_HOSTS.has(host)) {
-    if (host === "player.vimeo.com") return parts.length === 2 && parts[0] === "video" ? vimeo(parts[1]) : null;
-    return parts.length === 1 ? vimeo(parts[0]) : null;
+    const queryHash = u.searchParams.get("h"); // null when absent
+    if (host === "player.vimeo.com") return parts.length === 2 && parts[0] === "video" ? vimeo(parts[1], queryHash) : null;
+    if (parts.length === 1) return vimeo(parts[0], queryHash);
+    // vimeo.com/{id}/{hash}: the hash is the second path segment.
+    if (parts.length === 2) return vimeo(parts[0], parts[1] ?? null);
+    return null;
   }
   return null;
 }

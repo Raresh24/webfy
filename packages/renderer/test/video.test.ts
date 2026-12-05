@@ -31,6 +31,33 @@ describe("parseVideoUrl", () => {
     expect(parseVideoUrl("https://vimeo.com/123456789")).toEqual(want);
     expect(parseVideoUrl("https://player.vimeo.com/video/123456789")).toEqual(want);
   });
+  it("parses vimeo links that ignore unrelated query params", () => {
+    expect(parseVideoUrl("https://vimeo.com/123456789?foo=bar")).toEqual({
+      provider: "vimeo",
+      id: "123456789",
+      embedUrl: "https://player.vimeo.com/video/123456789?dnt=1",
+      posterUrl: null,
+    });
+  });
+  it("parses unlisted vimeo links with a hash", () => {
+    const want = {
+      provider: "vimeo",
+      id: "123456789",
+      embedUrl: "https://player.vimeo.com/video/123456789?h=abcdef123&dnt=1",
+      posterUrl: null,
+    };
+    expect(parseVideoUrl("https://vimeo.com/123456789/abcdef123")).toEqual(want);
+    expect(parseVideoUrl("https://vimeo.com/123456789?h=abcdef123")).toEqual(want);
+    expect(parseVideoUrl("https://player.vimeo.com/video/123456789?h=abcdef123")).toEqual(want);
+  });
+  it.each([
+    "https://vimeo.com/123/ZZZ",
+    "https://vimeo.com/123/abcde",
+    "https://vimeo.com/123/abcdef0123456789abcdef0",
+    "https://vimeo.com/123?h=<script>",
+    "https://vimeo.com/123?h=",
+    "https://player.vimeo.com/video/123?h=ABCDEF",
+  ])("rejects an invalid vimeo hash in %s", (u) => expect(parseVideoUrl(u)).toBeNull());
   it.each([
     "https://www.youtube.com/playlist?list=PL1",
     "javascript:alert(1)",
@@ -39,6 +66,8 @@ describe("parseVideoUrl", () => {
     "https://www.youtube.com/watch?v=short",
     "https://www.youtube.com/watch?v=dQw4w9WgXcQx",
     "https://vimeo.com/abc",
+    "https://vimeo.com/123/abcdef/extra",
+    "https://player.vimeo.com/video/123/abcdef",
     "ftp://youtu.be/dQw4w9WgXcQ",
     "not a url",
     "",
