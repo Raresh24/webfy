@@ -40,7 +40,7 @@ describe("ThemeForm", () => {
 });
 
 describe("Inspector", () => {
-  it("has Selection and Theme tabs; selecting a section brings Selection back", async () => {
+  it("selecting a section brings the Selection tab back", async () => {
     const { default: Inspector } = await import("../src/editor/inspector/Inspector");
     const { user, ed, initial } = setupEditor((e) => <Inspector doc={e.doc} selection={e.selection} apply={e.apply} />);
     expect(screen.getByRole("tab", { name: "Selection" })).toHaveAttribute("aria-selected", "true");

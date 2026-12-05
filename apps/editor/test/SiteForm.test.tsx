@@ -61,7 +61,9 @@ describe("SiteForm", () => {
     await user.click((await within(lib).findAllByRole("button", { name: /^Image \d+,/ }))[0]!);
     await user.click(within(lib).getByRole("button", { name: "Use image" }));
     expect(ed().doc.favicon).toBe(pic.src);
+    expect(within(screen.getByRole("group", { name: "Favicon" })).getByRole("button", { name: "Replace" })).toHaveFocus();
     await user.click(within(screen.getByRole("group", { name: "Favicon" })).getByRole("button", { name: "Remove" }));
     expect("favicon" in ed().doc).toBe(false);
+    expect(within(screen.getByRole("group", { name: "Favicon" })).getByRole("button", { name: "Choose image" })).toHaveFocus();
   });
 });

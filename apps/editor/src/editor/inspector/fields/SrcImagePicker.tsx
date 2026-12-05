@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ImageOff, ImagePlus, RefreshCw, X } from "lucide-react";
 import type { MediaItem } from "../../../lib/api";
 import MediaLibrary from "../../media/MediaLibrary";
@@ -21,7 +21,17 @@ export default function SrcImagePicker({ label, value, onChange, emptyNote, hint
   const hintId = useId();
   const [open, setOpen] = useState(false);
   const has = !!value && value.trim() !== "";
+  const mainBtn = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const thumb = has ? previewUrl(siteId, { src: value }) : null;
+
+  // Remove and pick swap which button is shown; keep focus on the picker's main button.
+  useEffect(() => {
+    if (refocus.current) {
+      refocus.current = false;
+      mainBtn.current?.focus();
+    }
+  });
 
   return (
     <fieldset className="insp-group" aria-labelledby={legend} aria-describedby={hint || (!has && emptyNote) ? hintId : undefined}>
@@ -36,18 +46,21 @@ export default function SrcImagePicker({ label, value, onChange, emptyNote, hint
             {thumb ? <img src={thumb} alt="" /> : <ImageOff size={18} aria-hidden="true" />}
           </div>
           <div className="img-field__actions">
-            <button type="button" className="btn btn--sm" onClick={() => setOpen(true)}>
+            <button ref={mainBtn} type="button" className="btn btn--sm" onClick={() => setOpen(true)}>
               <RefreshCw size={13} aria-hidden="true" />
               Replace
             </button>
-            <button type="button" className="btn btn--sm btn--ghost img-field__remove" onClick={() => onChange(null)}>
+            <button type="button" className="btn btn--sm btn--ghost img-field__remove" onClick={() => {
+                refocus.current = true;
+                onChange(null);
+              }}>
               <X size={13} aria-hidden="true" />
               Remove
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="img-field__choose" onClick={() => setOpen(true)}>
+        <button ref={mainBtn} type="button" className="img-field__choose" onClick={() => setOpen(true)}>
           <ImagePlus size={16} aria-hidden="true" />
           Choose image
         </button>
@@ -63,7 +76,10 @@ export default function SrcImagePicker({ label, value, onChange, emptyNote, hint
         onClose={() => setOpen(false)}
         onPick={([m]: MediaItem[]) => {
           setOpen(false);
-          if (m) onChange(m.src);
+          if (m) {
+            refocus.current = true;
+            onChange(m.src);
+          }
         }}
       />
     </fieldset>

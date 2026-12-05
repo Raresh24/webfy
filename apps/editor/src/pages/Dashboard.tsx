@@ -70,8 +70,6 @@ export default function Dashboard() {
       }
       if (err instanceof ApiError && err.code === "demo_limit") {
         setError("Demo accounts can have one site. Create an account to build more.");
-      } else if (err instanceof ApiError && err.code === "invalid_slug") {
-        setError("Address must be 3-32 characters: lowercase letters, digits and inner hyphens.");
       } else {
         setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
       }

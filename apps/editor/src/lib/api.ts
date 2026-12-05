@@ -13,6 +13,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     public readonly details?: ValidationIssue[],
+    /** Human-readable explanation some endpoints add next to the code (e.g. invalid_slug). */
+    public readonly reason?: string,
   ) {
     super(code);
     this.name = "ApiError";
@@ -80,9 +82,11 @@ async function request<T>(
   if (!res.ok) {
     let code = "unknown";
     let details: ValidationIssue[] | undefined;
+    let reason: string | undefined;
     try {
-      const data = (await res.json()) as { error?: unknown; errors?: unknown };
+      const data = (await res.json()) as { error?: unknown; errors?: unknown; reason?: unknown };
       if (typeof data.error === "string") code = data.error;
+      if (typeof data.reason === "string") reason = data.reason;
       if (Array.isArray(data.errors)) {
         details = data.errors.filter(
           (e): e is ValidationIssue =>
@@ -92,7 +96,7 @@ async function request<T>(
     } catch {
       // non-JSON error body; keep "unknown"
     }
-    throw new ApiError(res.status, code, details);
+    throw new ApiError(res.status, code, details, reason);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

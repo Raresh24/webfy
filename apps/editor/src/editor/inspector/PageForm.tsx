@@ -141,7 +141,7 @@ export default function PageForm({ doc, pageId, apply }: Props) {
         <SrcImagePicker
           label="Social image"
           value={page.seo.image}
-          onChange={(src) => apply((d) => updatePage(d, pageId, { image: src }),)}
+          onChange={(src) => apply((d) => updatePage(d, pageId, { image: src }))}
           hint="Shown when this page is shared. 1200 × 630 works best."
         />
       </section>

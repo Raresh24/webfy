@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { validateSlug } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 
@@ -40,10 +41,26 @@ export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const next = slug.trim();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const moveRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  // Focus follows the step: Move site on confirm, the input when going back to the form.
+  useEffect(() => {
+    if (confirming) moveRef.current?.focus();
+    else if (wasConfirming.current) inputRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (next === current) return onClose();
+    const result = validateSlug(next, { isDemo: false });
+    if (!result.ok) {
+      setError(result.reason);
+      inputRef.current?.focus();
+      return;
+    }
     setError(null);
     setConfirming(true);
   }
@@ -58,7 +75,11 @@ export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }:
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
       setConfirming(false);
-      setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
+      if (err instanceof ApiError) {
+        setError(err.code === "invalid_slug" && err.reason ? err.reason : errorMessage(err.code));
+      } else {
+        setError(errorMessage("unknown"));
+      }
     } finally {
       setBusy(false);
     }
@@ -71,14 +92,18 @@ export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }:
       </label>
       <input
         id={id}
+        ref={inputRef}
         className="input"
         value={slug}
         spellCheck={false}
         autoCapitalize="off"
-        disabled={confirming || busy}
+        readOnly={confirming || busy}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-msg`}
-        onChange={(e) => setSlug(e.target.value)}
+        onChange={(e) => {
+          setSlug(e.target.value);
+          setError(null);
+        }}
       />
       <div id={`${id}-msg`} aria-live="polite">
         {error && (
@@ -95,7 +120,7 @@ export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }:
       <div className="site-settings__actions">
         {confirming ? (
           <>
-            <button type="button" className="btn btn--primary" onClick={onMove} disabled={busy}>
+            <button ref={moveRef} type="button" className="btn btn--primary" onClick={onMove} disabled={busy}>
               {busy ? "Moving…" : "Move site"}
             </button>
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy}>
