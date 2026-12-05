@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { LogOut, Plus } from "lucide-react";
+import type { TemplateId } from "@webfy/renderer";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
 import { clearDemoSession, wasDemoSession } from "../lib/demo";
 import { errorMessage } from "../lib/errors";
+import TemplatePicker from "../components/TemplatePicker";
 import SiteRow from "../components/SiteRow";
 import Wordmark from "../components/Wordmark";
 
@@ -17,6 +19,7 @@ export default function Dashboard() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [template, setTemplate] = useState<TemplateId>("starter");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -59,10 +62,9 @@ export default function Dashboard() {
     setBusy(true);
     setError(null);
     try {
-      const { site } = await api.createSite(name, user.isDemo ? undefined : slug || undefined);
-      setSites((prev) => [site, ...prev]);
-      setName("");
-      setSlug("");
+      const { site } = await api.createSite(name, user.isDemo ? undefined : slug || undefined, template);
+      navigate(`/sites/${encodeURIComponent(site.id)}/edit`);
+      return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
@@ -151,6 +153,7 @@ export default function Dashboard() {
                   <input className="input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="corner-cafe" required />
                 </label>
               )}
+              <TemplatePicker value={template} onChange={setTemplate} />
               {error && <p role="alert" className="form-error">{error}</p>}
               <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
                 <Plus size={14} aria-hidden="true" />

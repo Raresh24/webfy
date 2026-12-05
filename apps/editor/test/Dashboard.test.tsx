@@ -124,6 +124,47 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a name and an address.");
   });
 
+  describe("template picker", () => {
+    const created = { id: "new1", slug: "cafe", name: "Site", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 0 };
+
+    it("offers five templates as radios with Starter selected", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      renderApp();
+      const group = await screen.findByRole("group", { name: "Start from" });
+      const radios = within(group).getAllByRole("radio");
+      expect(radios.map((r) => r.closest("label")?.textContent)).toEqual([
+        expect.stringContaining("Blank"),
+        expect.stringContaining("Starter"),
+        expect.stringContaining("Portfolio"),
+        expect.stringContaining("Business"),
+        expect.stringContaining("Landing page"),
+      ]);
+      expect(within(group).getByRole("radio", { name: /Starter/ })).toBeChecked();
+    });
+
+    it("sends the chosen template and opens the editor", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.createSite).mockResolvedValue({ site: created });
+      renderApp();
+      await userEvent.type(await screen.findByLabelText("Name"), "Site");
+      await userEvent.type(screen.getByLabelText("Address"), "cafe");
+      await userEvent.click(screen.getByRole("radio", { name: /Portfolio/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Create site" }));
+      expect(api.createSite).toHaveBeenCalledWith("Site", "cafe", "portfolio");
+      expect(await screen.findByRole("heading", { name: "Editor route" })).toBeInTheDocument();
+    });
+
+    it("lets demo users choose a template too", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: demo });
+      vi.mocked(api.createSite).mockResolvedValue({ site: created });
+      renderApp();
+      await userEvent.type(await screen.findByLabelText("Name"), "Site");
+      await userEvent.click(screen.getByRole("radio", { name: /Landing page/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Create site" }));
+      expect(api.createSite).toHaveBeenCalledWith("Site", undefined, "landing");
+    });
+  });
+
   describe("messages link", () => {
     it("links to the messages page with the count", async () => {
       vi.mocked(api.me).mockResolvedValue({ user: real });

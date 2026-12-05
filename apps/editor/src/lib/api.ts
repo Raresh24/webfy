@@ -131,8 +131,8 @@ export const api = {
   startDemo: (turnstileToken: string) =>
     request<{ user: User; expiresAt: number }>("/auth/demo", "POST", { turnstileToken }),
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
-  createSite: (name: string, slug?: string) =>
-    request<{ site: SiteSummary }>("/sites", "POST", slug ? { name, slug } : { name }),
+  createSite: (name: string, slug?: string, template?: string) =>
+    request<{ site: SiteSummary }>("/sites", "POST", { name, ...(slug ? { slug } : {}), ...(template ? { template } : {}) }),
   changeSlug: (siteId: string, slug: string) =>
     request<{ site: SiteSummary }>(`/sites/${encodeURIComponent(siteId)}/slug`, "PATCH", { slug }),
   getSite: (id: string) =>
