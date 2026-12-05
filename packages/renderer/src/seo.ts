@@ -1,4 +1,4 @@
-import { MEDIA_SRC_RE, type Page, type SiteDocument } from "@webfy/schema";
+import { MEDIA_SRC_RE, mediaFileName, parseMediaSrc, type Page, type SiteDocument } from "@webfy/schema";
 import { escapeAttr, escapeHtml } from "./escape";
 import { safeImageSrc } from "./image";
 import { sha256Hex } from "./hash";
@@ -59,7 +59,10 @@ export function faviconAsset(site: SiteDocument): { path: string; body: string }
 export function faviconTag(site: SiteDocument): string {
   if (typeof site.favicon === "string" && MEDIA_SRC_RE.test(site.favicon)) {
     const ext = site.favicon.slice(site.favicon.lastIndexOf(".") + 1);
-    return `<link rel="icon" type="${FAVICON_TYPES[ext] ?? "image/webp"}" href="${escapeAttr(site.favicon)}">`;
+    // A favicon is tiny: use the smallest stored variant (the 480 one exists whenever the original is wider).
+    const media = parseMediaSrc(site.favicon);
+    const href = media ? `/media/${mediaFileName(media.id, Math.min(media.width, 480), media.ext)}` : site.favicon;
+    return `<link rel="icon" type="${FAVICON_TYPES[ext] ?? "image/webp"}" href="${escapeAttr(href)}">`;
   }
   const asset = faviconAsset(site)!;
   return `<link rel="icon" type="image/svg+xml" href="/${escapeAttr(asset.path)}">`;

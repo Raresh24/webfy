@@ -61,11 +61,19 @@ describe("faviconTag", () => {
   it("links an uploaded favicon with a type from its extension", () => {
     const d = createStarterSite("Cafe");
     d.favicon = MEDIA;
-    expect(faviconTag(d)).toBe(`<link rel="icon" type="image/webp" href="${MEDIA}">`);
+    expect(faviconTag(d)).toBe(`<link rel="icon" type="image/webp" href="/media/0123456789abcdef01234567-480.webp">`);
     d.favicon = "/media/0123456789abcdef01234567-960.jpg";
     expect(faviconTag(d)).toContain('type="image/jpeg"');
     d.favicon = "/media/0123456789abcdef01234567-960.gif";
     expect(faviconTag(d)).toContain('type="image/gif"');
+  });
+
+  it("uses the smallest stored variant: 480 for wider originals, the original otherwise", () => {
+    const d = createStarterSite("Cafe");
+    d.favicon = "/media/0123456789abcdef01234567-2400.jpg";
+    expect(faviconTag(d)).toContain('href="/media/0123456789abcdef01234567-480.jpg"');
+    d.favicon = "/media/0123456789abcdef01234567-320.jpg";
+    expect(faviconTag(d)).toContain('href="/media/0123456789abcdef01234567-320.jpg"');
   });
 
   it("falls back to the monogram for unsafe or missing favicons", () => {
@@ -111,7 +119,7 @@ describe("monogram favicon in renderSite", () => {
     d.favicon = MEDIA;
     const files = renderSite(d, { isDemo: false, fontBytes, siteUrl: URL });
     expect(find(files)).toBeUndefined();
-    expect(files.find((f) => f.path === "index.html")!.body).toContain(`<link rel="icon" type="image/webp" href="${MEDIA}">`);
+    expect(files.find((f) => f.path === "index.html")!.body).toContain(`<link rel="icon" type="image/webp" href="/media/0123456789abcdef01234567-480.webp">`);
   });
 
   it("gives the 404 page a favicon but no canonical or Open Graph tags", () => {

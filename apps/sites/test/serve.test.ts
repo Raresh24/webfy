@@ -104,6 +104,7 @@ describe("sites worker", () => {
     const r = await get("alice.webfy.localhost", "/about?x=1", { redirect: "manual" });
     expect(r.status).toBe(301);
     expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/about/?x=1");
+    expect(r.headers.get("content-security-policy")).toBe(CSP);
   });
 
   it("redirects uppercase paths to lowercase, keeping the query", async () => {

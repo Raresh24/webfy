@@ -114,14 +114,14 @@ export default {
     const redirect = (forceSlash = false) =>
       new Response(null, {
         status: 301,
-        headers: {
+        headers: securityHeaders({
           Location:
             url.origin +
             "/" +
             segments.map(encodeURIComponent).join("/") +
             (segments.length > 0 && (trailing || needsSlash || forceSlash) ? "/" : "") +
             url.search,
-        },
+        }),
       });
     if (lower !== pathname || needsSlash) return redirect();
 
