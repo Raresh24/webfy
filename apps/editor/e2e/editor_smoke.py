@@ -37,7 +37,7 @@ SUBMISSIONS = [
     {"id": "m2", "page": "/", "name": "Mira Okafor", "email": "mira@example.com",
      "message": "Hi! We are opening a bakery in March and need a logo and a small website. Are you taking on new projects this spring?",
      "createdAt": int(time.time() * 1000) - 2 * 3600 * 1000},
-    {"id": "m1", "page": "/", "name": "Tomas Brandt", "email": "tomas@example.com",
+    {"id": "m1", "page": "/contact/", "name": "Tomas Brandt", "email": "tomas@example.com",
      "message": "Loved the harbour series. Do you sell prints, and do you ship to Germany?",
      "createdAt": int(time.time() * 1000) - 26 * 3600 * 1000},
 ]
@@ -140,7 +140,7 @@ class FakeApi:
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=cors)
         summary = {"id": "s1", "slug": "corner-cafe", "name": self.doc["name"], "updatedAt": self.updated_at, "url": LIVE_URL,
-                   "publishedAt": None, "messageCount": len(SUBMISSIONS)}
+                   "publishedAt": int(time.time() * 1000) - 3 * 3600 * 1000, "messageCount": len(SUBMISSIONS)}
         new_summary = {"id": "s2", "slug": "studio-nine", "name": "Studio Nine", "updatedAt": self.updated_at, "url": "https://studio-nine.webfy.site",
                        "publishedAt": None, "messageCount": 0}
         if path == "/auth/me":
@@ -303,6 +303,9 @@ def run(base, fake):
             aside.wait_for()
             page.get_by_role("heading", name="Corner Cafe").wait_for()
             check("0. the dashboard lists the site with its message count", page.get_by_role("link", name="Messages, 2").is_visible())
+            row_clipped = page.evaluate("""() => [...document.querySelectorAll('.site__name-text, .site__url, .site__address')]
+                .filter(e => e.scrollWidth > e.clientWidth).map(e => e.className)""")
+            check("0. the site row's name and address are not cut off at 1440 px", row_clipped == [], str(row_clipped))
             aside.get_by_label("Name", exact=True).fill("Studio Nine")
             aside.get_by_label("Address", exact=True).fill("studio-nine")
             check("0. the picker offers five templates", aside.get_by_role("radio").count() == 5, str(aside.get_by_role("radio").count()))
@@ -520,6 +523,8 @@ def run(base, fake):
             page.get_by_role("heading", name="Messages").wait_for()
             page.get_by_text("Mira Okafor").wait_for()
             check("12. both messages are listed", page.locator("li.message").count() == 2, str(page.locator("li.message").count()))
+            check("12. each message says where it was sent from",
+                  page.get_by_text("From home page").count() == 1 and page.get_by_text("From /contact/").count() == 1)
             check("12. the sender's email is a mailto link",
                   page.get_by_role("link", name="mira@example.com").get_attribute("href") == "mailto:mira%40example.com")
             page.mouse.move(720, 4)
