@@ -1,24 +1,72 @@
 # Webfy
 
-Webfy is a website-builder platform: people build multi-page sites in a visual, section-based editor and publish them with one click on their own subdomain of the platform. The monorepo holds the API (Cloudflare Workers), the browser-based editor (React), and the shared packages they both use. The sites server reads the root domain from its `ROOT_DOMAIN` variable (`apps/sites/wrangler.toml`), and it is `webfy.localhost` until the real domain is bought.
+Webfy is a website builder. You build multi-page sites in a visual, section-based editor, then publish them with one click to your own subdomain. Published sites are plain static HTML and CSS served from the edge, with a contact form that sends messages to your dashboard. It runs on Cloudflare Workers, D1 and R2, and the whole thing is a TypeScript monorepo.
 
-## Run it locally
-
-Short version: `pnpm install`, copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and `apps/editor/.env.example` to `apps/editor/.env`, then `pnpm dev`. The full beginner-friendly walkthrough, including deploying to Cloudflare, is in [docs/SETUP.md](docs/SETUP.md).
-
-## Editor
+It is a portfolio project: built end to end (editor, API, publishing pipeline, hosting) by one person with an AI assistant, with tests at every layer.
 
 ![Webfy editor](docs/images/editor.png)
 
-The editor shows your site as it will be published, in a live preview you can switch between desktop, tablet and phone widths. Click a section to select it, then edit its text right in the preview or use the inspector on the right for buttons, links, variants, backgrounds, and the site's colours, fonts and corners. The left panel holds your pages and sections: add, duplicate or delete them, and drag sections into a new order. Every change is undoable, saves automatically (and flushes when you leave), and a site with a problem is never saved half-broken. **Publish** saves, then puts the site live on its subdomain.
+| Start from a template | Read your messages |
+| --- | --- |
+| ![New site panel with the template picker](docs/images/templates.png) | ![Messages page with two contact form messages](docs/images/messages.png) |
 
-### Sections and media
+## Features
 
-- **Image uploads.** Drop JPEG, PNG, WebP, AVIF or GIF files into the media library (up to 15 MB each). The browser resizes them into several sizes and stores them for you; published pages pick the right size for each screen.
-- **Sections.** Navigation bar, hero, text, text with image, cards, testimonials, gallery, video, call to action and footer, each with a few variants.
-- **Galleries.** Grid, masonry or carousel, with captions and a lightbox. Without JavaScript every picture is still a plain link to the full-size file.
-- **Video.** Paste a YouTube or Vimeo link; the page embeds it privacy-friendly (no cookies until played).
-- **Self-hosted fonts.** Inter, Source Serif 4 and JetBrains Mono are served from the site's own address, so there are no calls to Google Fonts. Only the fonts a site uses are included.
-- **Limits.** 20 images for a demo site, 500 per real site.
+- **Editor.** Live preview at desktop, tablet and phone widths. Click a section and edit its text in place, or use the inspector for links, variants, backgrounds and the site's colours, fonts and corners. Drag to reorder, undo and redo everything, autosave with conflict detection. The preview is the same HTML the published site uses, in a sandboxed iframe with no scripts.
+- **Sections.** Navigation bar, hero, text, text with image, cards, testimonials, gallery, video, contact form, call to action and footer, each with a few variants. Look and feel is a site-wide theme (five palettes, three font pairs, corner radius, spacing), not per-section CSS.
+- **Media.** Upload JPEG, PNG, WebP, AVIF or GIF. The browser resizes each image into several widths, the API stores them in R2 under a content-addressed name, and published pages use `srcset`. Galleries have a lightbox, and without JavaScript each picture is still a link to the full-size file. YouTube and Vimeo (including unlisted links) embed without cookies until played.
+- **Forms.** The contact form section posts to `/_webfy/forms` on the site's own origin. Messages land in a per-site inbox in the dashboard. A honeypot field and a rate limit (5 per 10 minutes per IP and site) fend off spam; the inbox is capped at 1000 messages (20 on demo sites). With JavaScript the form shows its status inline; without it the browser gets a 303 to a themed "message sent" page.
+- **Templates.** Blank, Starter, Portfolio, Business and Landing page, chosen when you create a site. Creating a site opens the editor on it.
+- **SEO.** Canonical URL, Open Graph and Twitter tags, a favicon (uploaded, or a generated monogram SVG), `robots.txt` and `sitemap.xml`. Per-page descriptions and social images. The site address can be changed later.
+- **Publishing and rollback.** Publish writes an immutable deploy to R2 and flips one pointer. Every earlier version stays listed and can be restored. Pruning never touches the live deploy.
+- **Demo mode.** Visitors can try the editor without an account. A demo is one site with tighter limits and is deleted after 24 hours, behind a bot check and a rate limit.
 
-The screenshot shows a gallery with uploaded images, and the browser smoke test that produces it is described in [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+## Architecture
+
+```mermaid
+flowchart LR
+  Owner([Site owner]) --> Editor["Editor<br/>React, Cloudflare Pages"]
+  Editor -- "JSON + cookie session" --> API["API worker<br/>Hono"]
+  API --> D1[("D1<br/>users, sites, deploys,<br/>media, messages")]
+  API --> R2[("R2<br/>deploys and media")]
+  Visitor([Visitor]) --> Sites["Sites worker<br/>serves *.root-domain"]
+  Sites --> R2
+  Sites -- "form posts, slug lookup" --> D1
+  Renderer["Renderer package<br/>sections to static HTML"] -.-> Editor
+  Renderer -.-> API
+```
+
+The renderer and the schema are shared packages. The editor uses the renderer for its preview; the API uses the same renderer to build a deploy. Visitors only talk to the sites worker, which serves files from R2 and handles form posts itself.
+
+## Design decisions
+
+- **One renderer for preview and publish.** `packages/renderer` turns a validated site document into HTML. The editor preview and the published output come from the same code, so what you see is what ships. The editor adds only data attributes for selection and inline editing.
+- **Static output, no runtime framework.** Published pages are HTML and CSS, with a few lines of progressive JavaScript only where a section needs it (lightbox, carousel, form status). Fonts are self-hosted and only the faces a theme uses are included. Every response from the sites worker carries a Content-Security-Policy.
+- **Forms on the site's own origin.** A cross-origin post to the API would collide with the CSP's `form-action 'self'`, and would make the page depend on a second host. The sites worker handles `POST /_webfy/forms` itself and writes to D1.
+- **Content-addressed media.** Media files are named from a hash of their bytes and live outside the deploy folders, so deploys stay small, rollbacks never break images, and files can be cached forever. Uploads are conditional writes (`If-None-Match: *`).
+- **Hashed sessions and atomic limits.** Only a SHA-256 of the session id is stored. The demo rate limit, the media quota and media deletion are single guarded SQL statements, so parallel requests cannot overshoot a limit or race a delete. Passwords use PBKDF2.
+
+## Tech stack
+
+TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. Hono, Cloudflare Workers, D1 and R2 for the API and the sites worker. Zod for the document schema. Vitest (with the Workers pool for the two workers) and Testing Library for tests; a Playwright script drives the built editor in Chromium.
+
+| Package | What it is |
+| --- | --- |
+| `packages/schema` | Zod schema for the site document, slug and name rules |
+| `packages/renderer` | Sections, themes and templates; document to static HTML and CSS |
+| `packages/fonts` | Self-hosted font data used at publish time |
+| `apps/api` | Auth, sites, publishing, media, messages (Worker, D1, R2) |
+| `apps/sites` | Serves published sites, handles contact form posts (Worker) |
+| `apps/editor` | The editor and dashboard (React) |
+
+## Tests
+
+`pnpm test` runs 864 tests, all passing: schema 36, fonts 3, renderer 370, sites worker 41, editor 281, API 133. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 46 checks) creates a site from a template, edits, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+
+## Run it
+
+`pnpm install`, copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and `apps/editor/.env.example` to `apps/editor/.env`, apply the local migrations, then `pnpm dev`. The step-by-step guide, including deploying to Cloudflare and upgrading from an earlier version, is [docs/SETUP.md](docs/SETUP.md).
+
+## Status
+
+Not deployed on a custom domain yet. See [docs/superpowers/notes/carryover.md](docs/superpowers/notes/carryover.md) for open items. The design spec is [docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md](docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md).

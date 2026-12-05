@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "name": "Studio Nine",
+  "theme": {
+    "palette": "midnight",
+    "fontPair": "classic",
+    "radius": "md",
+    "spacing": "normal"
+  },
+  "pages": [
+    {
+      "id": "21edcba9-3e8a-4b81-a38e-2de73416357e",
+      "slug": "",
+      "title": "Work",
+      "seo": {
+        "description": "Selected projects by Studio Nine."
+      },
+      "sections": [
+        {
+          "id": "df91f6a3-29cb-4635-b31b-66d8bcf03ea7",
+          "type": "navbar",
+          "variant": "simple",
+          "props": {
+            "brand": "Studio Nine",
+            "links": "auto",
+            "cta": {
+              "label": "Hire me",
+              "href": "/contact/"
+            }
+          }
+        },
+        {
+          "id": "dbf3f457-85a2-4ac2-876d-ff08d0e9994b",
+          "type": "hero",
+          "variant": "centered",
+          "props": {
+            "eyebrow": "Independent designer",
+            "title": "Calm, considered design for brands that want to be remembered",
+            "subtitle": "I help small studios, restaurants and cultural projects find a clear visual voice, from the first sketch to the final launch.",
+            "primary": {
+              "label": "Start a project",
+              "href": "/contact/"
+            },
+            "secondary": {
+              "label": "About me",
+              "href": "/about/"
+            }
+          }
+        },
+        {
+          "id": "8dbf589d-f4cc-47ad-8e9e-a32c3acd96f0",
+          "type": "gallery",
+          "variant": "grid",
+          "props": {
+            "heading": "Selected work",
+            "intro": "A few recent projects. Add your own pictures to replace the placeholders.",
+            "images": []
+          }
+        },
+        {
+          "id": "0fa84e66-7a95-44ec-b5b4-226b4fea68b7",
+          "type": "cards",
+          "variant": "numbered",
+          "props": {
+            "heading": "How I work",
+            "items": [
+              {
+                "title": "Listen",
+                "text": "We start with a conversation about your audience, your goals and what you want people to feel."
+              },
+              {
+                "title": "Explore",
+                "text": "I sketch two or three directions and we pick the one that fits, rather than polishing everything."
+              },
+              {
+                "title": "Deliver",
+                "text": "You get tidy files, a short style guide and a handover call so your team can carry on without me."
+              }
+            ]
+          }
+        },
+        {
+          "id": "803cb39a-4f3b-4b54-bb1b-6581f937cb32",
+          "type": "cta",
+          "variant": "banner",
+          "props": {
+            "heading": "Have a project in mind?",
+            "text": "I take on four or five projects a year. Tell me about yours and I will reply within two working days.",
+            "primary": {
+              "label": "Send a message",
+              "href": "/contact/"
+            }
+          }
+        },
+        {
+          "id": "6989b02a-46b7-4c82-8f37-75141d9de2cf",
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "text": "© Studio Nine",
+            "links": [
+              {
+                "label": "Work",
+                "href": "/"
+              },
+              {
+                "label": "About",
+                "href": "/about/"
+              },
+              {
+                "label": "Contact",
+                "href": "/contact/"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "21af41f0-fe16-45f0-986b-f74539dc5b1e",
+      "slug": "about",
+      "title": "About",
+      "seo": {
+        "description": "About Studio Nine."
+      },
+      "sections": [
+        {
+          "id": "c6b9a2d8-033d-4dc2-b97f-8f8c66565b09",
+          "type": "navbar",
+          "variant": "simple",
+          "props": {
+            "brand": "Studio Nine",
+            "links": "auto",
+            "cta": {
+              "label": "Hire me",
+              "href": "/contact/"
+            }
+          }
+        },
+        {
+          "id": "911e56a1-9727-42bb-8f8d-a9d57aac7d73",
+          "type": "text-image",
+          "variant": "image-right",
+          "props": {
+            "eyebrow": "About",
+            "heading": "Twelve years of making things look like they belong",
+            "body": "I am Studio Nine, a designer who started out in print and moved to the web when clients began asking for both. I work with a small number of clients at a time so that every project gets real attention.\n\nWhen I am not designing, I am usually printing posters on an old letterpress or hiking with a sketchbook.",
+            "link": {
+              "label": "See the work",
+              "href": "/"
+            }
+          }
+        },
+        {
+          "id": "5720ac01-fd4d-40cd-bd07-1f8be50a02e9",
+          "type": "testimonials",
+          "variant": "grid",
+          "props": {
+            "heading": "Kind words",
+            "items": [
+              {
+                "quote": "She turned a vague idea into an identity we are proud of. Customers mention our new look every week.",
+                "name": "Clara Jensen",
+                "role": "Owner, Harbour Bakehouse"
+              },
+              {
+                "quote": "Clear communication, no surprises and beautiful results. I would hire her again tomorrow.",
+                "name": "Tomas Reyes",
+                "role": "Director, Lantern Theatre"
+              },
+              {
+                "quote": "The style guide made it easy for our whole team to stay consistent.",
+                "name": "Priya Nair",
+                "role": "Founder, Field & Fern"
+              }
+            ]
+          }
+        },
+        {
+          "id": "c33fe76f-c023-40a6-8030-57a3e5b0614d",
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "text": "© Studio Nine",
+            "links": [
+              {
+                "label": "Work",
+                "href": "/"
+              },
+              {
+                "label": "About",
+                "href": "/about/"
+              },
+              {
+                "label": "Contact",
+                "href": "/contact/"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "37e47791-9392-45ac-ae10-ea686c5b569b",
+      "slug": "contact",
+      "title": "Contact",
+      "seo": {
+        "description": "Get in touch with Studio Nine."
+      },
+      "sections": [
+        {
+          "id": "9221a951-82b9-453e-8c1a-79b523126770",
+          "type": "navbar",
+          "variant": "simple",
+          "props": {
+            "brand": "Studio Nine",
+            "links": "auto",
+            "cta": {
+              "label": "Hire me",
+              "href": "/contact/"
+            }
+          }
+        },
+        {
+          "id": "1f44cf4a-bf39-4646-8978-5df54774ee20",
+          "type": "form",
+          "variant": "split",
+          "props": {
+            "heading": "Let's talk about your project",
+            "intro": "Tell me a little about what you need, your timeline and any budget you have in mind. I read every message myself.",
+            "submitLabel": "Send message",
+            "successMessage": "Thanks! Your message is on its way and I will reply within two working days."
+          }
+        },
+        {
+          "id": "e8b3e77f-ee12-475f-a33c-7073f304902c",
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "text": "© Studio Nine",
+            "links": [
+              {
+                "label": "Work",
+                "href": "/"
+              },
+              {
+                "label": "About",
+                "href": "/about/"
+              },
+              {
+                "label": "Contact",
+                "href": "/contact/"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

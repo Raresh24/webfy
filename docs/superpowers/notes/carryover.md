@@ -15,7 +15,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Buy the domain and move editor and API to `app.` and `api.` on it. Until then login on the deployed editor does not work (cross-site cookie).
 - At the first production deploy: measure login CPU time with `wrangler tail --env production`; on error 1102 switch to Workers Paid ($5/month). Do not lower PBKDF2 iterations. Verify the cookie flow in Safari (only Chrome was tested).
 - Done in Plan 3: Hono `HTTPException` is mapped in the error handler; the site document is capped at 512 KiB (`document_too_large`); an expired demo user on the dashboard's first load is sent to `/try`.
-- Plan 5: store a SHA-256 of session ids instead of the raw id; make the demo rate limit atomic.
+- Done in Plan 5: session ids are stored as a SHA-256, the demo rate limit is atomic (see "Done in Plan 5").
 
 ## From Plan 2 (Renderer and publishing)
 
@@ -79,23 +79,35 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 ### From Plan 4 (open)
 - **Safari check of uploads.** Test the media library in Safari: canvas resizing, WebP encoding and the JPEG fallback (browsers that cannot encode WebP return PNG, which triggers the JPEG fallback), AVIF decoding, drag and drop, and the lightbox `<dialog>`. Only Chromium was tested.
 - **Firefox downscale quality.** Canvas downscaling in Firefox can look softer for large reductions (for example 24 MP to 480 px). Look at real photos; step the resize down in halves if needed.
-- **Atomic quotas.** The image quota check and the insert are separate statements, so parallel uploads can overshoot by a few. Make it one conditional INSERT (same family as the Plan 5 atomic rate limit).
-- **Delete races.** Delete checks the saved document, so a picture added in an unsaved edit can be deleted (the editor flushes autosave first, but another tab or a publish in between is not covered). Images referenced only by older deploys can break on a rollback; the delete dialog says so.
-- **Vimeo unlisted links.** Unlisted videos need the `?h=` hash, which the embed URL does not carry yet; those links do not play.
+- **Delete and unsaved edits.** Delete checks the saved document, so a picture added in an unsaved edit can be deleted (the editor flushes autosave first, but another tab or a publish in between is not covered). Images referenced only by older deploys can break on a rollback; the delete dialog says so. (The delete race itself is fixed in Plan 5.)
 - **Embeds and consent.** YouTube and Vimeo load inside the visitor's browser on first view with no consent step. Revisit if a cookie banner is ever added.
 - **Smoke test.** The upload flow runs against a mock API, so the real multipart limits and R2 are covered only by the API tests. A run against `wrangler dev` would close that gap.
 
-### Plan 5 (forms and hardening)
-- Forms are handled on the site's own origin in the sites worker (`POST /_webfy/forms`), not cross-origin to the API. The CSP's `form-action 'self'` and `connect-src` would block a cross-origin post.
-- Use `If-None-Match: *` for conditional writes.
-- Send the CSP on plain 404 pages too.
-- Compute expired demo ids once per cleanup run.
-- Add a test with a real (non-demo) user against `is_demo`.
-- Deferral log level.
-- Hashed session ids (see Plan 1).
-- Atomic demo rate limit (see Plan 1).
+### Done in Plan 5 (forms and hardening)
+- Hardening:
+  - Session ids are stored as a SHA-256 (migration `0004` deletes all old sessions, so everyone signs in again once).
+  - The demo-start rate limit is atomic.
+  - The media quota is one conditional INSERT, so parallel uploads cannot overshoot.
+  - Media delete is one guarded DELETE (row before objects), so it cannot race an insert or a reference.
+  - Activate is `UPDATE ... WHERE EXISTS` and 404s on 0 changes; unauthenticated 401 tests cover the publish and deploy routes.
+  - R2 writes use `If-None-Match: *`.
+  - Cleanup computes the expired demo ids once, also removes submissions and the form rate-limit log, and logs deferrals at warn level.
+  - A test with a real (non-demo) user against `is_demo`.
+- Forms: contact form section (simple and split) posts to `/_webfy/forms` on the site's own origin in the sites worker (not cross-origin to the API, which the CSP's `form-action 'self'` and `connect-src` would block). Honeypot; 5 per 10 minutes per IP and site, keyed by a hash; inbox capped at 1000 (20 for demo). Progressive JS with an inline status; without JS a 303 to a themed `/_webfy/sent/` page.
+- The CSP is sent on every sites-worker response, plain 404 pages included.
+- Templates: Blank, Starter, Portfolio, Business, Landing page; picker in the New site panel, and creating a site opens the editor. The site address can be changed (`PATCH /sites/:id/slug`, dashboard Settings).
+- Messages: submissions API and a Messages page in the dashboard (with a count per site).
+- SEO: canonical, Open Graph and Twitter tags, favicon (uploaded or a generated monogram SVG), `robots.txt`, `sitemap.xml`; inspector Site tab (name, favicon) and a social image per page.
+- Unlisted Vimeo links play (the `?h=` hash is carried into the embed).
+- The smoke test covers templates, the contact form and the Messages page, and produces the README screenshots.
+
+### From Plan 5 (open)
+- **No email notification for new messages.** By design for now: messages are only in the dashboard. Add a notification (email or a daily digest) if people miss messages.
+- **Dashboard layout at 1440 px.** With the Settings button added, a site row's name and address wrap onto several lines next to the button group (see `docs/images/templates.png`). Give the info column a larger share or let the actions wrap under it.
+- **New site aside on short viewports.** The template picker makes the aside about 690 px tall. It fits at 900 px (checked in the smoke test), but on a laptop with a shorter window the Create button needs scrolling. Check at about 700 px and consider a more compact picker (descriptions hidden) if it bothers.
+- **Smoke test gaps.** It does not submit a form on a published site; that path (sites worker, D1, rate limit, 303 page) is covered only by the sites worker tests. Part of "smoke against `wrangler dev`" above.
+- **Existing sites need a re-publish** to get the SEO tags, `robots.txt` and `sitemap.xml`; nothing does that automatically.
 
 ### Domain
 - Before buying, decide whether user sites live on a separate registrable domain (like `github.io` or `vercel.app`) so one user's site can never share cookies or reputation with the app. It costs a second domain.
-- Restore vs prune race: make activate `UPDATE ... WHERE EXISTS (SELECT 1 FROM deploys WHERE id=? AND site_id=?)` and 404 on 0 changes; add unauthenticated 401 tests for publish/deploys routes.
 

@@ -2,7 +2,7 @@
 
 Serves the built editor (apps/editor/dist), mocks every API call, and drives the
 real UI in headless Chromium through the main authoring flow. Exits non-zero on
-the first failed check. It also writes docs/images/editor.png for the README.
+the first failed check. It also writes docs/images/editor.png, templates.png and messages.png for the README.
 
 Run it with `pnpm --filter editor e2e` (builds first). See e2e/README.md.
 """
@@ -28,7 +28,19 @@ except ImportError:
 
 EDITOR_DIR = Path(__file__).resolve().parent.parent
 DIST = EDITOR_DIR / "dist"
-SCREENSHOT = EDITOR_DIR.parent.parent / "docs" / "images" / "editor.png"
+IMAGES = EDITOR_DIR.parent.parent / "docs" / "images"
+SCREENSHOT = IMAGES / "editor.png"
+# The document the real API stores for template "portfolio" (createSiteFromTemplate), generated once.
+PORTFOLIO_DOC = json.loads((Path(__file__).resolve().parent / "portfolio_site.json").read_text())
+# Two messages the Contact form on the site received.
+SUBMISSIONS = [
+    {"id": "m2", "page": "/", "name": "Mira Okafor", "email": "mira@example.com",
+     "message": "Hi! We are opening a bakery in March and need a logo and a small website. Are you taking on new projects this spring?",
+     "createdAt": int(time.time() * 1000) - 2 * 3600 * 1000},
+    {"id": "m1", "page": "/", "name": "Tomas Brandt", "email": "tomas@example.com",
+     "message": "Loved the harbour series. Do you sell prints, and do you ship to Germany?",
+     "createdAt": int(time.time() * 1000) - 26 * 3600 * 1000},
+]
 API = "http://api.test"  # the value of VITE_API_URL the e2e script builds with
 LIVE_URL = "https://corner-cafe.webfy.site"
 
@@ -106,6 +118,8 @@ class FakeApi:
         self.publishes = 0
         self.media = []  # library items, newest first
         self.files = {}  # file name -> bytes, as the media host serves them
+        self.created = []  # bodies of POST /sites
+        self.new_doc = None  # the document of the site created from a template
 
     def install(self, page):
         page.route(API + "/**", self.handle)
@@ -117,7 +131,7 @@ class FakeApi:
             "Access-Control-Allow-Origin": self.origin,
             "Access-Control-Allow-Credentials": "true",
             "Access-Control-Allow-Headers": "Content-Type",
-            "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE",
+            "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE",
         }
 
         def reply(status, body=None):
@@ -125,9 +139,23 @@ class FakeApi:
 
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=cors)
-        summary = {"id": "s1", "slug": "corner-cafe", "name": self.doc["name"], "updatedAt": self.updated_at, "url": LIVE_URL, "publishedAt": None}
+        summary = {"id": "s1", "slug": "corner-cafe", "name": self.doc["name"], "updatedAt": self.updated_at, "url": LIVE_URL,
+                   "publishedAt": None, "messageCount": len(SUBMISSIONS)}
+        new_summary = {"id": "s2", "slug": "studio-nine", "name": "Studio Nine", "updatedAt": self.updated_at, "url": "https://studio-nine.webfy.site",
+                       "publishedAt": None, "messageCount": 0}
         if path == "/auth/me":
             return reply(200, {"user": {"id": "u1", "email": "owner@example.com", "isDemo": False}})
+        if path == "/sites" and req.method == "GET":
+            return reply(200, {"sites": [summary]})
+        if path == "/sites" and req.method == "POST":
+            body = json.loads(req.post_data or "{}")
+            self.created.append(body)
+            self.new_doc = {**copy.deepcopy(PORTFOLIO_DOC), "name": body["name"]}
+            return reply(201, {"site": new_summary})
+        if path == "/sites/s2" and req.method == "GET":
+            return reply(200, {"site": {**new_summary, "document": self.new_doc}})
+        if path == "/sites/s1/submissions" and req.method == "GET":
+            return reply(200, {"submissions": SUBMISSIONS, "nextBefore": None})
         if path == "/sites/s1" and req.method == "GET":
             return reply(200, {"site": {**summary, "document": self.doc}})
         if path == "/sites/s1" and req.method == "PUT":
@@ -268,6 +296,36 @@ def run(base, fake):
 
             def preview_follows(expected):
                 return wait_until(page, lambda: preview_ids() == expected)
+
+            # 0. the dashboard: choose the Portfolio template for a new site
+            page.goto(f"{base}/")
+            aside = page.locator("aside.new-site")
+            aside.wait_for()
+            page.get_by_role("heading", name="Corner Cafe").wait_for()
+            check("0. the dashboard lists the site with its message count", page.get_by_role("link", name="Messages, 2").is_visible())
+            aside.get_by_label("Name", exact=True).fill("Studio Nine")
+            aside.get_by_label("Address", exact=True).fill("studio-nine")
+            check("0. the picker offers five templates", aside.get_by_role("radio").count() == 5, str(aside.get_by_role("radio").count()))
+            aside.locator(".template-card", has_text="Portfolio").click()
+            check("0. Portfolio is selected", aside.get_by_role("radio", name=re.compile(r"^Portfolio")).is_checked())
+            fits = aside.evaluate("el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            check("0. the picker fits the New site panel without horizontal scroll", fits)
+            create_btn = aside.get_by_role("button", name="Create site")
+            create_btn.scroll_into_view_if_needed()
+            page.wait_for_timeout(300)
+            create_box = create_btn.bounding_box()
+            check("0. the Create button is reachable in the viewport", create_box is not None and create_box["y"] + create_box["height"] <= 900, str(create_box))
+            page.mouse.move(720, 4)
+            page.screenshot(path=str(IMAGES / "templates.tmp.png"))
+            create_btn.click()
+            page.wait_for_url(re.compile(r"/sites/s2/edit$"))
+            check("0. the site is created from the template", fake.created == [{"name": "Studio Nine", "slug": "studio-nine", "template": "portfolio"}], str(fake.created))
+            preview.wait_for()
+            frame.locator('[data-wf-section] .wf-hero__title').first.wait_for()
+            check("0. creating opens the editor on the Portfolio document", page.get_by_role("heading", name="Studio Nine").is_visible())
+            page.get_by_role("button", name="Contact /contact").click()
+            frame.locator("form[data-wf-form]").first.wait_for()
+            check("0. the template's contact page shows its form in the preview", frame.locator("form[data-wf-form]").count() == 1)
 
             # 1. open the editor
             page.goto(f"{base}/sites/s1/edit")
@@ -432,6 +490,22 @@ def run(base, fake):
             check("10. everything is saved", wait_until(page, lambda: hero_image().get("alt", "").startswith("Violet")), str(hero_image()))
             page.get_by_text("Saved", exact=True).wait_for()
 
+            # 11. add a Contact form after the gallery; the preview shows it
+            page.get_by_role("button", name=re.compile(r"^Gallery\b")).click()
+            frame.locator(f'[data-wf-section="{gallery_id}"][data-wf-selected]').wait_for()
+            page.get_by_role("button", name="Add section").click()
+            page.get_by_role("dialog", name="Add a section").get_by_role("button", name="Contact form").first.click()
+            check("11. the contact form is saved", wait_until(page, lambda: fake.section_of_type("form") is not None))
+            form_id = fake.section_of_type("form")["id"]
+            check("11. it sits right after the gallery", fake.home_ids().index(form_id) == fake.home_ids().index(gallery_id) + 1, str(fake.home_ids()))
+            form_in_preview = frame.locator(f'[data-wf-section="{form_id}"] form[data-wf-form]')
+            form_in_preview.wait_for()
+            check("11. the preview shows the form with name, email and message fields",
+                  all(form_in_preview.locator(f'[name="{n}"]').count() == 1 for n in ("name", "email", "message")))
+            page.get_by_role("button", name=re.compile(r"^Gallery\b")).click()
+            frame.locator(f'[data-wf-section="{gallery_id}"][data-wf-selected]').wait_for()
+            page.get_by_text("Saved", exact=True).wait_for()
+
             # The README screenshot: desktop, gallery selected, scrolled to show the hero's headline above it.
             preview.element_handle().content_frame().evaluate(
                 "() => scrollTo(0, document.querySelector('[data-wf-section=\"s-hero\"] .wf-hero__eyebrow').getBoundingClientRect().top + scrollY - 16)")
@@ -439,10 +513,25 @@ def run(base, fake):
             page.wait_for_timeout(400)
             image = page.screenshot()
 
+            # 12. the Messages page: open it from the dashboard
+            page.goto(f"{base}/")
+            page.get_by_role("link", name="Messages, 2").click()
+            page.wait_for_url(re.compile(r"/sites/s1/messages$"))
+            page.get_by_role("heading", name="Messages").wait_for()
+            page.get_by_text("Mira Okafor").wait_for()
+            check("12. both messages are listed", page.locator("li.message").count() == 2, str(page.locator("li.message").count()))
+            check("12. the sender's email is a mailto link",
+                  page.get_by_role("link", name="mira@example.com").get_attribute("href") == "mailto:mira%40example.com")
+            page.mouse.move(720, 4)
+            page.wait_for_timeout(300)
+            messages_image = page.screenshot()
+
             check("no console errors", not console_errors, "; ".join(console_errors))
             # Only a fully passing run may replace the committed image.
-            SCREENSHOT.parent.mkdir(parents=True, exist_ok=True)
+            IMAGES.mkdir(parents=True, exist_ok=True)
             SCREENSHOT.write_bytes(image)
+            (IMAGES / "messages.png").write_bytes(messages_image)
+            (IMAGES / "templates.tmp.png").replace(IMAGES / "templates.png")
         finally:
             browser.close()
 
@@ -459,7 +548,7 @@ def main():
         sys.exit(1)
     finally:
         server.shutdown()
-    print(f"\nSmoke test passed ({checks} checks). Screenshot: {SCREENSHOT}")
+    print(f"\nSmoke test passed ({checks} checks). Screenshots in {IMAGES}")
 
 
 if __name__ == "__main__":

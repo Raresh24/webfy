@@ -16,10 +16,11 @@ Then activate the venv in each new terminal: `. .venv/bin/activate` from `apps/e
 pnpm --filter editor e2e
 ```
 
-The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Turnstile key, serves `apps/editor/dist` on a free local port, runs the test, and exits non-zero if anything fails. It takes about 20 seconds.
+The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Turnstile key, serves `apps/editor/dist` on a free local port, runs the test, and exits non-zero if anything fails. It takes about 30 seconds.
 
 ## What it covers
 
+0. Open the dashboard, choose the Portfolio template for a new site (the mock API returns the template's document, stored in `portfolio_site.json`), check that the picker fits the New site panel, and land in the editor on the new site.
 1. Open the editor on a site.
 2. Select the hero and edit its title inline; the autosave PUT arrives.
 3. Add a Text section.
@@ -30,16 +31,18 @@ The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Tur
 8. Switch the preview to phone (375 px).
 9. Publish and see the live URL.
 10. Add a Gallery section, upload three generated 1200 x 800 PNGs through the media library (the mock API stores the resized variants and serves them under `/media/`), check that the preview shows an `<img>` from `/media/` and that the inspector shows thumbnails, fill alt text and captions, and pick a library image for the hero.
+11. Add a Contact form section and see its form (name, email, message) in the preview.
+12. Open the dashboard, follow "Messages, 2" and check that both mocked messages are listed.
 
 It also checks that the preview iframe is sandboxed without `allow-scripts` and that the page logs no console errors.
 
 ## It mocks the API
 
-Every request to `http://api.test` (sites, publishing and the media library, including multipart uploads and the `/media/` files) is answered inside the browser by an in-memory site (`FakeApi` in `editor_smoke.py`). No API, database or network is needed, and nothing real is published.
+Every request to `http://api.test` (sites, templates, messages, publishing and the media library, including multipart uploads and the `/media/` files) is answered inside the browser by an in-memory site (`FakeApi` in `editor_smoke.py`). No API, database or network is needed, and nothing real is published.
 
 ## Screenshot
 
-A passing run rewrites `docs/images/editor.png` (1440 x 900, desktop, gallery selected), which the root README shows. Commit the new image when the editor's look changes.
+A passing run rewrites `docs/images/editor.png` (desktop, gallery selected), `templates.png` (dashboard with the template picker) and `messages.png` (all 1440 x 900), which the root README shows. `portfolio_site.json` is `createSiteFromTemplate("portfolio", ...)` serialised once; regenerate it if the Portfolio template changes. Commit the new image when the editor's look changes.
 
 ## Not covered
 
