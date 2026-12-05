@@ -49,14 +49,14 @@ export function createPortfolioSite(name: string): SiteDocument {
       section("text-image", "image-right", {
         eyebrow: "About",
         heading: "Twelve years of making things look like they belong",
-        body: `I am ${name}, a designer who started out in print and moved to the web when clients began asking for both. I work with a small number of clients at a time so that every project gets real attention.\n\nWhen I am not designing, I am usually printing posters on an old letterpress or hiking with a sketchbook.`,
+        body: `${name} started out in print and moved to the web when clients began asking for both. Only a small number of clients are taken on at a time, so every project gets real attention.\n\nAway from the screen, the time goes to printing posters on an old letterpress or hiking with a sketchbook.`,
         link: { label: "See the work", href: "/" },
       }),
       section("testimonials", "grid", {
         heading: "Kind words",
         items: [
-          { quote: "She turned a vague idea into an identity we are proud of. Customers mention our new look every week.", name: "Clara Jensen", role: "Owner, Harbour Bakehouse" },
-          { quote: "Clear communication, no surprises and beautiful results. I would hire her again tomorrow.", name: "Tomas Reyes", role: "Director, Lantern Theatre" },
+          { quote: "Turned a vague idea into an identity we are proud of. Customers mention our new look every week.", name: "Clara Jensen", role: "Owner, Harbour Bakehouse" },
+          { quote: "Clear communication, no surprises and beautiful results. We'd happily work together again tomorrow.", name: "Tomas Reyes", role: "Director, Lantern Theatre" },
           { quote: "The style guide made it easy for our whole team to stay consistent.", name: "Priya Nair", role: "Founder, Field & Fern" },
         ],
       }),

@@ -6,7 +6,7 @@ export function createBusinessSite(name: string): SiteDocument {
     section("navbar", "simple", { brand: name, links: "auto", cta: { label: "Get a quote", href: "/contact/" } });
   const footer = () =>
     section("footer", "columns", {
-      text: `© ${name}. Family owned and local since 2009.`,
+      text: `© ${name}. Family owned and local.`,
       links: [
         { label: "Home", href: "/" },
         { label: "Services", href: "/services/" },

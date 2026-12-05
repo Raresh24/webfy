@@ -33,6 +33,18 @@ describe("templates", () => {
     });
   }
 
+  it("template copy has no gendered pronouns", () => {
+    for (const id of TEMPLATE_IDS) {
+      expect(JSON.stringify(createSiteFromTemplate(id, "Acme")), id).not.toMatch(/\b(she|her|he|him|his)\b/i);
+    }
+  });
+
+  it("business and landing copy make no invented claims or duplicate buttons", () => {
+    expect(JSON.stringify(createSiteFromTemplate("business", "Acme"))).not.toMatch(/since \d{4}/);
+    const hero = createSiteFromTemplate("landing", "Acme").pages[0]!.sections.find((s) => s.type === "hero")!;
+    expect((hero.props as Record<string, unknown>).secondary).toBeUndefined();
+  });
+
   it("portfolio, business and landing use at least five section types", () => {
     for (const id of ["portfolio", "business", "landing"] as const) {
       const types = new Set(createSiteFromTemplate(id, "X").pages.flatMap((p) => p.sections.map((s) => s.type)));

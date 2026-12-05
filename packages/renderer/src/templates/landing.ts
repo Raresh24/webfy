@@ -20,7 +20,6 @@ export function createLandingSite(name: string): SiteDocument {
         title: "Plan your week in five minutes, not fifty",
         subtitle: `${name} turns your tasks, calendar and notes into one clear plan, so you spend less time organising and more time doing.`,
         primary: { label: "Join the waitlist", href: "/contact/" },
-        secondary: { label: "Contact us", href: "/contact/" },
       }),
       section("cards", "grid", {
         heading: "Everything you need to stay on top of things",
