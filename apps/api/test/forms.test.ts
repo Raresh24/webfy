@@ -44,7 +44,7 @@ async function seed(siteId: string, id: string, createdAt: number) {
     .run();
 }
 
-type Page = { submissions: { id: string; page: string; name: string; email: string; message: string; createdAt: number }[]; nextBefore: number | null };
+type Page = { submissions: { id: string; page: string; name: string; email: string; message: string; createdAt: number }[]; nextBefore: number | null; nextBeforeId: string | null };
 
 describe("submissions API", () => {
   it("lists newest first", async () => {
@@ -61,6 +61,7 @@ describe("submissions API", () => {
       id: `${id}:c`, page: "home", name: "Name c", email: "c@e.com", message: "Hello c", createdAt: 3000,
     });
     expect(body.nextBefore).toBeNull();
+    expect(body.nextBeforeId).toBeNull();
   });
 
   it("paginates with limit and nextBefore", async () => {
@@ -72,9 +73,29 @@ describe("submissions API", () => {
     const first = (await (await api(u.cookie, "GET", `/sites/${id}/submissions?limit=2`)).json()) as Page;
     expect(first.submissions.map((s) => s.id.split(":")[1])).toEqual(["c", "b"]);
     expect(first.nextBefore).toBe(2000);
-    const second = (await (await api(u.cookie, "GET", `/sites/${id}/submissions?limit=2&before=${first.nextBefore}`)).json()) as Page;
+    expect(first.nextBeforeId).toBe(`${id}:b`);
+    const second = (await (await api(u.cookie, "GET", `/sites/${id}/submissions?limit=2&before=${first.nextBefore}&beforeId=${encodeURIComponent(first.nextBeforeId!)}`)).json()) as Page;
     expect(second.submissions.map((s) => s.id.split(":")[1])).toEqual(["a"]);
     expect(second.nextBefore).toBeNull();
+  });
+
+  it("returns rows that share a created_at across a page boundary", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "forms-tie");
+    await seed(id, "a", 1000);
+    await seed(id, "b", 2000);
+    await seed(id, "c", 2000);
+    await seed(id, "d", 3000);
+    const ids: string[] = [];
+    let q = "limit=2";
+    for (let i = 0; i < 5; i++) {
+      const page = (await (await api(u.cookie, "GET", `/sites/${id}/submissions?${q}`)).json()) as Page;
+      ids.push(...page.submissions.map((s) => s.id.split(":")[1]!));
+      if (page.nextBefore === null) break;
+      q = `limit=2&before=${page.nextBefore}&beforeId=${encodeURIComponent(page.nextBeforeId!)}`;
+    }
+    // d first; b and c share 2000 and sit on either side of the first page boundary
+    expect(ids).toEqual(["d", "c", "b", "a"]);
   });
 
   it("404s for another user and 401s when unauthenticated", async () => {

@@ -49,13 +49,13 @@ describe("Messages page", () => {
   });
 
   it("shows the title with the site name, the back link and each message", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1, { message: "line one\nline two" })], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1, { message: "line one\nline two" })], nextBefore: null, nextBeforeId: null });
     renderPage();
     expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
     expect(screen.getByText("Corner Cafe")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All sites" })).toHaveAttribute("href", "/");
     expect(await screen.findByText("Person 1")).toBeInTheDocument();
-    expect(screen.getByText("/contact")).toBeInTheDocument();
+    expect(screen.getByText("From /contact")).toBeInTheDocument();
     const body = screen.getByText((_, el) => el?.textContent === "line one\nline two" && el.tagName === "P");
     expect(body.className).toContain("message__body");
   });
@@ -64,6 +64,7 @@ describe("Messages page", () => {
     vi.mocked(api.listSubmissions).mockResolvedValue({
       submissions: [sub(1, { name: "<script>alert(1)</script>", message: "<img src=x onerror=alert(1)>" })],
       nextBefore: null,
+      nextBeforeId: null,
     });
     renderPage();
     expect(await screen.findByText("<script>alert(1)</script>")).toBeInTheDocument();
@@ -72,14 +73,14 @@ describe("Messages page", () => {
   });
 
   it("encodes the address in the mailto link", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1, { email: "a+b@example.com?subject=x" })], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1, { email: "a+b@example.com?subject=x" })], nextBefore: null, nextBeforeId: null });
     renderPage();
     const link = await screen.findByRole("link", { name: "a+b@example.com?subject=x" });
     expect(link).toHaveAttribute("href", `mailto:${encodeURIComponent("a+b@example.com?subject=x")}`);
   });
 
   it("asks to confirm in place, deletes, removes the row and focuses the next row", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1), sub(2)], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1), sub(2)], nextBefore: null, nextBeforeId: null });
     vi.mocked(api.deleteSubmission).mockResolvedValue(undefined);
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Delete message from Person 1" }));
@@ -92,7 +93,7 @@ describe("Messages page", () => {
   });
 
   it("Cancel and Escape leave the message in place", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1)], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1)], nextBefore: null, nextBeforeId: null });
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Delete message from Person 1" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -104,7 +105,7 @@ describe("Messages page", () => {
   });
 
   it("moves focus to the heading after deleting the last message", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1)], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [sub(1)], nextBefore: null, nextBeforeId: null });
     vi.mocked(api.deleteSubmission).mockResolvedValue(undefined);
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Delete message from Person 1" }));
@@ -113,20 +114,31 @@ describe("Messages page", () => {
     expect(screen.getByRole("heading", { name: "Messages" })).toHaveFocus();
   });
 
-  it("Load more appends the next page using nextBefore", async () => {
+  it("Load more appends the next page using the composite cursor", async () => {
     vi.mocked(api.listSubmissions)
-      .mockResolvedValueOnce({ submissions: [sub(1)], nextBefore: 555 })
-      .mockResolvedValueOnce({ submissions: [sub(2)], nextBefore: null });
+      .mockResolvedValueOnce({ submissions: [sub(1)], nextBefore: 555, nextBeforeId: "m1" })
+      .mockResolvedValueOnce({ submissions: [sub(2)], nextBefore: null, nextBeforeId: null });
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    expect(api.listSubmissions).toHaveBeenLastCalledWith("s1", 555);
+    expect(api.listSubmissions).toHaveBeenLastCalledWith("s1", { before: 555, beforeId: "m1" });
     expect(await screen.findByText("Person 2")).toBeInTheDocument();
     expect(screen.getByText("Person 1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
+  it("labels where a message was sent from", async () => {
+    vi.mocked(api.listSubmissions).mockResolvedValue({
+      submissions: [sub(1, { page: "/" }), sub(2, { page: "/contact/" })],
+      nextBefore: null,
+      nextBeforeId: null,
+    });
+    renderPage();
+    expect(await screen.findByText("From home page")).toBeInTheDocument();
+    expect(screen.getByText("From /contact/")).toBeInTheDocument();
+  });
+
   it("shows the empty state", async () => {
-    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [], nextBefore: null });
+    vi.mocked(api.listSubmissions).mockResolvedValue({ submissions: [], nextBefore: null, nextBeforeId: null });
     renderPage();
     expect(await screen.findByText("No messages yet")).toBeInTheDocument();
     expect(screen.getByText("Add a Contact form section to a page and publish it. Messages people send will appear here.")).toBeInTheDocument();

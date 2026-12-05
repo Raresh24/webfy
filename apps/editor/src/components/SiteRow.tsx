@@ -43,6 +43,8 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
   const [problem, setProblem] = useState<Problem | null>(null);
   const [deploys, setDeploys] = useState<Deploy[] | null>(null);
   const [versionsError, setVersionsError] = useState(false);
+  // Set after the address of a published site changed; cleared by the next publish from this row.
+  const [addressMoved, setAddressMoved] = useState(false);
   // Publish and Restore both change what is live: only one may run at a time.
   const busy = publishing || restoring !== null;
   const live = site.publishedAt !== null;
@@ -53,6 +55,7 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
     try {
       const { deploy, url } = await api.publish(site.id);
       onChange({ ...site, url, publishedAt: deploy.createdAt });
+      setAddressMoved(false);
       // Keep an already-loaded version list in step with the server (newest 10).
       setDeploys((prev) =>
         prev ? [deploy, ...prev.map((d) => ({ ...d, active: false }))].slice(0, MAX_VERSIONS) : prev,
@@ -101,17 +104,17 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
         </div>
         <div className="site__info">
           <h3 className="site__name">
-            {site.name}
+            <span className="site__name-text" title={site.name}>{site.name}</span>
             <span className={live ? "badge badge--live" : "badge"}>{live ? "Live" : "Draft"}</span>
           </h3>
           <div className="site__meta">
             {live ? (
-              <a href={site.url} target="_blank" rel="noopener noreferrer" className="site__url">
+              <a href={site.url} target="_blank" rel="noopener noreferrer" className="site__url" title={site.url}>
                 {site.url}
                 <ExternalLink size={12} aria-hidden="true" />
               </a>
             ) : (
-              <span className="site__address">{hostOf(site.url)}</span>
+              <span className="site__address" title={hostOf(site.url)}>{hostOf(site.url)}</span>
             )}
           </div>
           <p className="site__status">
@@ -153,13 +156,21 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
       {!isDemo && settingsOpen && (
         <SiteSettings
           site={site}
-          onSaved={(updated) => onChange({ ...site, ...updated })}
+          onSaved={(updated) => {
+            if (updated.slug !== site.slug && site.publishedAt !== null) setAddressMoved(true);
+            onChange({ ...site, ...updated });
+          }}
           onClose={() => {
             setSettingsOpen(false);
             settingsBtn.current?.focus();
           }}
           onUnauthorized={onUnauthorized}
         />
+      )}
+      {addressMoved && (
+        <p role="status" className="site__note">
+          Publish again so search engines and shared links use the new address.
+        </p>
       )}
       {problem && (
         <div role="alert" className="site__problem">

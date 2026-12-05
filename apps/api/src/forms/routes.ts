@@ -26,6 +26,8 @@ const DEFAULT_LIMIT = 50;
 // ZodError is mapped to 400 invalid_request by the app error handler.
 const listQuery = z.object({
   before: z.coerce.number().int().optional(),
+  // With `before`: the id of the last row of the previous page, to break ties on created_at.
+  beforeId: z.string().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(DEFAULT_LIMIT),
 });
 
@@ -50,19 +52,25 @@ export const forms = new Hono<AppEnv>();
 
 forms.get("/:id/submissions", async (c) => {
   const siteId = await ownedSiteId(c.env, c.req.param("id"), c.var.user!.id);
-  const { before, limit } = listQuery.parse(c.req.query());
-  // Pages by `created_at < before`, so rows sharing the exact boundary timestamp could be skipped.
-  // Ids are random UUIDs and a same-millisecond collision across a page boundary is negligible; accepted.
+  const { before, beforeId, limit } = listQuery.parse(c.req.query());
+  // Keyset paging on (created_at, id): rows sharing a created_at across a page boundary are not skipped.
+  // Without `beforeId` (or without `before`) the cursor is just `created_at < before`.
+  const where =
+    before === undefined
+      ? { sql: "", args: [] as (string | number)[] }
+      : beforeId === undefined
+        ? { sql: " AND created_at < ?", args: [before] }
+        : { sql: " AND (created_at < ? OR (created_at = ? AND id < ?))", args: [before, before, beforeId] };
   const { results } = await c.env.DB.prepare(
     `SELECT id, page, name, email, message, created_at FROM form_submissions
-     WHERE site_id = ?${before === undefined ? "" : " AND created_at < ?"}
+     WHERE site_id = ?${where.sql}
      ORDER BY created_at DESC, id DESC LIMIT ?`,
   )
-    .bind(...(before === undefined ? [siteId, limit] : [siteId, before, limit]))
+    .bind(siteId, ...where.args, limit)
     .all<SubmissionRow>();
   const submissions = results.map(toSubmission);
-  const nextBefore = submissions.length === limit ? submissions[submissions.length - 1]!.createdAt : null;
-  return c.json({ submissions, nextBefore });
+  const last = submissions.length === limit ? submissions[submissions.length - 1]! : null;
+  return c.json({ submissions, nextBefore: last?.createdAt ?? null, nextBeforeId: last?.id ?? null });
 });
 
 forms.delete("/:id/submissions/:submissionId", async (c) => {

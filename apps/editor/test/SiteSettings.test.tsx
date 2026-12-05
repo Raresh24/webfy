@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/api", async (orig) => {
   const actual = await orig<typeof import("../src/lib/api")>();
-  return { ...actual, api: { changeSlug: vi.fn() } };
+  return { ...actual, api: { changeSlug: vi.fn(), publish: vi.fn() } };
 });
 import { ApiError, api, type SiteSummary } from "../src/lib/api";
 import SiteRow from "../src/components/SiteRow";
@@ -30,6 +31,19 @@ function setup(isDemo = false) {
   );
   return { onChange, user: userEvent.setup() };
 }
+
+function Stateful({ initial }: { initial: SiteSummary }) {
+  const [s, setS] = useState(initial);
+  return (
+    <MemoryRouter>
+      <ul>
+        <SiteRow site={s} onChange={setS} onUnauthorized={vi.fn()} />
+      </ul>
+    </MemoryRouter>
+  );
+}
+
+const NOTE = "Publish again so search engines and shared links use the new address.";
 
 beforeEach(() => {
   vi.mocked(api.changeSlug).mockReset();
@@ -154,5 +168,47 @@ describe("SiteSettings", () => {
       expect(await screen.findByRole("button", { name: "Settings" })).toHaveFocus();
       expect(screen.queryByRole("form", { name: "Site settings" })).not.toBeInTheDocument();
     });
+  });
+
+  it("starts from the site's slug, not the first label of its URL", async () => {
+    render(
+      <MemoryRouter>
+        <ul>
+          <SiteRow site={{ ...site, url: "https://www.example.org" }} onChange={vi.fn()} onUnauthorized={vi.fn()} />
+        </ul>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("textbox", { name: "Site address" })).toHaveValue("corner-cafe");
+  });
+
+  async function moveSite(initial: SiteSummary) {
+    vi.mocked(api.changeSlug).mockResolvedValue({ site: { ...initial, slug: "new-cafe", url: "https://new-cafe.webfy.site" } });
+    const user = userEvent.setup();
+    render(<Stateful initial={initial} />);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const input = screen.getByRole("textbox", { name: "Site address" });
+    await user.clear(input);
+    await user.type(input, "new-cafe");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Move site" }));
+    return user;
+  }
+
+  it("asks to publish again after moving a published site, until it is published", async () => {
+    const user = await moveSite({ ...site, publishedAt: 1000 });
+    expect(await screen.findByRole("status")).toHaveTextContent(NOTE);
+    vi.mocked(api.publish).mockResolvedValue({
+      deploy: { id: "d1", createdAt: 2000, active: true },
+      url: "https://new-cafe.webfy.site",
+    } as never);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(screen.queryByText(NOTE)).not.toBeInTheDocument());
+  });
+
+  it("shows no such note for a site that was never published", async () => {
+    await moveSite(site);
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Move site" })).not.toBeInTheDocument());
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 });

@@ -10,16 +10,6 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-/** The slug is the first label of the site's host: corner-cafe.example.com. */
-export function slugOf(url: string): string | null {
-  try {
-    const label = new URL(url).hostname.split(".")[0];
-    return label || null;
-  } catch {
-    return null;
-  }
-}
-
 /** The full new host, found by swapping the slug label in the current URL; the bare slug if that fails. */
 export function newHost(url: string, slug: string): string {
   try {
@@ -35,7 +25,7 @@ export function newHost(url: string, slug: string): string {
 
 export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }: Props) {
   const id = useId();
-  const current = slugOf(site.url) ?? site.slug;
+  const current = site.slug;
   const [slug, setSlug] = useState(current);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);

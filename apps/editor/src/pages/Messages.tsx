@@ -2,19 +2,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { ApiError, api, type Submission } from "../lib/api";
-import { clearDemoSession, wasDemoSession } from "../lib/demo";
+import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
 import RelativeTime from "../components/RelativeTime";
 import Wordmark from "../components/Wordmark";
 
-const DEMO_ENDED = { message: "Your demo has ended." };
+function toCursor(page: { nextBefore: number | null; nextBeforeId: string | null }) {
+  return page.nextBefore !== null && page.nextBeforeId !== null
+    ? { before: page.nextBefore, beforeId: page.nextBeforeId }
+    : null;
+}
 
 export default function Messages() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [siteName, setSiteName] = useState<string | null>(null);
   const [messages, setMessages] = useState<Submission[] | null>(null);
-  const [nextBefore, setNextBefore] = useState<number | null>(null);
+  const [cursor, setCursor] = useState<{ before: number; beforeId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -24,19 +28,11 @@ export default function Messages() {
   // After a delete, focus moves to this row (or the heading when null) once the list has re-rendered.
   const [focusTarget, setFocusTarget] = useState<{ id: string | null; trigger?: boolean } | null>(null);
 
-  const onUnauthorized = useCallback(() => {
-    // Same rules as the dashboard: an expired demo goes to /try, everyone else signs in again.
-    if (wasDemoSession()) {
-      clearDemoSession();
-      navigate("/try", { replace: true, state: DEMO_ENDED });
-    } else {
-      navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
-    }
-  }, [navigate]);
+  const onUnauthorized = useOnUnauthorized();
 
   const fail = useCallback(
     (err: unknown) => {
-      if (err instanceof ApiError && err.status === 401) onUnauthorized();
+      if (err instanceof ApiError && err.status === 401) onUnauthorized({ midSession: true });
       else setError(errorMessage(err instanceof ApiError ? err.code : "unknown"));
     },
     [onUnauthorized],
@@ -50,7 +46,7 @@ export default function Messages() {
         if (cancelled) return;
         setSiteName(site.name);
         setMessages(page.submissions);
-        setNextBefore(page.nextBefore);
+        setCursor(toCursor(page));
       } catch (err) {
         if (!cancelled) fail(err);
       }
@@ -74,13 +70,13 @@ export default function Messages() {
   }, [focusTarget]);
 
   async function onLoadMore() {
-    if (nextBefore === null) return;
+    if (cursor === null) return;
     setLoadingMore(true);
     setError(null);
     try {
-      const page = await api.listSubmissions(id, nextBefore);
+      const page = await api.listSubmissions(id, cursor);
       setMessages((prev) => [...(prev ?? []), ...page.submissions]);
-      setNextBefore(page.nextBefore);
+      setCursor(toCursor(page));
     } catch (err) {
       fail(err);
     } finally {
@@ -163,7 +159,7 @@ export default function Messages() {
                       </a>
                     </div>
                     <div className="message__meta">
-                      <span className="message__page">{m.page}</span>
+                      <span className="message__page">{m.page === "/" ? "From home page" : `From ${m.page}`}</span>
                       <RelativeTime ms={m.createdAt} />
                     </div>
                   </div>
@@ -194,7 +190,7 @@ export default function Messages() {
                 </li>
               ))}
             </ul>
-            {nextBefore !== null && (
+            {cursor !== null && (
               <div className="messages__more">
                 <button type="button" className="btn" onClick={onLoadMore} disabled={loadingMore}>
                   {loadingMore ? "Loading…" : "Load more"}

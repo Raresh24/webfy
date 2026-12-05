@@ -3,17 +3,18 @@ import { useNavigate } from "react-router";
 import { LogOut, Plus } from "lucide-react";
 import type { TemplateId } from "@webfy/renderer";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
-import { clearDemoSession, wasDemoSession } from "../lib/demo";
+import { clearDemoSession, markDemoSession } from "../lib/demo";
+import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
 import TemplatePicker from "../components/TemplatePicker";
 import SiteRow from "../components/SiteRow";
 import Wordmark from "../components/Wordmark";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
-const DEMO_ENDED = { message: "Your demo has ended." };
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const onUnauthorizedNav = useOnUnauthorized();
   const [user, setUser] = useState<User | null>(null);
   const [sites, setSites] = useState<SiteSummary[]>([]);
   const [name, setName] = useState("");
@@ -35,25 +36,19 @@ export default function Dashboard() {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
           // A demo that expired while the tab was closed: say so instead of asking for a password.
-          if (wasDemoSession()) {
-            clearDemoSession();
-            navigate("/try", { replace: true, state: DEMO_ENDED });
-          } else {
-            navigate("/login", { replace: true });
-          }
+          onUnauthorizedNav();
         } else setError(errorMessage("unknown"));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [onUnauthorizedNav]);
 
   function onUnauthorized() {
-    if (user?.isDemo) {
-      clearDemoSession();
-      navigate("/try", { replace: true, state: DEMO_ENDED });
-    } else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+    // The page knows this is a demo even if the browser marker could not be stored.
+    if (user?.isDemo) markDemoSession();
+    onUnauthorizedNav({ midSession: true });
   }
 
   async function onCreate(e: FormEvent) {

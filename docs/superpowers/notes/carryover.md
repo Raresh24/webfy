@@ -103,9 +103,10 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### From Plan 5 (open)
 - **No email notification for new messages.** By design for now: messages are only in the dashboard. Add a notification (email or a daily digest) if people miss messages.
-- **Dashboard layout at 1440 px.** With the Settings button added, a site row's name and address wrap onto several lines next to the button group (see `docs/images/templates.png`). Give the info column a larger share or let the actions wrap under it.
 - **New site aside on short viewports.** The template picker makes the aside about 690 px tall. It fits at 900 px (checked in the smoke test), but on a laptop with a shorter window the Create button needs scrolling. Check at about 700 px and consider a more compact picker (descriptions hidden) if it bothers.
 - **Smoke test gaps.** It does not submit a form on a published site; that path (sites worker, D1, rate limit, 303 page) is covered only by the sites worker tests. Part of "smoke against `wrangler dev`" above.
+- **Bulk delete for messages.** A spam wave can fill the 1000-message inbox; messages can only be deleted one at a time.
+- **The old address can be claimed right after a move**, and there is no redirect from the old address to the new one.
 - **Existing sites need a re-publish** to get the SEO tags, `robots.txt` and `sitemap.xml`; nothing does that automatically.
 
 ### Domain

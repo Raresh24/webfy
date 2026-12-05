@@ -1,3 +1,4 @@
+import type { TemplateId } from "@webfy/renderer";
 import type { MediaExt, SiteDocument } from "@webfy/schema";
 import type { PreparedImage } from "./images";
 
@@ -131,7 +132,7 @@ export const api = {
   startDemo: (turnstileToken: string) =>
     request<{ user: User; expiresAt: number }>("/auth/demo", "POST", { turnstileToken }),
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
-  createSite: (name: string, slug?: string, template?: string) =>
+  createSite: (name: string, slug?: string, template?: TemplateId) =>
     request<{ site: SiteSummary }>("/sites", "POST", { name, ...(slug ? { slug } : {}), ...(template ? { template } : {}) }),
   changeSlug: (siteId: string, slug: string) =>
     request<{ site: SiteSummary }>(`/sites/${encodeURIComponent(siteId)}/slug`, "PATCH", { slug }),
@@ -139,9 +140,9 @@ export const api = {
     request<{ site: SiteSummary & { document: SiteDocument } }>(`/sites/${encodeURIComponent(id)}`, "GET"),
   saveSite: (id: string, document: SiteDocument, baseUpdatedAt: number, opts?: { keepalive?: boolean }) =>
     request<{ updatedAt: number }>(`/sites/${encodeURIComponent(id)}`, "PUT", { document, baseUpdatedAt }, opts),
-  listSubmissions: (siteId: string, before?: number) =>
-    request<{ submissions: Submission[]; nextBefore: number | null }>(
-      `/sites/${encodeURIComponent(siteId)}/submissions${before === undefined ? "" : `?before=${before}`}`,
+  listSubmissions: (siteId: string, cursor?: { before: number; beforeId: string }) =>
+    request<{ submissions: Submission[]; nextBefore: number | null; nextBeforeId: string | null }>(
+      `/sites/${encodeURIComponent(siteId)}/submissions${cursor ? `?before=${cursor.before}&beforeId=${encodeURIComponent(cursor.beforeId)}` : ""}`,
       "GET",
     ),
   deleteSubmission: (siteId: string, id: string) =>
