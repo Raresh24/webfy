@@ -15,6 +15,7 @@ bucket_name = "webfy-sites"
 
 [vars]
 ROOT_DOMAIN = "webfy.localhost"
+APP_URL = "http://localhost:5173"
 
 # ---------------------------------------------------------------------------
 # Production (wrangler deploy --env production). Bindings and vars are not

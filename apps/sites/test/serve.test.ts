@@ -344,3 +344,37 @@ describe("sites worker", () => {
     expect(await old.text()).toContain("hasn't been published yet");
   });
 });
+
+describe("apex and www", () => {
+  it("redirects the apex to the app with security headers", async () => {
+    const res = await get("webfy.localhost", "/");
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe("http://localhost:5173/");
+    expect(res.headers.get("content-security-policy")).toBe(CSP);
+  });
+
+  it("redirects www and drops path and query", async () => {
+    const res = await get("www.webfy.localhost", "/pricing?x=1");
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe("http://localhost:5173/");
+  });
+
+  it("redirects for every method", async () => {
+    expect((await get("webfy.localhost", "/", { method: "HEAD" })).status).toBe(308);
+    expect((await get("webfy.localhost", "/_webfy/forms", { method: "POST" })).status).toBe(308);
+  });
+
+  it("matches the host case-insensitively and ignores the port", async () => {
+    const res = await get("WWW.WEBFY.LOCALHOST:8788", "/");
+    expect(res.status).toBe(308);
+  });
+
+  it("keeps 404 for reserved and nested subdomains", async () => {
+    for (const host of ["app.webfy.localhost", "a.b.webfy.localhost"]) {
+      const res = await get(host, "/");
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe("Not found");
+      expect(res.headers.get("content-security-policy")).toBe(CSP);
+    }
+  });
+});
