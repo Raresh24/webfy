@@ -25,7 +25,7 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ```mermaid
 flowchart LR
-  Owner([Site owner]) --> Editor["Editor<br/>React, Cloudflare Pages"]
+  Owner([Site owner]) --> Editor["Editor<br/>React, Cloudflare Worker"]
   Editor -- "JSON + cookie session" --> API["API worker<br/>Hono"]
   API --> D1[("D1<br/>users, sites, deploys,<br/>media, messages")]
   API --> R2[("R2<br/>deploys and media")]
@@ -63,10 +63,14 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 `pnpm test` runs 874 tests, all passing: schema 36, fonts 3, renderer 373, sites worker 41, editor 287, API 134. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 48 checks) creates a site from a template, edits, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
+## Deployment
+
+Production is deployed with GitHub Actions, only from `main` and only when you press a button. **Deploy to production** runs the tests, checks the configuration, applies the D1 migrations first, then deploys the API, the sites worker and the editor (a Worker with static assets), and ends with a smoke test against the live addresses. **Bootstrap production** (run once) creates the D1 database, the R2 bucket and the DNS records, and **Republish all sites** rebuilds every published site after a renderer change. The app (`app.` and `api.`) and the published sites live on two separate domains. Setup is in [docs/SETUP.md](docs/SETUP.md), Part 2.
+
 ## Run it
 
 `pnpm install`, copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and `apps/editor/.env.example` to `apps/editor/.env`, apply the local migrations, then `pnpm dev`. The step-by-step guide, including deploying to Cloudflare and upgrading from an earlier version, is [docs/SETUP.md](docs/SETUP.md).
 
 ## Status
 
-Not deployed on a custom domain yet. See [docs/superpowers/notes/carryover.md](docs/superpowers/notes/carryover.md) for open items. The design spec is [docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md](docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md).
+Production runs on Cloudflare and is deployed through GitHub Actions. <!-- live URLs: added after the first deploy --> See [docs/superpowers/notes/carryover.md](docs/superpowers/notes/carryover.md) for open items. The design spec is [docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md](docs/superpowers/specs/2026-12-03-platforma-site-builder-design.md).

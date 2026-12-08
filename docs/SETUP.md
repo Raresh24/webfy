@@ -1,10 +1,8 @@
 # Webfy setup guide
 
-This guide gets Webfy running on your Mac, then on your own free Cloudflare account. Every step says what to type or click, and what you should see. Take it one step at a time. If something looks different, stop and ask Claude. Check the Troubleshooting section at the bottom first.
+This guide gets Webfy running on your Mac (Part 1), then on the internet through Cloudflare and GitHub (Part 2). Every step says what to type or click, and what you should see. Take it one step at a time. If something looks different, stop and ask Claude. Check the Troubleshooting section at the bottom first.
 
-You will use the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter). Lines that look like code are typed there, then you press Enter.
-
-> **Known limitation until the domain is bought: do not register on the deployed editor yet.** In production the editor lives on `*.pages.dev` and the API on `*.workers.dev`. Those are different sites, so the browser will not keep the login cookie between them. If you register there anyway, the account is created and the invite code is used up, but you are never logged in, and logging in afterwards loops back to the login page. The real fix comes with the bought domain (`app.` and `api.` of the same domain). Until then, deploying only proves two things: the API answers on `/health`, and the editor page loads. Everything (including login) works fully on your own Mac in Part 1.
+In Part 1 you use the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter). Lines that look like code are typed there, then you press Enter.
 
 ---
 
@@ -93,9 +91,20 @@ For local development use Chrome (the browser this was tested in: register, crea
 
 ---
 
-## Part 2: Deploy to Cloudflare
+## Part 2: Production (Cloudflare + GitHub)
 
-Everything here is free (Cloudflare free plan). No card is needed.
+In production Webfy runs on Cloudflare and is deployed by **GitHub Actions**: you click a button on GitHub and a robot tests, migrates, deploys and checks everything, always in the same safe order. You do this almost entirely in the browser. The only Terminal commands are one to make a password and one to create your first invite.
+
+### Two domains, and why
+
+Webfy uses two domains:
+
+- the **app domain** (`APP_DOMAIN` below) hosts the editor at `app.APP_DOMAIN` and the API at `api.APP_DOMAIN`;
+- the **sites domain** (`SITES_DOMAIN` below) hosts the published sites at `<slug>.SITES_DOMAIN`.
+
+For example `usewebfy.dev` as the app domain and `webfy.page` as the sites domain. They are separate because anonymous demo visitors can publish public pages; if one of those pages is abused, only the sites domain can end up on a blocklist, not the domain the app runs on. A single domain also works: use the same domain for both. Wherever this guide says `APP_DOMAIN` or `SITES_DOMAIN`, type your real domain.
+
+What it costs: the domains (about 10 to 15 dollars a year each) and nothing else. Cloudflare's free plan covers the rest, except one possible upgrade in step 12.
 
 ### 1. Create a Cloudflare account
 
@@ -104,127 +113,172 @@ Everything here is free (Cloudflare free plan). No card is needed.
 
 You should land on the Cloudflare dashboard.
 
-### 2. Log in from the Terminal
+### 2. Turn on R2 (file storage)
 
-In the project folder:
+Published sites and uploaded images are stored in Cloudflare R2.
+
+1. In the left menu click **R2 Object Storage** (under Storage & databases).
+2. Click through the activation. Cloudflare may ask for a card. The free tier is enough and you are not charged within it.
+
+You should see the R2 page with an empty bucket list. Do not create a bucket yourself; the bootstrap workflow does it.
+
+### 3. Buy the domains
+
+1. In the dashboard click **Domain Registration**, then **Register Domains**.
+2. Search for your app domain, add it to the cart and pay. Do the same for the sites domain (skip this if you use one domain for both).
+
+You should see both domains under **Manage Domains** (Domain Registration). They are now also in your account's website list, which is what the next steps need.
+
+### 4. Create the Turnstile widget (the bot check)
+
+1. In the left menu click **Turnstile**, then **Add widget**.
+2. Name: `webfy`. Under **Hostname** add `app.APP_DOMAIN` (your real app domain).
+3. Widget mode: **Managed**. Click **Create**.
+4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere for now.
+
+### 5. Create an API token
+
+The token is what lets GitHub deploy for you. It is shown only once.
+
+1. Click your profile icon in the top right, then **My Profile**, then **API Tokens** in the left list.
+2. Click **Create Token**. Next to the template **Edit Cloudflare Workers** click **Use template**.
+3. Add three more permissions with **Add more**:
+   - **Account** → **D1** → **Edit**
+   - **Zone** → **DNS** → **Edit**
+   - **Zone** → **SSL and Certificates** → **Edit**
+4. Under **Zone Resources** choose **Include** → **All zones from an account** and select your account.
+5. Click **Continue to summary**, then **Create Token**.
+6. Copy the token now and keep it until step 7. If you lose it, create a new one.
+
+### 6. Copy your Account ID
+
+On the dashboard home page, click the three dots next to your account name and choose **Copy account ID**. (It is also on the right side of the **Workers & Pages** overview page.) Keep it with the token.
+
+### 7. Put the secrets into GitHub
+
+1. Make the admin password. In Terminal type:
+   ```
+   openssl rand -hex 24
+   ```
+   You should see a line of 48 letters and digits. That is your `ADMIN_TOKEN`. Save it in a password manager; you need it again for invites.
+2. On GitHub open the repository, then **Settings** → **Secrets and variables** → **Actions**.
+3. On the **Secrets** tab click **New repository secret** four times, once for each (name on the left, value on the right):
+
+   | Name | Value |
+   | --- | --- |
+   | `CLOUDFLARE_API_TOKEN` | the token from step 5 |
+   | `CLOUDFLARE_ACCOUNT_ID` | the Account ID from step 6 |
+   | `ADMIN_TOKEN` | the line from `openssl rand` |
+   | `TURNSTILE_SECRET` | the Turnstile Secret Key from step 4 |
+
+4. Open the **Variables** tab, click **New repository variable**, name `TURNSTILE_SITE_KEY`, value the Turnstile Site Key from step 4.
+
+You should see four secrets and one variable listed. Secrets are hidden after saving; that is normal.
+
+### How to run a workflow, and how to read a failure
+
+Steps 8, 10 and the optional republish use the same click path:
+
+1. On GitHub open the repository and click the **Actions** tab.
+2. In the left list click the workflow named in the step.
+3. Click **Run workflow** (right side), keep the branch on **main**, fill in any input the step mentions, and click the green **Run workflow** button.
+4. After a few seconds a new run appears at the top. Click it, then click the job name. Steps get a green check as they finish. Wait until the whole run is green or red.
+
+If a run ends with a red ✗, click it, then the job; the step that failed is the red one, with its output below. Copy that step's name and its last lines (they never contain secrets) and send them to Claude.
+
+### 8. Bootstrap production (once)
+
+Run the workflow **Bootstrap production (run once)**. In its `sites_domain` box type your sites domain (for example `webfy.page`, no `https://`).
+
+It creates the D1 database and the R2 bucket (if missing) and adds the DNS records for the sites domain. When it is green, click the run and read its log or the summary at the bottom. You should see these lines:
+```
+D1 database id: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+The id is not secret. Running it again is safe: it says "exists" instead of creating things twice.
+
+If it fails with "No Cloudflare zone found", the sites domain is not in your Cloudflare account yet (step 3). If it fails with an authentication error, check the token permissions (step 5).
+
+### 9. Fill in the domains and the D1 id
+
+Three files need your real values: `apps/api/wrangler.toml`, `apps/sites/wrangler.toml` and `apps/editor/wrangler.toml`. They contain placeholders (`YOUR-DOMAIN`, `webfy.example.com`, `PASTE-YOUR-D1-ID-HERE`) that the deploy refuses to run with.
+
+The simplest way: send Claude your **app domain**, your **sites domain** and the **D1 id** from step 8. Claude makes the change, you review the pull request on GitHub and click **Merge**. The workflows deploy only from the `main` branch, so the change must be merged before step 10.
+
+### 10. Deploy to production
+
+Run the workflow **Deploy to production** (no inputs). It takes a few minutes. It always works in this order and stops at the first failure:
+
+1. install, type-check and run all tests;
+2. check the configuration files;
+3. update the database tables (D1 migrations);
+4. deploy the API and set its secrets;
+5. deploy the sites worker;
+6. build and deploy the editor;
+7. a smoke test that visits the live addresses.
+
+You should see every step green. Then open `https://api.APP_DOMAIN/health`: it shows `{"ok":true}`. Open `https://app.APP_DOMAIN`: you should see the Webfy editor. The first time, a new address can take a minute or two before it answers.
+
+If the config check step fails, its output lists exactly which file and which value is wrong. Send it to Claude.
+
+### 11. Create your first invite
+
+Registration needs an invite code. In Terminal (replace the two placeholders):
+```
+curl -X POST https://api.APP_DOMAIN/admin/invites -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
+```
+You should see something like `{"codes":["K7P3XQ9M2D"]}`. That code is your invite. Keep it private.
+
+### 12. First login and the CPU check
+
+1. Open `https://app.APP_DOMAIN`, choose to register and use the invite code. You should land on your dashboard and stay logged in after a reload.
+2. Create a site and click **Publish**. The link under the site name should open your site at `https://<slug>.SITES_DOMAIN`.
+3. Check that logging in was not too heavy for the free plan. Passwords are hashed with PBKDF2 (100,000 rounds), which uses CPU, and the free Workers plan has a small CPU limit per request. In Cloudflare open **Workers & Pages** → **webfy-api** → **Logs**, find the login request and look at its CPU time.
+
+If login fails with **error 1102 (Worker exceeded CPU time limit)**, upgrade: **Workers & Pages** → **Plans** → **Workers Paid** ($5/month). Do **not** lower the number of PBKDF2 rounds to make it fit.
+
+**You are done when** the deploy run is green, you can log in at `https://app.APP_DOMAIN` and a published site opens on the sites domain. Visiting the bare sites domain (or `www.`) sends people to the app.
+
+### After a renderer change: republish all sites
+
+Published sites are static files. When the way sites are rendered changes (a new release with design or SEO changes), existing sites keep their old files until published again. Run the workflow **Republish all sites** (no inputs). It rebuilds every site from the content of its last publish and prints one line per batch. Sites published before migration 0005 have no stored content; they are listed as skipped until their owner publishes them once more.
+
+### Deploying from your own computer (optional)
+
+You normally never need this; the workflows do it. It is here in case GitHub is unavailable or you want to understand what the robot does. You need the project from Part 1, and the real values already filled into the three `wrangler.toml` files (step 9). Log in once:
 ```
 pnpm --filter api exec wrangler login
 ```
-A browser tab opens. Click **Allow**. Back in Terminal you should see "Successfully logged in".
+A browser tab opens. Click **Allow**. In Terminal you should see "Successfully logged in".
 
-### 3. Create the production database
+Then run these in this order (the order matters; the database must be updated before the new API goes live):
 
-```
-pnpm --filter api exec wrangler d1 create webfy
-```
-You should see a block ending with a `database_id = "xxxxxxxx-xxxx-..."` line. Copy that long id.
+1. **Apply migrations.**
+   ```
+   pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+   ```
+   Type `y` when asked.
+2. **Deploy the API.**
+   ```
+   pnpm --filter api exec wrangler deploy --env production
+   ```
+3. **Set the API secrets** (paste each value when asked; nothing shows as you paste):
+   ```
+   pnpm --filter api exec wrangler secret put ADMIN_TOKEN --env production
+   pnpm --filter api exec wrangler secret put TURNSTILE_SECRET --env production
+   ```
+4. **Deploy the sites worker.**
+   ```
+   pnpm --filter sites exec wrangler deploy --env production
+   ```
+5. **Build and deploy the editor.** The editor is a Worker that serves its own files (there is no Pages project). Replace the two placeholders:
+   ```
+   VITE_API_URL=https://api.APP_DOMAIN \
+   VITE_TURNSTILE_SITE_KEY=YOUR_SITE_KEY \
+   pnpm --filter editor build
+   pnpm --filter editor exec wrangler deploy --env production
+   ```
 
-Open `apps/api/wrangler.toml` in any editor (for example TextEdit, or ask Claude to do it). Find the line `database_id = "PASTE-YOUR-D1-ID-HERE"` (inside the `[[env.production.d1_databases]]` part, near the bottom) and replace the text in quotes with your id. Leave the other `database_id` (all zeros) alone. Save.
-
-If Wrangler asks to add the database to your config automatically, say **no**.
-
-### 4. Create the tables in production
-
-```
-pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
-```
-Type `y` when asked. You should see `0001_init.sql`, `0002_deploys.sql`, `0003_media.sql` and `0004_forms_sessions.sql` with green check marks. (If you set things up earlier and only the newer files are new, see the "Upgrading from ..." sections below.)
-
-### 4b. Create the file storage for published sites
-
-Published sites are stored in a Cloudflare R2 bucket. Create it once:
-```
-pnpm --filter api exec wrangler r2 bucket create webfy-sites
-```
-You should see "Created bucket 'webfy-sites'". If Cloudflare asks you to enable R2 first, follow the link, click through (the free plan is enough; a card may be requested for verification but you are not charged within the free limits).
-
-### 5. Create the Turnstile widget (the bot check)
-
-1. In the dashboard, click **Turnstile** in the left menu, then **Add widget**.
-2. Name: `webfy`. Under **Hostnames** add `webfy-editor.pages.dev` (if you later find the Pages name was taken, use the real one). You can also add `localhost`.
-3. Widget mode: **Managed**. Click **Create**.
-4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere.
-
-Keep both keys handy. You will paste the **Secret Key** in step 6 and use the **Site Key** in step 9.
-
-### 6. Set the secrets
-
-**ADMIN_TOKEN** is your admin password for creating invites. Make up a long random one (you can generate one with `openssl rand -hex 24`) and keep it somewhere safe, such as a password manager.
-
-```
-pnpm --filter api exec wrangler secret put ADMIN_TOKEN --env production
-```
-Paste the value when asked (nothing shows as you paste) and press Enter. If it asks "There doesn't seem to be a Worker called webfy-api. Do you want to create one?", answer `y`. You should see "Success! Uploaded secret ADMIN_TOKEN".
-
-**TURNSTILE_SECRET** is the Secret Key from the Turnstile widget you just created in step 5:
-```
-pnpm --filter api exec wrangler secret put TURNSTILE_SECRET --env production
-```
-
-### 7. Deploy the API
-
-```
-pnpm --filter api exec wrangler deploy --env production
-```
-The first time, Wrangler may ask you to pick a `workers.dev` subdomain name. Choose one. At the end you should see a line like:
-```
-https://webfy-api.YOURNAME.workers.dev
-```
-Copy that address. You will need it in step 9 as `VITE_API_URL`.
-
-Important: `ENABLE_TEST_ROUTES` must never be set in production. It turns on a test-only route (the production section of the file leaves it out). Deploying with `--env production` always uses the safe production values from the file.
-
-Check it: open `https://webfy-api.YOURNAME.workers.dev/health`. You should see `{"ok":true}`.
-
-### 8. Create the Pages project for the editor
-
-```
-pnpm --filter api exec wrangler pages project create webfy-editor --production-branch main
-```
-You should see "Successfully created the 'webfy-editor' project" and an address like `https://webfy-editor.pages.dev`. If the address differs (a name was taken), make sure `APP_ORIGIN` in `wrangler.toml` and the Turnstile hostname match it, then redeploy the API (step 7).
-
-### 9. Build and deploy the editor
-
-The editor needs to know where the API is and the Turnstile Site Key. Type this as one block, replacing the two placeholders:
-
-```
-VITE_API_URL=https://webfy-api.YOURNAME.workers.dev \
-VITE_TURNSTILE_SITE_KEY=YOUR_SITE_KEY \
-pnpm --filter editor build
-pnpm --filter api exec wrangler pages deploy ../editor/dist --project-name webfy-editor --branch main
-```
-The build should end with "built in ...s". The deploy should end with a `https://....pages.dev` address. Open it. You should see the Webfy editor.
-
-### 9b. Deploy the sites server
-
-This is the small Worker that serves the published sites from the bucket:
-```
-pnpm --filter sites exec wrangler deploy --env production
-```
-You should see a line ending in `workers.dev`. Make sure `database_id` in the `[env.production]` part of `apps/sites/wrangler.toml` is your real D1 id (the same one as for the API).
-
-The sites Worker reads `ROOT_DOMAIN` from `[env.production.vars]` in `apps/sites/wrangler.toml`. It must be your real root domain without `https://` (for example `webfy.app`; the placeholder is `webfy.example.com`). A site is served only when its address is `{slug}.ROOT_DOMAIN`, so until you set it, nothing is served in production. Deploy the sites Worker again after changing it.
-
-Then tell the API how published addresses look. In `apps/api/wrangler.toml`, under `[env.production.vars]`, set `SITES_URL_TEMPLATE` (for example `https://{slug}.YOUR-DOMAIN`) and deploy the API again (step 7).
-
-Note: serving sites on `https://{slug}.YOUR-DOMAIN` needs the domain you buy later. Until then published sites can only be viewed on your Mac (Part 1). The domain step, including the wildcard route `*.YOUR-DOMAIN/*` for the sites Worker, happens with Claude once the domain exists.
-
-### 10. Create an invite in production
-
-```
-curl -X POST https://webfy-api.YOURNAME.workers.dev/admin/invites -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
-```
-You should see `{"codes":["..."]}`. Do not use the code to register on the deployed editor yet (see the known limitation at the top).
-
-**You are done with Part 2 when:** `https://webfy-api.YOURNAME.workers.dev/health` returns `{"ok":true}` and the editor page on `pages.dev` loads.
-
-### Before going live: check CPU time
-
-Passwords are hashed with PBKDF2 (100,000 rounds), which is CPU-heavy, and the free Workers plan has a small CPU limit per request. When the domain exists and you do your first real login in production, watch it live:
-```
-pnpm --filter api exec wrangler tail --env production
-```
-Log in once and look at the CPU time shown for the request. If requests fail with **error 1102 (Worker exceeded CPU time limit)**, the fix is the Workers Paid plan ($5/month). Do **not** lower the number of PBKDF2 rounds to make it fit.
+`ENABLE_TEST_ROUTES` must never be set in production; the production section of `apps/api/wrangler.toml` leaves it out, and the deploy workflow checks it.
 
 ---
 
@@ -232,15 +286,15 @@ Log in once and look at the CPU time shown for the request. If requests fail wit
 
 Do this if you already ran Webfy from the Plan 1 code and now pull Plan 2.
 
-**Production.** Order matters:
+**Production.** The **Deploy to production** workflow (Part 2, step 10) already applies migrations before it deploys the API, so running it does all of this in the right order. The steps below matter only for a manual deploy ("Deploying from your own computer"). Order matters:
 1. Apply the new migration **first**:
    ```
    pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
    ```
    It lists `0002_deploys.sql`. Type `y`.
-2. Create the file storage if you have not (Part 2, step 4b).
-3. **Only then** deploy the API (Part 2, step 7). If you deploy the API before the migration, the dashboard returns a 500 error because the new code reads tables that do not exist yet.
-4. Deploy the sites Worker (Part 2, step 9b).
+2. Make sure the R2 bucket exists (the bootstrap workflow creates it, Part 2, step 8).
+3. **Only then** deploy the API (manual step 2). If you deploy the API before the migration, the dashboard returns a 500 error because the new code reads tables that do not exist yet.
+4. Deploy the sites Worker (manual step 4).
 
 **Local.** The commands in Part 1 now store the local database in `.wrangler/state` at the project root (`--persist-to ../../.wrangler/state`) so the API and the sites server share it. That is a new, **empty** database, so your old local accounts and sites are not in it. Run the migration step again (Part 1, step 5), start `pnpm dev`, create a new invite (Part 1, step 7) and register again.
 
@@ -256,8 +310,10 @@ Do this if you already ran Webfy from the Plan 3 code and now pull Plan 4 (image
    pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
    ```
    It lists `0003_media.sql`. Type `y`.
-2. **Only then** deploy the API (Part 2, step 7). If you deploy the API before the migration, opening the media library returns a 500 error because the new code reads a table that does not exist yet.
-3. Deploy the sites Worker (Part 2, step 9b) and the editor.
+2. **Only then** deploy the API (manual step 2). If you deploy the API before the migration, opening the media library returns a 500 error because the new code reads a table that does not exist yet.
+3. Deploy the sites Worker (manual step 4) and the editor (manual step 5).
+
+The deploy workflow does all of this for you.
 
 Uploaded images are stored in the same R2 bucket as published sites (`webfy-sites`, under `sites/{siteId}/media/`), so there is nothing new to create.
 
@@ -269,7 +325,7 @@ Uploaded images are stored in the same R2 bucket as published sites (`webfy-site
 
 Do this if you already ran Webfy from the Plan 4 code and now pull Plan 5 (contact forms, templates, messages, SEO tags, site settings). Plan 5 adds one migration, `0004_forms_sessions.sql`. It creates the tables for messages and **deletes every existing session**: session ids are now stored hashed, so **everyone has to sign in again once** (you too). Demo visitors simply start a new demo.
 
-**Production.** Do these in this order, from the project folder. The order matters: if the API is deployed before the migration, the dashboard shows an error because the new code reads tables that do not exist yet.
+**Production.** Run the **Deploy to production** workflow (Part 2, step 10); it follows this order by itself. For a manual deploy, do these in this order, from the project folder. The order matters: if the API is deployed before the migration, the dashboard shows an error because the new code reads tables that do not exist yet.
 
 1. Pull the new code and install:
    ```
@@ -285,18 +341,12 @@ Do this if you already ran Webfy from the Plan 4 code and now pull Plan 5 (conta
    ```
    pnpm --filter api exec wrangler deploy --env production
    ```
-   It ends with a `https://webfy-api.YOURNAME.workers.dev` line.
+   It ends with a line showing the API address.
 4. Deploy the sites server (it now serves contact form posts, `robots.txt` and `sitemap.xml`):
    ```
    pnpm --filter sites exec wrangler deploy --env production
    ```
-5. Build and deploy the editor, with the same API address and Turnstile Site Key as in Part 2, step 9 (replace the two placeholders):
-   ```
-   VITE_API_URL=https://webfy-api.YOURNAME.workers.dev \
-   VITE_TURNSTILE_SITE_KEY=YOUR_SITE_KEY \
-   pnpm --filter editor build
-   pnpm --filter api exec wrangler pages deploy ../editor/dist --project-name webfy-editor --branch main
-   ```
+5. Build and deploy the editor (Part 2, "Deploying from your own computer", step 5).
 6. Open the editor and sign in again.
 
 Sites you published earlier keep working as they are. To give them the new SEO tags, `robots.txt` and `sitemap.xml`, open each one and click **Publish** again. A site only gets a working contact form once it has a Contact form section and has been published again.
@@ -313,15 +363,9 @@ Plan 6 adds one migration, `0005_deploy_document.sql`. It adds a column to the `
 pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 ```
 
-It asks "About to apply 1 migration(s). Ok to proceed?". Type `y`. Then deploy the API and the other parts as usual. Locally, apply it with the Part 1, step 5 command.
+It asks "About to apply 1 migration(s). Ok to proceed?". Type `y`. Then deploy the API and the other parts as usual (or just run the **Deploy to production** workflow). Locally, apply it with the Part 1, step 5 command.
 
-Sites published before this migration have no stored content, so a bulk republish skips them (they are listed under `skipped`) until their owner publishes them once more.
-
----
-
-## When the domain is bought
-
-The domain is not bought yet. When it is, Claude does these with you: connect `app.` and `api.` of the new domain (the login limitation at the top then goes away), set `APP_ORIGIN` and `SITES_URL_TEMPLATE` in `apps/api/wrangler.toml`, set `ROOT_DOMAIN` in `apps/sites/wrangler.toml`, and add the wildcard route `*.YOUR-DOMAIN/*` for the sites Worker.
+The **Deploy to production** workflow applies this migration for you, before the API. Sites published before it have no stored content, so **Republish all sites** skips them (they are listed under `skipped`) until their owner publishes them once more. After a renderer change, run **Republish all sites** from the Actions tab (Part 2).
 
 ---
 
@@ -335,10 +379,18 @@ The domain is not bought yet. When it is, Claude does these with you: connect `a
 
 **Wrangler says you are not logged in, or "Authentication error".** Run `pnpm --filter api exec wrangler login` again.
 
-**`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local --persist-to ../../.wrangler/state` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2 step 4 (see also "Upgrading from Plan 1").
+**`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local --persist-to ../../.wrangler/state` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2, "Deploying from your own computer", step 1 (see also "Upgrading from Plan 1").
 
 **`/health` shows an error page on workers.dev.** Check that `database_id` in `[env.production]` is your real id and that you deployed with `--env production`. Run `pnpm --filter api exec wrangler tail --env production` to watch live errors, then reload the page.
 
-**The deployed editor loads but registration or the bot check fails.** First see the known limitation at the top (cross-site cookies). If the bot check itself fails, make sure the Turnstile widget lists your exact Pages hostname and that `VITE_TURNSTILE_SITE_KEY` was set when you built (rebuild and redeploy the editor if you changed it).
+**A workflow run is red.** Open the run on GitHub (Actions tab), click the job and find the red step. Send Claude the step name and its last lines. The deploy stops at the first failing step, so nothing after it ran.
 
-**Browser error mentioning CORS.** `APP_ORIGIN` in `wrangler.toml` must exactly equal the editor address (`https://...pages.dev`, no trailing slash). Fix it, then redeploy the API.
+**Deploy stops at "Check production config".** A `wrangler.toml` file still has a placeholder or a wrong domain. The output names the file and the value (Part 2, step 9).
+
+**Deploy stops at "Check required settings".** A GitHub secret or the `TURNSTILE_SITE_KEY` variable is missing or empty (Part 2, step 7).
+
+**Login fails with error 1102.** The free Workers plan runs out of CPU time on password hashing. Upgrade to Workers Paid (Part 2, step 12). Never lower the PBKDF2 rounds.
+
+**The deployed editor loads but registration or the bot check fails.** Make sure the Turnstile widget lists `app.APP_DOMAIN` as its hostname and that the `TURNSTILE_SITE_KEY` variable is the widget's Site Key; then run **Deploy to production** again (the editor is built with the key).
+
+**Browser error mentioning CORS.** `APP_ORIGIN` in `apps/api/wrangler.toml` must exactly equal the editor address (`https://app.APP_DOMAIN`, no trailing slash). Fix it, then run **Deploy to production** again.
