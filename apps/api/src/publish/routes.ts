@@ -64,21 +64,22 @@ async function prune(env: Env, siteId: string): Promise<void> {
 /** Mounted inside `sites` (src/sites/routes.ts), which already applies `requireUser` once per request. */
 export const publish = new Hono<AppEnv>();
 
-publish.post("/:id/publish", async (c) => {
-  const user = c.var.user!;
-  const site = await ownedSite(c.env, c.req.param("id"), user.id);
-
+/**
+ * Render, upload, record and activate a deploy, then prune old ones. Callers own authorization and
+ * rate limiting: `guard` runs after validation and before any work (the demo limit uses it), and
+ * `logUserId` adds the publish_log row to the same batch as the deploy.
+ */
+export async function publishSite(
+  env: Env,
+  site: { id: string; slug: string; document: string },
+  opts: { isDemo: boolean; logUserId?: string; guard?: () => Promise<void> },
+): Promise<{ deployId: string; createdAt: number; fileCount: number; bytes: number }> {
   const valid = validateForPublish(JSON.parse(site.document));
   if (!valid.ok) throw new HttpError(422, "invalid_site", { errors: valid.errors });
 
-  if (user.isDemo) {
-    const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ? AND at > ?")
-      .bind(user.id, Date.now() - HOUR_MS)
-      .first<{ n: number }>();
-    if ((recent?.n ?? 0) >= DEMO_PUBLISH_LIMIT) throw new HttpError(429, "too_many_publishes");
-  }
+  await opts.guard?.();
 
-  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes, siteUrl: siteUrl(c.env, site.slug) });
+  const files = renderSite(valid.doc, { isDemo: opts.isDemo, fontBytes, siteUrl: siteUrl(env, site.slug) });
   const deployId = crypto.randomUUID();
   const bytes = files.reduce(
     (n, f) => n + (typeof f.body === "string" ? encoder.encode(f.body).byteLength : f.body.byteLength),
@@ -86,47 +87,65 @@ publish.post("/:id/publish", async (c) => {
   );
 
   try {
-    await putDeployFiles(c.env.SITES, site.id, deployId, files);
+    await putDeployFiles(env.SITES, site.id, deployId, files);
   } catch (e) {
     console.error("upload failed", site.id, deployId, e);
-    await deletePrefix(c.env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
+    await deletePrefix(env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
       console.error("cleanup failed", e2),
     );
     throw new HttpError(500, "publish_failed");
   }
 
   // Strictly increasing per site so "newest first" is well-defined within one millisecond.
-  const last = await c.env.DB.prepare("SELECT MAX(created_at) AS m FROM deploys WHERE site_id = ?")
+  const last = await env.DB.prepare("SELECT MAX(created_at) AS m FROM deploys WHERE site_id = ?")
     .bind(site.id)
     .first<{ m: number | null }>();
   const now = Date.now();
   const createdAt = Math.max(now, (last?.m ?? 0) + 1);
-  const db = c.env.DB;
+  const db = env.DB;
   try {
     await db.batch([
       db
         .prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes) VALUES (?, ?, ?, ?, ?)")
         .bind(deployId, site.id, createdAt, files.length, bytes),
-      db
-        .prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ? AND owner_id = ?")
-        .bind(deployId, site.id, user.id),
-      db.prepare("INSERT INTO publish_log (user_id, at) VALUES (?, ?)").bind(user.id, now),
+      db.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(deployId, site.id),
+      ...(opts.logUserId
+        ? [db.prepare("INSERT INTO publish_log (user_id, at) VALUES (?, ?)").bind(opts.logUserId, now)]
+        : []),
     ]);
   } catch (e) {
     console.error("publish batch failed", site.id, deployId, e);
-    await deletePrefix(c.env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
+    await deletePrefix(env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
       console.error("cleanup failed", e2),
     );
     throw new HttpError(500, "publish_failed");
   }
 
-  await prune(c.env, site.id);
+  await prune(env, site.id);
+  return { deployId, createdAt, fileCount: files.length, bytes };
+}
+
+publish.post("/:id/publish", async (c) => {
+  const user = c.var.user!;
+  const site = await ownedSite(c.env, c.req.param("id"), user.id);
+
+  const d = await publishSite(c.env, site, {
+    isDemo: user.isDemo,
+    logUserId: user.id,
+    guard: async () => {
+      if (!user.isDemo) return;
+      const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM publish_log WHERE user_id = ? AND at > ?")
+        .bind(user.id, Date.now() - HOUR_MS)
+        .first<{ n: number }>();
+      if ((recent?.n ?? 0) >= DEMO_PUBLISH_LIMIT) throw new HttpError(429, "too_many_publishes");
+    },
+  });
 
   return c.json(
     {
       deploy: deployJson(
-        { id: deployId, created_at: createdAt, file_count: files.length, bytes },
-        deployId,
+        { id: d.deployId, created_at: d.createdAt, file_count: d.fileCount, bytes: d.bytes },
+        d.deployId,
       ),
       url: siteUrl(c.env, site.slug),
     },
