@@ -61,7 +61,7 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 ## Tests
 
-`pnpm test` runs 874 tests, all passing: schema 36, fonts 3, renderer 373, sites worker 41, editor 287, API 134. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 48 checks) creates a site from a template, edits, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 912 tests, all passing: schema 36, fonts 3, renderer 373, sites worker 46, editor 287, API 144, tools 23. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 48 checks) creates a site from a template, edits, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 

@@ -84,9 +84,9 @@ function specs(cfg: ProdConfig): Spec[] {
       },
     },
     {
-      name: "sites unknown slug",
+      name: "sites reserved slug",
       expect: "404 with content-security-policy",
-      url: `https://webfy-smoke-not-a-site.${cfg.sitesDomain}/`,
+      url: `https://admin.${cfg.sitesDomain}/`,
       verify: (res) => {
         if (res.status !== 404) return `status ${res.status}, expected 404`;
         return res.headers.has("content-security-policy") ? null : "content-security-policy header missing";

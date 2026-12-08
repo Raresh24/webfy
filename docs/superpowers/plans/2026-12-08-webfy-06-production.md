@@ -167,7 +167,7 @@ Checks (all with `redirect: "manual"`; a check is retried while it fails with a 
 3. `GET {appUrl}/` → 200, `content-type` starts with `text/html`, body contains `<div id="root">`, header `x-frame-options` is `DENY`.
 4. `GET {appUrl}/sites/smoke-check/edit` → 200 HTML (SPA fallback).
 5. `GET https://{sitesDomain}/` → 308, `location === appUrl + "/"`.
-6. `GET https://webfy-smoke-not-a-site.{sitesDomain}/` → 404 with a `content-security-policy` header.
+6. `GET https://admin.{sitesDomain}/` (reserved slug, never a real site) → 404 with a `content-security-policy` header.
 
 `detail` reports status and the expected value, never response header values other than `location`.
 

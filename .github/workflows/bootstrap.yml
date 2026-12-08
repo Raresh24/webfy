@@ -7,6 +7,10 @@ on:
         description: Domain that serves user sites (must already be added to Cloudflare), for example mysites.com
         required: true
         type: string
+      app_domain:
+        description: Domain that serves the app (must already be added to Cloudflare), for example myapp.com
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -58,7 +62,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          status=$(curl -sS -o "$RUNNER_TEMP/r2.json" -w '%{http_code}' --max-time 60 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/webfy-sites")
           case "$status" in
             200) echo "R2 bucket webfy-sites: exists" ;;
@@ -68,6 +72,8 @@ jobs:
               ;;
             *)
               echo "R2 bucket check failed: HTTP $status"
+              jq -r '.errors[]?.message' "$RUNNER_TEMP/r2.json" 2> /dev/null || true
+              echo "Is R2 enabled? (SETUP step 2)"
               exit 1
               ;;
           esac
@@ -101,7 +107,7 @@ jobs:
           cf GET "$API/zones" -G --data-urlencode "name=$SITES_DOMAIN"
           ZONE=$(jq -r '.result[0].id // empty' "$out")
           if [ -z "$ZONE" ]; then
-            echo "No Cloudflare zone found for $SITES_DOMAIN. Buy or add the domain in Cloudflare first."
+            echo "No Cloudflare zone found for $SITES_DOMAIN (or the token lacks Zone → Zone → Read). Buy or add the domain in Cloudflare first."
             exit 1
           fi
           for fqdn in "*.$SITES_DOMAIN" "$SITES_DOMAIN"; do
@@ -114,6 +120,50 @@ jobs:
               cf POST "$API/zones/$ZONE/dns_records" --data "$BODY"
               echo "$fqdn: created"
             fi
+          done
+      - name: Always Use HTTPS
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITES_DOMAIN: ${{ inputs.sites_domain }}
+          APP_DOMAIN: ${{ inputs.app_domain }}
+        run: |
+          set -euo pipefail
+          for d in "$SITES_DOMAIN" "$APP_DOMAIN"; do
+            if ! printf '%s' "$d" | grep -qE '^[a-z0-9-]+(\.[a-z0-9-]+)+$'; then
+              echo "sites_domain and app_domain must be lowercase hostnames such as mysites.com"
+              exit 1
+            fi
+          done
+          API="https://api.cloudflare.com/client/v4"
+          out="$RUNNER_TEMP/cf-https.json"
+          cf() {
+            local method=$1 url=$2 status
+            shift 2
+            status=$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@" "$url")
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Cloudflare API call failed: $method ${url%%\?*} -> HTTP $status"
+                jq -r '.errors[]?.message' "$out" 2> /dev/null || true
+                exit 1
+                ;;
+            esac
+          }
+          if [ "$SITES_DOMAIN" = "$APP_DOMAIN" ]; then
+            domains="$SITES_DOMAIN"
+          else
+            domains="$SITES_DOMAIN $APP_DOMAIN"
+          fi
+          for d in $domains; do
+            cf GET "$API/zones" -G --data-urlencode "name=$d"
+            ZONE=$(jq -r '.result[0].id // empty' "$out")
+            if [ -z "$ZONE" ]; then
+              echo "No Cloudflare zone found for $d (or the token lacks Zone → Zone → Read). Buy or add the domain in Cloudflare first."
+              exit 1
+            fi
+            cf PATCH "$API/zones/$ZONE/settings/always_use_https" --data '{"value":"on"}'
+            echo "$d: always_use_https on"
           done
       - name: Summary
         run: |

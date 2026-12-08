@@ -31,7 +31,7 @@ function good(): Record<string, Handler> {
       new Response('<div id="root"></div>', { headers: { "content-type": "text/html" } }),
     "GET https://webfy.page/": () =>
       new Response(null, { status: 308, headers: { location: "https://app.usewebfy.dev/" } }),
-    "GET https://webfy-smoke-not-a-site.webfy.page/": () =>
+    "GET https://admin.webfy.page/": () =>
       new Response("Not found", { status: 404, headers: { "content-security-policy": "default-src 'none'" } }),
   };
 }
@@ -114,11 +114,11 @@ describe("runSmoke", () => {
     expect(checks[4]!.ok).toBe(false);
   });
 
-  it("fails editor without X-Frame-Options and unknown slug without CSP", async () => {
+  it("fails editor without X-Frame-Options and reserved slug without CSP", async () => {
     const routes = good();
     routes["GET https://app.usewebfy.dev/"] = () =>
       new Response('<div id="root"></div>', { headers: { "content-type": "text/html" } });
-    routes["GET https://webfy-smoke-not-a-site.webfy.page/"] = () => new Response("Not found", { status: 404 });
+    routes["GET https://admin.webfy.page/"] = () => new Response("Not found", { status: 404 });
     const checks = await runSmoke(cfg, fakeFetch(routes), opts);
     expect(checks[2]!.ok).toBe(false);
     expect(checks[5]!.ok).toBe(false);

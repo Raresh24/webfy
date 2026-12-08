@@ -142,11 +142,13 @@ The token is what lets GitHub deploy for you. It is shown only once.
 
 1. Click your profile icon in the top right, then **My Profile**, then **API Tokens** in the left list.
 2. Click **Create Token**. Next to the template **Edit Cloudflare Workers** click **Use template**.
-3. Add three more permissions with **Add more**:
+3. Add more permissions with **Add more**:
    - **Account** → **D1** → **Edit**
+   - **Zone** → **Zone** → **Read**
    - **Zone** → **DNS** → **Edit**
    - **Zone** → **SSL and Certificates** → **Edit**
-4. Under **Zone Resources** choose **Include** → **All zones from an account** and select your account.
+   - **Zone** → **Zone Settings** → **Edit**
+4. Under **Account Resources** choose **Include** → your account. Under **Zone Resources** choose **Include** → **All zones from an account** and select your account.
 5. Click **Continue to summary**, then **Create Token**.
 6. Copy the token now. It is shown only once. Keep it in a password manager or a private note, never in an issue, pull request, public chat or a file in the repository, until step 7. If you lose it, create a new one.
 
@@ -188,15 +190,15 @@ If a run ends with a red ✗, click it, then the job; the step that failed is th
 
 ### 8. Bootstrap production (once)
 
-Run the workflow **Bootstrap production (run once)**. In its `sites_domain` box type your sites domain (for example `webfy.page`, no `https://`).
+Run the workflow **Bootstrap production (run once)**. In its `sites_domain` box type your sites domain (for example `webfy.page`, no `https://`), and in `app_domain` your app domain (for example `usewebfy.dev`). If you use one domain for both, type it twice.
 
-It creates the D1 database and the R2 bucket (if missing) and adds the DNS records for the sites domain. When it is green, click the run and read its log or the summary at the bottom. You should see these lines:
+It creates the D1 database and the R2 bucket (if missing), adds the DNS records for the sites domain and turns on **Always Use HTTPS** for both domains. When it is green, click the run and read its log or the summary at the bottom. You should see these lines:
 ```
 D1 database id: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 ```
 The id is not secret. Running it again is safe: it says "exists" instead of creating things twice.
 
-If it fails with "No Cloudflare zone found", the sites domain is not in your Cloudflare account yet (step 3). If it fails with an authentication error, check the token permissions (step 5).
+If it fails with "No Cloudflare zone found", the domain is not in your Cloudflare account yet (step 3), or the token lacks **Zone** → **Zone** → **Read** (step 5). If it fails with an authentication error, check the token permissions (step 5).
 
 ### 9. Fill in the domains and the D1 id
 
@@ -206,7 +208,7 @@ The simplest way: send Claude your **app domain**, your **sites domain** and the
 
 ### 10. Deploy to production
 
-Run the workflow **Deploy to production** (no inputs). It takes a few minutes. If it is not green, or gives no answer after 10 minutes, send Claude the name of the failed step. It always works in this order and stops at the first failure:
+Run the workflow **Deploy to production** (no inputs). It takes a few minutes. If it is not green, or gives no answer after 15 minutes, send Claude the name of the failed step. It always works in this order and stops at the first failure:
 
 1. install, type-check and run all tests;
 2. check the configuration files;
@@ -240,7 +242,7 @@ If login fails with **error 1102 (Worker exceeded CPU time limit)**, upgrade: **
 
 ### After a renderer change: republish all sites
 
-Published sites are static files. When the way sites are rendered changes (a new release with design or SEO changes), existing sites keep their old files until published again. Run the workflow **Republish all sites** (no inputs). It rebuilds every site from the content of its last publish and prints one line per batch. Sites published before migration 0005 have no stored content; they are listed as skipped until their owner publishes them once more.
+Published sites are static files. When the way sites are rendered changes (a new release with design or SEO changes), existing sites keep their old files until published again. Run the workflow **Republish all sites** (no inputs). It rebuilds every site from the content of its last publish and prints one line per batch. Sites published before migration 0005 have no stored content; they are listed as skipped until their owner publishes them once more. Each republish adds a version to a site, and the Versions list keeps the newest 10. If a run stops early it prints the cursor to resume from; start the workflow again and paste it into the `cursor` box (`limit` is how many sites go in one call, 1 to 10).
 
 ### Deploying from your own computer (optional)
 
@@ -365,7 +367,7 @@ pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 
 It asks "About to apply 1 migration(s). Ok to proceed?". Type `y`. Then deploy the API and the other parts as usual (or just run the **Deploy to production** workflow). Locally, apply it with the Part 1, step 5 command.
 
-The **Deploy to production** workflow applies this migration for you, before the API. Sites published before it have no stored content, so **Republish all sites** skips them (they are listed under `skipped`) until their owner publishes them once more. After a renderer change, run **Republish all sites** from the Actions tab (Part 2).
+The **Deploy to production** workflow applies this migration for you, before the API. Sites published before it have no stored content; see "After a renderer change: republish all sites" in Part 2.
 
 ---
 

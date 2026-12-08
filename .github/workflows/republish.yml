@@ -2,6 +2,16 @@ name: Republish all sites
 
 on:
   workflow_dispatch:
+    inputs:
+      cursor:
+        description: Resume from this cursor (printed by a run that stopped early); leave empty to start from the beginning
+        required: false
+        type: string
+      limit:
+        description: Sites per call (1 to 10)
+        required: false
+        default: 5
+        type: number
 
 permissions:
   contents: read
@@ -44,26 +54,46 @@ jobs:
       - name: Republish sites
         env:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          INPUT_CURSOR: ${{ inputs.cursor }}
+          INPUT_LIMIT: ${{ inputs.limit }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/republish.json"
-          cursor=""
+          limit="${INPUT_LIMIT:-5}"
+          if ! printf '%s' "$limit" | grep -qE '^[0-9]+$' || [ "$limit" -lt 1 ] || [ "$limit" -gt 10 ]; then
+            echo "limit must be a whole number from 1 to 10"
+            exit 1
+          fi
+          cursor="${INPUT_CURSOR:-}"
+          if [ -n "$cursor" ] && ! printf '%s' "$cursor" | grep -qE '^[A-Za-z0-9_-]+$'; then
+            echo "cursor has an unexpected format"
+            exit 1
+          fi
+          # post_page LIMIT: one call; sets $status, body in $out.
+          post_page() {
+            local body
+            body=$(jq -n --arg c "$cursor" --argjson l "$1" 'if $c == "" then {limit:$l} else {limit:$l,cursor:$c} end')
+            status=$(curl -sS --max-time 120 -o "$out" -w '%{http_code}' -X POST "$API_URL/admin/republish" \
+              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "$body" || echo 000)
+          }
           failed_total=0
           skipped_ids=""
           for call in $(seq 1 200); do
-            if [ -n "$cursor" ]; then
-              body=$(jq -n --arg c "$cursor" '{limit:5,cursor:$c}')
-            else
-              body='{"limit":5}'
-            fi
-            status=$(curl -sS --max-time 120 -o "$out" -w '%{http_code}' -X POST "$API_URL/admin/republish" \
-              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "$body")
+            post_page "$limit"
             case "$status" in
               2??) ;;
               *)
-                echo "Republish call $call failed: HTTP $status"
-                jq -r '.error // empty' "$out" 2> /dev/null || true
-                exit 1
+                echo "Republish call $call failed: HTTP $status; retrying this page once with limit 1"
+                post_page 1
+                case "$status" in
+                  2??) ;;
+                  *)
+                    echo "Republish call $call failed again: HTTP $status"
+                    jq -r '.error // empty' "$out" 2> /dev/null || true
+                    echo "Resume with cursor: ${cursor:-<start>}"
+                    exit 1
+                    ;;
+                esac
                 ;;
             esac
             if ! jq -e '(.republished|type=="number") and (.failed|type=="array") and (.skipped|type=="array")' "$out" > /dev/null; then
@@ -87,7 +117,7 @@ jobs:
             echo "::warning::Skipped sites: $skipped_ids"
           fi
           if [ -n "$cursor" ]; then
-            echo "Stopped after 200 calls; run again to continue."
+            echo "Stopped after 200 calls. Run again with cursor: $cursor"
             exit 1
           fi
           if [ "$failed_total" -gt 0 ]; then
