@@ -12,9 +12,13 @@ interface Spec {
   url: string;
   method?: string;
   headers?: Record<string, string>;
+  // What a healthy response looks like, appended to retry-exhausted details.
+  expect: string;
   // Returns a failure detail, or null when the response is as expected.
   verify: (res: Response) => Promise<string | null> | string | null;
 }
+
+const ATTEMPT_TIMEOUT_MS = 10_000;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -24,6 +28,7 @@ function specs(cfg: ProdConfig): Spec[] {
   return [
     {
       name: "api health",
+      expect: "200 with { ok: true }",
       url: `${cfg.apiUrl}/health`,
       verify: async (res) => {
         if (res.status !== 200) return `status ${res.status}, expected 200`;
@@ -33,6 +38,7 @@ function specs(cfg: ProdConfig): Spec[] {
     },
     {
       name: "api cors preflight",
+      expect: "CORS allow-origin = app origin, allow-credentials = true",
       url: `${cfg.apiUrl}/auth/me`,
       method: "OPTIONS",
       headers: { Origin: cfg.appUrl, "Access-Control-Request-Method": "GET" },
@@ -48,6 +54,7 @@ function specs(cfg: ProdConfig): Spec[] {
     },
     {
       name: "editor index",
+      expect: "200 html with root div and x-frame-options DENY",
       url: `${cfg.appUrl}/`,
       verify: async (res) => {
         if (res.status !== 200) return `status ${res.status}, expected 200`;
@@ -59,6 +66,7 @@ function specs(cfg: ProdConfig): Spec[] {
     },
     {
       name: "editor spa fallback",
+      expect: "200 text/html",
       url: `${cfg.appUrl}/sites/smoke-check/edit`,
       verify: (res) => {
         if (res.status !== 200) return `status ${res.status}, expected 200`;
@@ -67,6 +75,7 @@ function specs(cfg: ProdConfig): Spec[] {
     },
     {
       name: "sites apex redirect",
+      expect: "308 to the app",
       url: `https://${cfg.sitesDomain}/`,
       verify: (res) => {
         if (res.status !== 308) return `status ${res.status}, expected 308`;
@@ -76,6 +85,7 @@ function specs(cfg: ProdConfig): Spec[] {
     },
     {
       name: "sites unknown slug",
+      expect: "404 with content-security-policy",
       url: `https://webfy-smoke-not-a-site.${cfg.sitesDomain}/`,
       verify: (res) => {
         if (res.status !== 404) return `status ${res.status}, expected 404`;
@@ -95,12 +105,15 @@ async function runCheck(spec: Spec, fetchImpl: typeof fetch, attempts: number, d
         method: spec.method ?? "GET",
         headers: spec.headers,
         redirect: "manual",
+        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
       });
       if (res.status >= 500) {
         detail = `status ${res.status}`;
         retry = true;
+        await res.body?.cancel().catch(() => undefined);
       } else {
         const failure = await spec.verify(res);
+        await res.body?.cancel().catch(() => undefined);
         if (failure === null) return { ...base, ok: true, detail: `status ${res.status}` };
         return { ...base, ok: false, detail: failure };
       }
@@ -110,7 +123,7 @@ async function runCheck(spec: Spec, fetchImpl: typeof fetch, attempts: number, d
     }
     if (retry && i < attempts && delayMs > 0) await sleep(delayMs);
   }
-  return { ...base, ok: false, detail: `${detail} after ${attempts} attempts` };
+  return { ...base, ok: false, detail: `${detail} after ${attempts} attempts, expected ${spec.expect}` };
 }
 
 export async function runSmoke(
@@ -120,7 +133,5 @@ export async function runSmoke(
 ): Promise<Check[]> {
   const attempts = Math.max(1, opts.retries ?? 18);
   const delayMs = opts.delayMs ?? 10_000;
-  const out: Check[] = [];
-  for (const spec of specs(cfg)) out.push(await runCheck(spec, fetchImpl, attempts, delayMs));
-  return out;
+  return Promise.all(specs(cfg).map((spec) => runCheck(spec, fetchImpl, attempts, delayMs)));
 }

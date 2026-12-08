@@ -167,3 +167,12 @@ export function readProdFiles(root: string): { files: { api: string; sites: stri
   }
   return { files, missing };
 }
+
+/** Reads and checks the production config; missing files are reported once, not as follow-on errors. */
+export function loadProdConfig(root: string): ReturnType<typeof checkProdConfig> {
+  const { files, missing } = readProdFiles(root);
+  const result = checkProdConfig(files);
+  if (missing.length === 0) return result;
+  const rest = result.ok ? [] : result.errors.filter((e) => !missing.some((m) => e.startsWith(m.split(":")[0]!)));
+  return { ok: false, errors: [...missing, ...rest] };
+}

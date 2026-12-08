@@ -36,11 +36,16 @@ function good(): Record<string, Handler> {
   };
 }
 
-function fakeFetch(routes: Record<string, Handler>, calls: string[] = []): typeof fetch {
+function fakeFetch(
+  routes: Record<string, Handler>,
+  calls: string[] = [],
+  inits: Array<RequestInit | undefined> = [],
+): typeof fetch {
   return (async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
     calls.push(`${method} ${url}`);
+    inits.push(init);
     const h = routes[`${method} ${url}`];
     if (!h) throw new Error(`unexpected ${method} ${url}`);
     return h({ url, method, headers: new Headers(init?.headers) });
@@ -54,6 +59,20 @@ describe("runSmoke", () => {
     const checks = await runSmoke(cfg, fakeFetch(good()), opts);
     expect(checks).toHaveLength(6);
     expect(checks.filter((c) => !c.ok)).toEqual([]);
+  });
+
+  it("sends the preflight with Origin and request method, never follows redirects, and sets a timeout", async () => {
+    const inits: Array<RequestInit | undefined> = [];
+    await runSmoke(cfg, fakeFetch(good(), [], inits), opts);
+    expect(inits).toHaveLength(6);
+    for (const init of inits) {
+      expect(init?.redirect).toBe("manual");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
+    const preflight = inits.find((i) => i?.method === "OPTIONS")!;
+    const h = new Headers(preflight.headers);
+    expect(h.get("origin")).toBe(cfg.appUrl);
+    expect(h.get("access-control-request-method")).toBe("GET");
   });
 
   it("retries a 503 until it succeeds", async () => {
@@ -74,9 +93,11 @@ describe("runSmoke", () => {
         status: 204,
         headers: { "access-control-allow-origin": "https://evil.example", "access-control-allow-credentials": "true" },
       });
-    const checks = await runSmoke(cfg, fakeFetch(routes), opts);
+    const calls: string[] = [];
+    const checks = await runSmoke(cfg, fakeFetch(routes, calls), opts);
     expect(checks[1]!.ok).toBe(false);
     expect(checks[1]!.detail).not.toContain("evil.example");
+    expect(calls.filter((c) => c.startsWith("OPTIONS"))).toHaveLength(1);
   });
 
   it("fails when the SPA path returns 404", async () => {
@@ -101,6 +122,27 @@ describe("runSmoke", () => {
     const checks = await runSmoke(cfg, fakeFetch(routes), opts);
     expect(checks[2]!.ok).toBe(false);
     expect(checks[5]!.ok).toBe(false);
+  });
+
+  it("names the expected value when a 5xx outlasts the retries", async () => {
+    const routes = good();
+    routes["GET https://api.usewebfy.dev/health"] = () => new Response("down", { status: 503 });
+    const checks = await runSmoke(cfg, fakeFetch(routes), opts);
+    expect(checks[0]!.ok).toBe(false);
+    expect(checks[0]!.detail).toContain("status 503 after 3 attempts");
+    expect(checks[0]!.detail).toContain("expected 200");
+  });
+
+  it("retries after an aborted (timed out) attempt", async () => {
+    let n = 0;
+    const routes = good();
+    const base = fakeFetch(routes);
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/health") && ++n === 1) throw new DOMException("timed out", "TimeoutError");
+      return base(input, init);
+    }) as typeof fetch;
+    const checks = await runSmoke(cfg, f, opts);
+    expect(checks[0]!.ok).toBe(true);
   });
 
   it("reports a network failure after retries", async () => {
