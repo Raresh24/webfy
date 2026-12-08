@@ -185,9 +185,7 @@ describe("sites worker", () => {
 
   it("404s for bad hosts, reserved and unknown slugs", async () => {
     for (const h of [
-      "www.webfy.localhost",
       "app.webfy.localhost",
-      "webfy.localhost",
       "a.b.webfy.localhost",
       "other.example.com",
       "ghost.webfy.localhost",

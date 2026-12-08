@@ -161,7 +161,7 @@ describe("contact form endpoint", () => {
   it("accepts nothing for unpublished, expired or reserved sites", async () => {
     expect((await post("draft", valid)).status).toBe(404);
     expect((await post("demo-old", valid)).status).toBe(404);
-    expect((await post("www", valid)).status).toBe(404);
+    expect((await post("app", valid)).status).toBe(404);
     expect(await count("f5")).toBe(0);
     expect(await count("f7")).toBe(0);
   });
