@@ -74,6 +74,17 @@ export function showcaseDoc(pack: string | null): SiteDocument {
   const about: Section[] = [
     section("navbar", "centered", { brand: "Atelier" }),
     section("hero", "fullbleed", { title: LONG_TITLE }),
+    section("hero", "editorial", {
+      eyebrow: "Notes from the studio",
+      title: LONG_TITLE,
+      subtitle: "A longer deck reads in two columns on wide screens, set apart by a thin rule, so the page feels like a printed magazine.",
+      primary: { label: "Read the story", href: "#more" },
+      image: image(1, "A quiet corner of the studio, early in the morning"),
+    }),
+    section("text", "editorial", {
+      heading: "The long read",
+      body: "The first paragraph opens with a drop cap and runs into a second column on wide screens. ".repeat(6) + "\n\n" + "A second paragraph keeps the columns balanced and the line length comfortable. ".repeat(8),
+    }),
     section("footer", "simple"),
   ];
   // Every remaining variant, so the "every variant appears" check holds for all types.

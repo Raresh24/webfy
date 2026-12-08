@@ -28,7 +28,7 @@ export const hero: SectionDefinition<HeroProps> = {
   type: "hero",
   label: "Hero",
   description: "A big headline with a short intro and buttons, to open a page.",
-  variants: ["split", "centered", "fullbleed"],
+  variants: ["split", "centered", "fullbleed", "editorial"],
   fields: [
     { key: "eyebrow", label: "Eyebrow", kind: "text", optional: true },
     { key: "title", label: "Title", kind: "text" },
@@ -46,9 +46,10 @@ export const hero: SectionDefinition<HeroProps> = {
   },
   propsSchema: heroProps,
   render(props, variant, ctx) {
+    const editorial = variant === "editorial";
     const img = imageHtml(props.image, ctx, {
       cls: "wf-hero__img",
-      sizes: "(min-width: 900px) 50vw, 100vw",
+      sizes: editorial ? "100vw" : "(min-width: 900px) 50vw, 100vw",
       eager: true,
     });
     const eyebrow = props.eyebrow?.trim() ? `<p class="wf-eyebrow wf-hero__eyebrow"${fieldAttr(ctx, "eyebrow")}>${escapeHtml(props.eyebrow)}</p>` : "";
@@ -59,6 +60,18 @@ export const hero: SectionDefinition<HeroProps> = {
     const content =
       `<div class="wf-hero__content">${eyebrow}` +
       `<h1 class="wf-hero__title"${fieldAttr(ctx, "title")}>${escapeHtml(props.title)}</h1>${subtitle}${actions}</div>`;
+
+    if (editorial) {
+      const alt = props.image?.alt.trim() ?? "";
+      const figure = img
+        ? `<figure class="wf-hero__figure">${img}${alt ? `<figcaption class="wf-hero__caption">${escapeHtml(props.image!.alt)}</figcaption>` : ""}</figure>`
+        : "";
+      return (
+        `<section ${rootAttrs("hero", variant, img ? "wf-hero--with-image" : "")}><div class="wf-container wf-hero__inner">` +
+        `<div class="wf-hero__masthead">${eyebrow}<h1 class="wf-hero__title"${fieldAttr(ctx, "title")}>${escapeHtml(props.title)}</h1></div>` +
+        `<div class="wf-hero__deck">${subtitle}${actions}</div>${figure}</div></section>`
+      );
+    }
 
     let media = "";
     if (img) media = `<div class="wf-hero__media">${img}</div>`;

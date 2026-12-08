@@ -116,6 +116,35 @@ export const TEXT_CSS = `
 }
 `;
 
+/** Theme-neutral editorial hero, added by renderSiteCss only when a hero uses the editorial variant. */
+export const HERO_EDITORIAL_CSS = `
+.wf-hero--editorial{padding-block:calc(var(--space-section) * .75)}
+.wf-hero--editorial .wf-hero__inner{align-items:start;gap:clamp(1.5rem,4vw,2.5rem)}
+.wf-hero--editorial .wf-hero__masthead{padding-top:clamp(1rem,2.5vw,1.75rem);border-top:3px double var(--color-text)}
+.wf-hero--editorial .wf-hero__title{max-width:18ch;font-size:calc(var(--heading-scale) * clamp(3rem, 1.6rem + 6vw, 7rem));line-height:.98;text-wrap:balance}
+.wf-hero--editorial .wf-hero__deck{display:grid;gap:1.5rem;min-width:0}
+.wf-hero--editorial .wf-hero__subtitle{max-width:none;margin-top:0}
+.wf-hero--editorial .wf-hero__actions{margin-top:0}
+.wf-hero__figure{margin:0;min-width:0}
+.wf-hero--editorial .wf-hero__img{display:block;width:100%;aspect-ratio:16/9;height:auto;object-fit:cover}
+.wf-hero__caption{margin-top:.625rem;color:var(--color-muted);font-size:.875rem;line-height:1.4}
+@media (min-width:900px){
+.wf-hero--editorial .wf-hero__deck{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--space-gap);align-items:start}
+.wf-hero--editorial .wf-hero__deck>*+*{padding-left:var(--space-gap);border-left:1px solid var(--color-border)}
+.wf-hero--editorial .wf-hero__deck>:only-child{grid-column:1 / -1;padding-left:0;border-left:0}
+.wf-hero--editorial .wf-hero__deck>:only-child.wf-hero__subtitle{column-count:2;column-gap:var(--space-gap);column-rule:1px solid var(--color-border)}
+}
+`;
+
+/** Theme-neutral editorial text body, added by renderSiteCss only when a text section uses the editorial variant. */
+export const TEXT_EDITORIAL_CSS = `
+.wf-text__body--editorial{max-width:none}
+.wf-text__body--editorial>p:first-child::first-letter{float:left;margin:.08em .1em 0 0;color:var(--color-accent);font-family:var(--font-heading);font-weight:var(--heading-weight);font-size:3.4em;line-height:.8}
+@media (min-width:900px){
+.wf-text__body--editorial{column-count:2;column-gap:var(--space-gap);column-rule:1px solid var(--color-border)}
+}
+`;
+
 export const FOOTER_CSS = `
 .wf-footer{margin-top:auto;padding-block:clamp(2.5rem,6vw,4rem);background:var(--color-surface);color:var(--color-muted);font-size:.9375rem}
 .wf-footer__inner{display:flex;flex-direction:column;gap:1.25rem}

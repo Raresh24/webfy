@@ -161,6 +161,18 @@ describe("renderSiteCss and metadata safety", () => {
     expect(paths).toContain("assets/site.16b098b6.css");
   });
 
+  it("includes the editorial css only when an editorial variant is used or allSections is set", () => {
+    const doc = createStarterSite("Acme");
+    expect(renderSiteCss(doc, { isDemo: false })).not.toContain("wf-hero--editorial");
+    expect(renderSiteCss(doc, { isDemo: false })).not.toContain("wf-text__body--editorial");
+    expect(renderSiteCss(doc, { isDemo: false, allSections: true })).toContain("wf-hero--editorial");
+    expect(renderSiteCss(doc, { isDemo: false, allSections: true })).toContain("wf-text__body--editorial");
+    doc.pages[0]!.sections.push({ id: "ed1", type: "text", variant: "editorial", props: { body: "x" } });
+    const css = renderSiteCss(doc, { isDemo: false });
+    expect(css).toContain("wf-text__body--editorial");
+    expect(css).not.toContain("wf-hero--editorial");
+  });
+
   it("an unknown pack renders like no pack", () => {
     const a = createStarterSite("Acme");
     const b = createStarterSite("Acme");

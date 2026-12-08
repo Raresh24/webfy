@@ -15,7 +15,7 @@ export const text: SectionDefinition<TextProps> = {
   type: "text",
   label: "Text",
   description: "A heading with one or more paragraphs of text.",
-  variants: ["single", "two-column"],
+  variants: ["single", "two-column", "editorial"],
   fields: [
     { key: "heading", label: "Heading", kind: "text", optional: true },
     { key: "body", label: "Text", kind: "richtext", maxLength: 10_000 },
@@ -29,7 +29,7 @@ export const text: SectionDefinition<TextProps> = {
     const heading = props.heading?.trim() ? `<h2 class="wf-text__heading"${fieldAttr(ctx, "heading")}>${escapeHtml(props.heading)}</h2>` : "";
     return (
       `<section ${rootAttrs("text", variant)}><div class="wf-container wf-text__inner">` +
-      `${heading}<div class="wf-text__body wf-prose">${renderRichText(props.body)}</div>` +
+      `${heading}<div class="wf-text__body wf-prose${variant === "editorial" ? " wf-text__body--editorial" : ""}">${renderRichText(props.body)}</div>` +
       `</div></section>`
     );
   },
