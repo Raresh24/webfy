@@ -176,6 +176,16 @@ importers:
         version: 4.1.12(@types/node@22.20.7)(jsdom@26.1.0)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15))
 
   tools:
+    dependencies:
+      '@webfy/fonts':
+        specifier: workspace:*
+        version: link:../packages/fonts
+      '@webfy/renderer':
+        specifier: workspace:*
+        version: link:../packages/renderer
+      '@webfy/schema':
+        specifier: workspace:*
+        version: link:../packages/schema
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
