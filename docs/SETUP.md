@@ -102,7 +102,7 @@ Webfy uses two domains:
 - the **app domain** (`APP_DOMAIN` below) hosts the editor at `app.APP_DOMAIN` and the API at `api.APP_DOMAIN`;
 - the **sites domain** (`SITES_DOMAIN` below) hosts the published sites at `<slug>.SITES_DOMAIN`.
 
-For example `usewebfy.dev` as the app domain and `webfy.page` as the sites domain. They are separate because anonymous demo visitors can publish public pages; if one of those pages is abused, only the sites domain can end up on a blocklist, not the domain the app runs on. A single domain also works: use the same domain for both. Wherever this guide says `APP_DOMAIN` or `SITES_DOMAIN`, type your real domain.
+For example `usewebfy.dev` as the app domain and `webfy.page` as the sites domain. They are separate because anonymous demo visitors can publish public pages; if one of those pages is abused, only the sites domain can end up on a blocklist, not the domain the app runs on. A single domain is possible but untested, and it gives up the isolation described above; ask Claude before choosing it. Wherever this guide says `APP_DOMAIN` or `SITES_DOMAIN`, type your real domain.
 
 What it costs: the domains (about 10 to 15 dollars a year each) and nothing else. Cloudflare's free plan covers the rest, except one possible upgrade in step 12.
 
@@ -134,7 +134,7 @@ You should see both domains under **Manage Domains** (Domain Registration). They
 1. In the left menu click **Turnstile**, then **Add widget**.
 2. Name: `webfy`. Under **Hostname** add `app.APP_DOMAIN` (your real app domain).
 3. Widget mode: **Managed**. Click **Create**.
-4. You get a **Site Key** (public) and a **Secret Key** (private). Copy both somewhere for now.
+4. You get a **Site Key** (public) and a **Secret Key** (private). Keep both in a password manager or a private note, never in an issue, pull request, public chat or a file in the repository. You need them again in step 7.
 
 ### 5. Create an API token
 
@@ -148,7 +148,7 @@ The token is what lets GitHub deploy for you. It is shown only once.
    - **Zone** → **SSL and Certificates** → **Edit**
 4. Under **Zone Resources** choose **Include** → **All zones from an account** and select your account.
 5. Click **Continue to summary**, then **Create Token**.
-6. Copy the token now and keep it until step 7. If you lose it, create a new one.
+6. Copy the token now. It is shown only once. Keep it in a password manager or a private note, never in an issue, pull request, public chat or a file in the repository, until step 7. If you lose it, create a new one.
 
 ### 6. Copy your Account ID
 
@@ -184,7 +184,7 @@ Steps 8, 10 and the optional republish use the same click path:
 3. Click **Run workflow** (right side), keep the branch on **main**, fill in any input the step mentions, and click the green **Run workflow** button.
 4. After a few seconds a new run appears at the top. Click it, then click the job name. Steps get a green check as they finish. Wait until the whole run is green or red.
 
-If a run ends with a red ✗, click it, then the job; the step that failed is the red one, with its output below. Copy that step's name and its last lines (they never contain secrets) and send them to Claude.
+If a run ends with a red ✗, click it, then the job; the step that failed is the red one, with its output below. Copy that step's name and its last lines and send them to Claude in the project chat. Never post them in a GitHub issue: the repository is public. The lines normally contain no secrets, but if anything looks like a key or token, black it out first.
 
 ### 8. Bootstrap production (once)
 
@@ -202,11 +202,11 @@ If it fails with "No Cloudflare zone found", the sites domain is not in your Clo
 
 Three files need your real values: `apps/api/wrangler.toml`, `apps/sites/wrangler.toml` and `apps/editor/wrangler.toml`. They contain placeholders (`YOUR-DOMAIN`, `webfy.example.com`, `PASTE-YOUR-D1-ID-HERE`) that the deploy refuses to run with.
 
-The simplest way: send Claude your **app domain**, your **sites domain** and the **D1 id** from step 8. Claude makes the change, you review the pull request on GitHub and click **Merge**. The workflows deploy only from the `main` branch, so the change must be merged before step 10.
+The simplest way: send Claude your **app domain**, your **sites domain** and the **D1 id** from step 8. Claude opens a small pull request with the D1 id and your domains and merges it after checking; there is nothing for you to click unless Claude asks. The workflows deploy only from the `main` branch, so the change must be merged before step 10.
 
 ### 10. Deploy to production
 
-Run the workflow **Deploy to production** (no inputs). It takes a few minutes. It always works in this order and stops at the first failure:
+Run the workflow **Deploy to production** (no inputs). It takes a few minutes. If it is not green, or gives no answer after 10 minutes, send Claude the name of the failed step. It always works in this order and stops at the first failure:
 
 1. install, type-check and run all tests;
 2. check the configuration files;
@@ -226,13 +226,13 @@ Registration needs an invite code. In Terminal (replace the two placeholders):
 ```
 curl -X POST https://api.APP_DOMAIN/admin/invites -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
 ```
-You should see something like `{"codes":["K7P3XQ9M2D"]}`. That code is your invite. Keep it private.
+You should see something like `{"codes":["K7P3XQ9M2D"]}`. That code is your invite. Keep it private. Do not paste this command or its output anywhere public.
 
 ### 12. First login and the CPU check
 
 1. Open `https://app.APP_DOMAIN`, choose to register and use the invite code. You should land on your dashboard and stay logged in after a reload.
 2. Create a site and click **Publish**. The link under the site name should open your site at `https://<slug>.SITES_DOMAIN`.
-3. Check that logging in was not too heavy for the free plan. Passwords are hashed with PBKDF2 (100,000 rounds), which uses CPU, and the free Workers plan has a small CPU limit per request. In Cloudflare open **Workers & Pages** → **webfy-api** → **Logs**, find the login request and look at its CPU time.
+3. Check that logging in was not too heavy for the free plan. Passwords are hashed with PBKDF2 (100,000 rounds), which uses CPU, and the free Workers plan has a small CPU limit per request. In Cloudflare open **Workers & Pages** → **webfy-api** → **Logs**, look for `POST /auth/login` and read its CPU time. It can take a minute to show up.
 
 If login fails with **error 1102 (Worker exceeded CPU time limit)**, upgrade: **Workers & Pages** → **Plans** → **Workers Paid** ($5/month). Do **not** lower the number of PBKDF2 rounds to make it fit.
 
@@ -381,9 +381,13 @@ The **Deploy to production** workflow applies this migration for you, before the
 
 **`D1_ERROR: no such table`.** The migration was not applied where you are looking. Locally, run the `--local --persist-to ../../.wrangler/state` command from Part 1 step 5. In production, run the `--remote --env production` command from Part 2, "Deploying from your own computer", step 1 (see also "Upgrading from Plan 1").
 
-**`/health` shows an error page on workers.dev.** Check that `database_id` in `[env.production]` is your real id and that you deployed with `--env production`. Run `pnpm --filter api exec wrangler tail --env production` to watch live errors, then reload the page.
+**`https://api.APP_DOMAIN/health` shows an error page.** Check that `database_id` in `[env.production]` is your real id and that you deployed with `--env production`. Open `https://api.APP_DOMAIN/health` (not a workers.dev address) and, if it fails, look at **Workers & Pages** → **webfy-api** → **Logs** (see step 12).
 
 **A workflow run is red.** Open the run on GitHub (Actions tab), click the job and find the red step. Send Claude the step name and its last lines. The deploy stops at the first failing step, so nothing after it ran.
+
+**Deploy stops at "Apply D1 migrations".** The database update failed. Usually the API token lacks the D1 **Edit** permission (step 5), or `database_id` in `wrangler.toml` is wrong (step 9). Send Claude the step's last lines; do not re-run it repeatedly.
+
+**Deploy stops at "Smoke test".** Everything was deployed, but a live address did not answer as expected. Often a new address needs a minute or two: wait, then re-run the workflow. If it fails again, send Claude the step's last lines; they say which address failed.
 
 **Deploy stops at "Check production config".** A `wrangler.toml` file still has a placeholder or a wrong domain. The output names the file and the value (Part 2, step 9).
 

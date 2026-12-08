@@ -12,8 +12,8 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Vitest versions aligned; `@cloudflare/vitest-plugin` is used.
 
 ### Still open
-- Domain: editor and API move to `app.` and `api.` of the app domain with Plan 6 (see "Done in Plan 6"); this is done when the first production deploy succeeds.
-- At the first production deploy: measure login CPU time with `wrangler tail --env production`; on error 1102 switch to Workers Paid ($5/month). Do not lower PBKDF2 iterations. Verify the cookie flow in Safari (only Chrome was tested).
+- Domain: done in Plan 6 (see "Done in Plan 6"); app and sites use separate domains.
+- Moved to "From Plan 6 (open)": login CPU time at the first production deploy (Workers Logs). Still unchecked: the cookie flow in Safari (only Chrome was tested).
 - Done in Plan 3: Hono `HTTPException` is mapped in the error handler; the site document is capped at 512 KiB (`document_too_large`); an expired demo user on the dashboard's first load is sent to `/try`.
 - Done in Plan 5: session ids are stored as a SHA-256, the demo rate limit is atomic (see "Done in Plan 5").
 
@@ -117,7 +117,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - The editor is a Worker with static assets (no Cloudflare Pages).
 - Production config for the API, sites worker and editor (routes, `observability`, no `ENABLE_TEST_ROUTES`).
 - Workflows: **Bootstrap production (run once)**, **Deploy to production** (migrations before the API, secrets through a file that is deleted), **Republish all sites**.
-- The app and the sites live on separate domains (`APP_DOMAIN` and `SITES_DOMAIN`), so an abusive demo page cannot get the app's domain blocked. This closes the old "Domain" question below.
+- The app and the sites live on separate domains (`APP_DOMAIN` and `SITES_DOMAIN`), so an abusive demo page cannot get the app's domain blocked. This closed the old "Domain" question.
 
 ### From Plan 6 (open)
 - **Editor CSP is not set.** The editor sends `x-frame-options: DENY` but no Content-Security-Policy.
@@ -127,7 +127,3 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Republish skips old sites.** Sites published before migration `0005` have no stored snapshot and are skipped until they are published once more.
 - **The Cloudflare token permission list is unverified** until the first Bootstrap and Deploy runs. If a run fails with an authentication or permission error, adjust the list in SETUP.md, Part 2, step 5.
 - At the first production login, measure CPU time (Workers Logs); on error 1102 move to Workers Paid. See "Still open" under Plan 1.
-
-### Domain
-- Before buying, decide whether user sites live on a separate registrable domain (like `github.io` or `vercel.app`) so one user's site can never share cookies or reputation with the app. It costs a second domain.
-
