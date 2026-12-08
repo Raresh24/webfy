@@ -16,8 +16,8 @@ Filled from the person's decision before Task 6 starts. Every later reference to
 
 | Name | Value |
 |---|---|
-| `APP_DOMAIN` | `usewebfy.dev` (pending decision) |
-| `SITES_DOMAIN` | `webfy.page` (pending decision) |
+| `APP_DOMAIN` | `usewebfy.dev` |
+| `SITES_DOMAIN` | `webfy.page` |
 
 If the person picks a single domain, `APP_DOMAIN == SITES_DOMAIN`; nothing else in the plan changes (Custom Domains take precedence over the wildcard route).
 
