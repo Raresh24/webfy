@@ -31,12 +31,17 @@ crons = ["17 * * * *"]
 # ---------------------------------------------------------------------------
 [env.production]
 name = "webfy-api"
+routes = [{ pattern = "api.usewebfy.dev", custom_domain = true }]
+
+# Workers Logs (used to read login CPU time)
+[env.production.observability]
+enabled = true
 
 [env.production.vars]
-# The editor address, https://app.APP_DOMAIN (no trailing slash)
-APP_ORIGIN = "https://webfy-editor.pages.dev"
+# The editor address (no trailing slash)
+APP_ORIGIN = "https://app.usewebfy.dev"
 # Published-site URL; {slug} is replaced with the site's slug
-SITES_URL_TEMPLATE = "https://{slug}.YOUR-DOMAIN"
+SITES_URL_TEMPLATE = "https://{slug}.webfy.page"
 
 [[env.production.r2_buckets]]
 binding = "SITES"
@@ -45,6 +50,7 @@ bucket_name = "webfy-sites"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "webfy"
+# Placeholder: filled with the real D1 id after the Bootstrap workflow creates the database
 database_id = "PASTE-YOUR-D1-ID-HERE"
 migrations_dir = "migrations"
 

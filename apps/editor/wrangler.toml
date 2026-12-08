@@ -7,7 +7,7 @@ not_found_handling = "single-page-application"
 
 [env.production]
 name = "webfy-editor"
-routes = [{ pattern = "app.YOUR-DOMAIN", custom_domain = true }]
+routes = [{ pattern = "app.usewebfy.dev", custom_domain = true }]
 
 [env.production.assets]
 directory = "./dist"
