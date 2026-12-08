@@ -1,0 +1,14 @@
+name = "webfy-editor-dev"
+compatibility_date = "2026-08-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+
+[env.production]
+name = "webfy-editor"
+routes = [{ pattern = "app.usewebfy.dev", custom_domain = true }]
+
+[env.production.assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

@@ -12,8 +12,8 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Vitest versions aligned; `@cloudflare/vitest-plugin` is used.
 
 ### Still open
-- Buy the domain and move editor and API to `app.` and `api.` on it. Until then login on the deployed editor does not work (cross-site cookie).
-- At the first production deploy: measure login CPU time with `wrangler tail --env production`; on error 1102 switch to Workers Paid ($5/month). Do not lower PBKDF2 iterations. Verify the cookie flow in Safari (only Chrome was tested).
+- Domain: done in Plan 6 (see "Done in Plan 6"); app and sites use separate domains.
+- Moved to "From Plan 6 (open)": login CPU time at the first production deploy (Workers Logs). Still unchecked: the cookie flow in Safari (only Chrome was tested).
 - Done in Plan 3: Hono `HTTPException` is mapped in the error handler; the site document is capped at 512 KiB (`document_too_large`); an expired demo user on the dashboard's first load is sent to `/try`.
 - Done in Plan 5: session ids are stored as a SHA-256, the demo rate limit is atomic (see "Done in Plan 5").
 
@@ -109,6 +109,21 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **The old address can be claimed right after a move**, and there is no redirect from the old address to the new one.
 - **Existing sites need a re-publish** to get the SEO tags, `robots.txt` and `sitemap.xml`; nothing does that automatically.
 
-### Domain
-- Before buying, decide whether user sites live on a separate registrable domain (like `github.io` or `vercel.app`) so one user's site can never share cookies or reputation with the app. It costs a second domain.
+### Done in Plan 6 (production)
+- CI on every pull request (typecheck and tests).
+- `tools/`: a production config checker (`check-prod`) that runs before every deploy, and a post-deploy smoke test (`smoke`).
+- The sites apex and `www` answer `308` to the app.
+- `POST /admin/republish` with migration `0005` (the published snapshot is stored in `deploys.document`), and the **Republish all sites** workflow.
+- The editor is a Worker with static assets (no Cloudflare Pages).
+- Production config for the API, sites worker and editor (routes, `observability`, no `ENABLE_TEST_ROUTES`).
+- Workflows: **Bootstrap production (run once)**, **Deploy to production** (migrations before the API, secrets through a file that is deleted), **Republish all sites**.
+- The app and the sites live on separate domains (`APP_DOMAIN` and `SITES_DOMAIN`), so an abusive demo page cannot get the app's domain blocked. This closed the old "Domain" question.
 
+### From Plan 6 (open)
+- **Editor CSP is not set.** The editor sends `x-frame-options: DENY` but no Content-Security-Policy.
+- **Safari check is still pending** (inline editing, drag, uploads, and the login cookie flow). It is now possible against production.
+- **Public Suffix List.** Consider adding `SITES_DOMAIN` to the Public Suffix List once there are outside users, so browsers isolate sites from each other.
+- **The smoke test does not log in.** There is no test account in production, so login and publishing are not covered after a deploy.
+- **Republish skips old sites.** Sites published before migration `0005` have no stored snapshot and are skipped until they are published once more.
+- **The Cloudflare token permission list is unverified** until the first Bootstrap and Deploy runs. If a run fails with an authentication or permission error, adjust the list in SETUP.md, Part 2, step 5.
+- At the first production login, measure CPU time (Workers Logs); on error 1102 move to Workers Paid. See "Still open" under Plan 1.

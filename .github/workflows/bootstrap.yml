@@ -1,0 +1,179 @@
+name: Bootstrap production (run once)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sites_domain:
+        description: Domain that serves user sites (must already be added to Cloudflare), for example mysites.com
+        required: true
+        type: string
+      app_domain:
+        description: Domain that serves the app (must already be added to Cloudflare), for example myapp.com
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: D1 database
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          list=$(pnpm exec wrangler d1 list --json)
+          D1_ID=$(printf '%s' "$list" | jq -r '[.[] | select(.name == "webfy")][0].uuid // empty')
+          if [ -n "$D1_ID" ]; then
+            echo "D1 database webfy: exists"
+          else
+            pnpm exec wrangler d1 create webfy > /dev/null
+            echo "D1 database webfy: created"
+            list=$(pnpm exec wrangler d1 list --json)
+            D1_ID=$(printf '%s' "$list" | jq -r '[.[] | select(.name == "webfy")][0].uuid // empty')
+          fi
+          if [ -z "$D1_ID" ]; then
+            echo "Could not find the id of D1 database webfy"
+            exit 1
+          fi
+          echo "D1 database id: $D1_ID"
+          echo "D1_ID=$D1_ID" >> "$GITHUB_ENV"
+      - name: R2 bucket
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o "$RUNNER_TEMP/r2.json" -w '%{http_code}' --max-time 60 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/webfy-sites")
+          case "$status" in
+            200) echo "R2 bucket webfy-sites: exists" ;;
+            404)
+              pnpm exec wrangler r2 bucket create webfy-sites > /dev/null
+              echo "R2 bucket webfy-sites: created"
+              ;;
+            *)
+              echo "R2 bucket check failed: HTTP $status"
+              jq -r '.errors[]?.message' "$RUNNER_TEMP/r2.json" 2> /dev/null || true
+              echo "Is R2 enabled? (SETUP step 2)"
+              exit 1
+              ;;
+          esac
+      - name: DNS records for the sites domain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITES_DOMAIN: ${{ inputs.sites_domain }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$SITES_DOMAIN" | grep -qE '^[a-z0-9-]+(\.[a-z0-9-]+)+$'; then
+            echo "sites_domain must be a lowercase hostname such as mysites.com"
+            exit 1
+          fi
+          API="https://api.cloudflare.com/client/v4"
+          out="$RUNNER_TEMP/cf.json"
+          # cf METHOD URL [curl args...]: body goes to $out; on a non-2xx status print only the API error messages.
+          cf() {
+            local method=$1 url=$2 status
+            shift 2
+            status=$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@" "$url")
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Cloudflare API call failed: $method ${url%%\?*} -> HTTP $status"
+                jq -r '.errors[]?.message' "$out" 2> /dev/null || true
+                exit 1
+                ;;
+            esac
+          }
+          cf GET "$API/zones" -G --data-urlencode "name=$SITES_DOMAIN"
+          ZONE=$(jq -r '.result[0].id // empty' "$out")
+          if [ -z "$ZONE" ]; then
+            echo "No Cloudflare zone found for $SITES_DOMAIN (or the token lacks Zone → Zone → Read). Buy or add the domain in Cloudflare first."
+            exit 1
+          fi
+          for fqdn in "*.$SITES_DOMAIN" "$SITES_DOMAIN"; do
+            cf GET "$API/zones/$ZONE/dns_records" -G --data-urlencode "type=AAAA" --data-urlencode "name=$fqdn"
+            COUNT=$(jq -r '.result | length' "$out")
+            if [ "$COUNT" -gt 0 ]; then
+              echo "$fqdn: exists"
+            else
+              BODY=$(jq -n --arg n "$fqdn" '{type:"AAAA",name:$n,content:"100::",proxied:true,comment:"webfy sites worker"}')
+              cf POST "$API/zones/$ZONE/dns_records" --data "$BODY"
+              echo "$fqdn: created"
+            fi
+          done
+      - name: Always Use HTTPS
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITES_DOMAIN: ${{ inputs.sites_domain }}
+          APP_DOMAIN: ${{ inputs.app_domain }}
+        run: |
+          set -euo pipefail
+          for d in "$SITES_DOMAIN" "$APP_DOMAIN"; do
+            if ! printf '%s' "$d" | grep -qE '^[a-z0-9-]+(\.[a-z0-9-]+)+$'; then
+              echo "sites_domain and app_domain must be lowercase hostnames such as mysites.com"
+              exit 1
+            fi
+          done
+          API="https://api.cloudflare.com/client/v4"
+          out="$RUNNER_TEMP/cf-https.json"
+          cf() {
+            local method=$1 url=$2 status
+            shift 2
+            status=$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@" "$url")
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Cloudflare API call failed: $method ${url%%\?*} -> HTTP $status"
+                jq -r '.errors[]?.message' "$out" 2> /dev/null || true
+                exit 1
+                ;;
+            esac
+          }
+          if [ "$SITES_DOMAIN" = "$APP_DOMAIN" ]; then
+            domains="$SITES_DOMAIN"
+          else
+            domains="$SITES_DOMAIN $APP_DOMAIN"
+          fi
+          for d in $domains; do
+            cf GET "$API/zones" -G --data-urlencode "name=$d"
+            ZONE=$(jq -r '.result[0].id // empty' "$out")
+            if [ -z "$ZONE" ]; then
+              echo "No Cloudflare zone found for $d (or the token lacks Zone → Zone → Read). Buy or add the domain in Cloudflare first."
+              exit 1
+            fi
+            cf PATCH "$API/zones/$ZONE/settings/always_use_https" --data '{"value":"on"}'
+            echo "$d: always_use_https on"
+          done
+      - name: Summary
+        run: |
+          {
+            echo "## Bootstrap finished"
+            echo
+            echo "D1 database id (not secret): \`$D1_ID\`"
+            echo
+            echo "Next steps:"
+            echo "1. Put this id into database_id (env.production) in both apps/api/wrangler.toml and apps/sites/wrangler.toml."
+            echo "2. Fill in the real domains in the three wrangler.toml files."
+            echo "3. Merge to main, then run the Deploy to production workflow."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -17,6 +17,7 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             ROOT_DOMAIN: "webfy.localhost",
+            APP_URL: "http://localhost:5173",
           },
         },
       }),

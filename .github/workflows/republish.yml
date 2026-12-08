@@ -1,0 +1,127 @@
+name: Republish all sites
+
+on:
+  workflow_dispatch:
+    inputs:
+      cursor:
+        description: Resume from this cursor (printed by a run that stopped early); leave empty to start from the beginning
+        required: false
+        type: string
+      limit:
+        description: Sites per call (1 to 10)
+        required: false
+        default: 5
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  republish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check production config
+        run: |
+          set -euo pipefail
+          # check-prod prints KEY=VALUE lines on success and error lines (no secrets) on failure.
+          if ! pnpm --filter @webfy/tools --silent check-prod > "$RUNNER_TEMP/check-prod.txt"; then
+            cat "$RUNNER_TEMP/check-prod.txt"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/check-prod.txt" >> "$GITHUB_ENV"
+      - name: Check required settings
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::Missing or empty repository settings: secrets.ADMIN_TOKEN"
+            exit 1
+          fi
+      - name: Republish sites
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          INPUT_CURSOR: ${{ inputs.cursor }}
+          INPUT_LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/republish.json"
+          limit="${INPUT_LIMIT:-5}"
+          if ! printf '%s' "$limit" | grep -qE '^[0-9]+$' || [ "$limit" -lt 1 ] || [ "$limit" -gt 10 ]; then
+            echo "limit must be a whole number from 1 to 10"
+            exit 1
+          fi
+          cursor="${INPUT_CURSOR:-}"
+          if [ -n "$cursor" ] && ! printf '%s' "$cursor" | grep -qE '^[A-Za-z0-9_-]+$'; then
+            echo "cursor has an unexpected format"
+            exit 1
+          fi
+          # post_page LIMIT: one call; sets $status, body in $out.
+          post_page() {
+            local body
+            body=$(jq -n --arg c "$cursor" --argjson l "$1" 'if $c == "" then {limit:$l} else {limit:$l,cursor:$c} end')
+            status=$(curl -sS --max-time 120 -o "$out" -w '%{http_code}' -X POST "$API_URL/admin/republish" \
+              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "$body" || echo 000)
+          }
+          failed_total=0
+          skipped_ids=""
+          for call in $(seq 1 200); do
+            post_page "$limit"
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Republish call $call failed: HTTP $status; retrying this page once with limit 1"
+                post_page 1
+                case "$status" in
+                  2??) ;;
+                  *)
+                    echo "Republish call $call failed again: HTTP $status"
+                    jq -r '.error // empty' "$out" 2> /dev/null || true
+                    echo "Resume with cursor: ${cursor:-<start>}"
+                    exit 1
+                    ;;
+                esac
+                ;;
+            esac
+            if ! jq -e '(.republished|type=="number") and (.failed|type=="array") and (.skipped|type=="array")' "$out" > /dev/null; then
+              echo "Republish call $call returned an unexpected response shape."
+              exit 1
+            fi
+            read -r republished failed skipped < <(jq -r '[.republished, (.failed|length), (.skipped|length)] | @tsv' "$out")
+            echo "page $call: republished=$republished failed=$failed skipped=$skipped"
+            jq -r '.failed[] | "  failed site \(.id): \(.error)"' "$out"
+            failed_total=$((failed_total + failed))
+            page_skipped=$(jq -r '.skipped | join(",")' "$out")
+            if [ -n "$page_skipped" ]; then
+              skipped_ids="${skipped_ids:+$skipped_ids,}$page_skipped"
+            fi
+            cursor=$(jq -r '.next // empty' "$out")
+            if [ -z "$cursor" ]; then
+              break
+            fi
+          done
+          if [ -n "$skipped_ids" ]; then
+            echo "::warning::Skipped sites: $skipped_ids"
+          fi
+          if [ -n "$cursor" ]; then
+            echo "Stopped after 200 calls. Run again with cursor: $cursor"
+            exit 1
+          fi
+          if [ "$failed_total" -gt 0 ]; then
+            echo "$failed_total site(s) failed to republish."
+            exit 1
+          fi
+          echo "All sites republished."

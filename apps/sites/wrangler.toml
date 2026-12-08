@@ -15,21 +15,31 @@ bucket_name = "webfy-sites"
 
 [vars]
 ROOT_DOMAIN = "webfy.localhost"
+APP_URL = "http://localhost:5173"
 
 # ---------------------------------------------------------------------------
 # Production (wrangler deploy --env production). Bindings and vars are not
 # inherited into env sections, so they are repeated here.
-# Route (add once the domain exists): pattern "*.ROOT_DOMAIN/*"
 # ---------------------------------------------------------------------------
 [env.production]
 name = "webfy-sites"
+routes = [
+  { pattern = "*.webfy.page/*", zone_name = "webfy.page" },
+  { pattern = "webfy.page/*", zone_name = "webfy.page" },
+]
+
+# Workers Logs
+[env.production.observability]
+enabled = true
 
 [env.production.vars]
-ROOT_DOMAIN = "webfy.example.com"
+ROOT_DOMAIN = "webfy.page"
+APP_URL = "https://app.usewebfy.dev"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "webfy"
+# Placeholder: filled with the real D1 id after the Bootstrap workflow creates the database
 database_id = "PASTE-YOUR-D1-ID-HERE"
 migrations_dir = "../api/migrations"
 

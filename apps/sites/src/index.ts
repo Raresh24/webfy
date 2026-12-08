@@ -69,6 +69,14 @@ function deployHeaders(path: string, isDemo: boolean): Headers {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const host = url.hostname.toLowerCase();
+    const root = env.ROOT_DOMAIN.toLowerCase();
+    if (host === root || host === `www.${root}`) {
+      return new Response(null, {
+        status: 308,
+        headers: securityHeaders({ Location: `${env.APP_URL}/` }),
+      });
+    }
     const slug = slugFromHost(url.hostname, env.ROOT_DOMAIN);
     if (!slug || RESERVED_SLUGS.includes(slug)) return plain(404, "Not found");
 
