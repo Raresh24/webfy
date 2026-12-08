@@ -3,6 +3,7 @@ const MESSAGES: Record<string, string> = {
   invalid_invite: "This invite code is not valid or was already used.",
   email_taken: "An account with this email already exists.",
   slug_taken: "That address is taken.",
+  invalid_slug: "Address must be 3-32 characters: lowercase letters, digits and inner hyphens.",
   too_many_demos: "Too many demos from your network. Try again in an hour.",
   captcha_failed: "Verification failed. Please try again.",
   too_many_publishes: "You've published a lot in the last hour. Try again a bit later.",

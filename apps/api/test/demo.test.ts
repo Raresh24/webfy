@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { buildDeleteStatements, cleanupExpiredDemos } from "../src/cron/cleanup";
+import { hashSessionId } from "../src/auth/session";
 
 const call = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(`http://localhost${path}`, init), env, {} as ExecutionContext);
@@ -123,6 +124,19 @@ describe("POST /auth/demo", () => {
   });
 });
 
+describe("POST /auth/demo races", () => {
+  it("lets exactly 3 of 10 parallel starts from one IP through", async () => {
+    mockSiteverify(true);
+    const before = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_demo = 1").first<{ n: number }>())!.n;
+    const res = await Promise.all(Array.from({ length: 10 }, () => startDemo("10.77.0.1")));
+    const statuses = res.map((r) => r.status);
+    expect(statuses.filter((s) => s === 201).length).toBe(3);
+    expect(statuses.filter((s) => s === 429).length).toBe(7);
+    const after = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_demo = 1").first<{ n: number }>())!.n;
+    expect(after - before).toBe(3);
+  });
+});
+
 describe("cleanupExpiredDemos", () => {
   it("removes expired demos with their sessions and sites, and old demo_starts; keeps real users", async () => {
     mockSiteverify(true);
@@ -140,10 +154,12 @@ describe("cleanupExpiredDemos", () => {
     await env.DB.prepare(
       "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES ('site-r', 'real1', 'real-site', 'Real', '{}', ?, ?)",
     ).bind(now, now).run();
-    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('stale-real', 'real1', ?)")
-      .bind(now - 1000).run();
-    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('live-real', 'real1', ?)")
-      .bind(now + 100000).run();
+    const staleHash = await hashSessionId("stale-real");
+    const liveHash = await hashSessionId("live-real");
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 'real1', ?)")
+      .bind(staleHash, now - 1000).run();
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, 'real1', ?)")
+      .bind(liveHash, now + 100000).run();
     await env.DB.prepare("INSERT INTO demo_starts (ip, at) VALUES ('old-ip', ?)").bind(now - 3_700_000).run();
 
     await env.DB.prepare("UPDATE users SET expires_at = ? WHERE id = ?").bind(now - 1000, user.id).run();
@@ -159,8 +175,8 @@ describe("cleanupExpiredDemos", () => {
     expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", user.id)).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = 'real1'")).toBe(1);
     expect(await count("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-r'")).toBe(1);
-    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = 'stale-real'")).toBe(0);
-    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = 'live-real'")).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = ?", staleHash)).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE id = ?", liveHash)).toBe(1);
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = 'old-ip'")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM demo_starts WHERE ip = '10.1.1.1'")).toBe(1);
   });
@@ -287,5 +303,62 @@ describe("cleanupExpiredDemos", () => {
     ] as const) expect(await n(sql, id)).toBe(1);
     expect(await keys("sites/site-g/")).toBe(1);
     expect(await keys(`sites/${live.siteId}/`)).toBeGreaterThan(0);
+  });
+
+  it("keeps everything of an expired real user, and deletes form submissions and old form_log rows", async () => {
+    const demo = await publishedDemo("10.2.6.1", "demo-form-1");
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES ('realx', 'realx@x.com', 'h', 0, ?, ?)",
+    ).bind(now, now - 1000).run();
+    await env.DB.prepare(
+      "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES ('site-rx', 'realx', 'real-x', 'R', '{}', ?, ?)",
+    ).bind(now, now).run();
+    await env.DB.prepare(
+      "INSERT INTO media (id, site_id, ext, width, height, widths, bytes, created_at) VALUES (?, 'site-rx', 'webp', 480, 300, '[480]', 10, ?)",
+    ).bind("c".repeat(24), now).run();
+    const sub = (id: string, site: string) =>
+      env.DB.prepare(
+        "INSERT INTO form_submissions (id, site_id, page, name, email, message, created_at) VALUES (?, ?, '/', 'n', 'a@b.co', 'm', ?)",
+      ).bind(id, site, now).run();
+    await sub("sub-d", demo.siteId);
+    await sub("sub-r", "site-rx");
+    await env.DB.prepare("INSERT INTO form_log (key, at) VALUES ('old', ?), ('fresh', ?)")
+      .bind(now - 11 * 60_000, now - 60_000).run();
+    await expire(demo.userId);
+
+    expect(await cleanupExpiredDemos(env, Date.now())).toEqual({ deletedUsers: 1 });
+
+    expect(await n("SELECT COUNT(*) AS n FROM form_submissions WHERE id = 'sub-d'")).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM users WHERE id = 'realx'")).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-rx'")).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM media WHERE site_id = 'site-rx'")).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM form_submissions WHERE id = 'sub-r'")).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM form_log WHERE key = 'old'")).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM form_log WHERE key = 'fresh'")).toBe(1);
+  });
+
+  it("logs the deferral of surplus sites with console.warn, not console.error", async () => {
+    const now = Date.now();
+    const stmts: D1PreparedStatement[] = [];
+    for (let i = 0; i < 201; i++) {
+      stmts.push(
+        env.DB.prepare(
+          "INSERT INTO users (id, email, password_hash, is_demo, created_at, expires_at) VALUES (?, NULL, NULL, 1, ?, ?)",
+        ).bind(`defer-u${i}`, now - 5000, now - 1000),
+        env.DB.prepare(
+          "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES (?, ?, ?, 'D', '{}', ?, ?)",
+        ).bind(`defer-s${i}`, `defer-u${i}`, `defer-slug-${i}`, now, now),
+      );
+    }
+    await env.DB.batch(stmts);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await cleanupExpiredDemos(env, Date.now());
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("deferred"));
+    expect(err).not.toHaveBeenCalled();
+    expect(result.deletedUsers).toBeGreaterThanOrEqual(200);
+    vi.restoreAllMocks();
+    await cleanupExpiredDemos(env, Date.now());
   });
 });

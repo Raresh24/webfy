@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { createStarterSite } from "@webfy/schema";
 import { fontBytes } from "@webfy/fonts/data";
-import { renderSite, renderSiteCss, validateForPublish, sha256Hex } from "../src/index";
+import { renderSite, renderSiteCss, validateForPublish, sha256Hex, SECTION_TYPES } from "../src/index";
 
 const CSS_RE = /^assets\/site\.[0-9a-f]{8}\.css$/;
 const JS_RE = /^assets\/site\.[0-9a-f]{8}\.js$/;
+const FAVICON_RE = /^assets\/favicon\.[0-9a-f]{8}\.svg$/;
 const FONT_RE = /^assets\/fonts\/[a-z0-9-]+\.[0-9a-f]{8}\.woff2$/;
 
 describe("sha256Hex", () => {
@@ -20,12 +21,13 @@ describe("sha256Hex", () => {
 
 describe("renderSite", () => {
   const doc = createStarterSite("Acme");
-  const files = renderSite(doc, { isDemo: false, fontBytes });
+  const files = renderSite(doc, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
   const byPath = (p: string) => files.find((f) => f.path === p)!;
 
   it("produces the expected files", () => {
     const paths = files.map((f) => f.path);
-    expect(paths.filter((p) => !CSS_RE.test(p) && !JS_RE.test(p) && !FONT_RE.test(p)).sort()).toEqual(["404.html", "about/index.html", "index.html"]);
+    expect(paths.filter((p) => !CSS_RE.test(p) && !JS_RE.test(p) && !FONT_RE.test(p) && !FAVICON_RE.test(p)).sort()).toEqual(["404.html", "about/index.html", "index.html", "robots.txt", "sitemap.xml"]);
+    expect(paths.filter((p) => FAVICON_RE.test(p))).toHaveLength(1);
     // The starter theme uses the `inter` pair: the latin and latin-ext subsets of Inter.
     expect(paths.filter((p) => FONT_RE.test(p)).sort()).toEqual([
       expect.stringMatching(/^assets\/fonts\/inter-latin-ext\./),
@@ -39,7 +41,7 @@ describe("renderSite", () => {
   });
 
   it("is stable and the hash is the body's sha256 prefix", () => {
-    const again = renderSite(doc, { isDemo: false, fontBytes });
+    const again = renderSite(doc, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
     expect(again.map((f) => f.path)).toEqual(files.map((f) => f.path));
     const css = files.find((f) => CSS_RE.test(f.path))!;
     expect(css.path).toBe(`assets/site.${sha256Hex(css.body as string).slice(0, 8)}.css`);
@@ -65,7 +67,7 @@ describe("renderSite", () => {
   it("only includes CSS of used section types, and no js without navbar", () => {
     const d = createStarterSite("Acme");
     for (const p of d.pages) p.sections = p.sections.filter((s) => s.type === "text");
-    const out = renderSite(d, { isDemo: false, fontBytes });
+    const out = renderSite(d, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
     expect(out.some((f) => JS_RE.test(f.path))).toBe(false);
     expect(out.find((f) => f.path === "index.html")!.body).not.toContain("<script");
     const css = out.find((f) => CSS_RE.test(f.path))!.body;
@@ -74,7 +76,7 @@ describe("renderSite", () => {
   });
 
   it("demo mode adds noindex and badge to every page, non-demo neither", () => {
-    const demo = renderSite(doc, { isDemo: true, fontBytes });
+    const demo = renderSite(doc, { isDemo: true, fontBytes, siteUrl: "https://acme.example.com" });
     for (const f of demo.filter((x) => x.path.endsWith(".html"))) {
       expect(f.body).toContain('<meta name="robots" content="noindex">');
       expect(f.body).toContain("Made with Webfy · demo");
@@ -87,13 +89,13 @@ describe("renderSite", () => {
 
   it("escapes the site name in titles", () => {
     const d = createStarterSite("<b>x</b>");
-    expect(renderSite(d, { isDemo: false, fontBytes })[0]!.body).not.toContain("<title><b>");
+    expect(renderSite(d, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" })[0]!.body).not.toContain("<title><b>");
   });
 
   it("throws RenderError for bad props", () => {
     const d = createStarterSite("Acme");
     d.pages[0]!.sections[1]!.props = {};
-    expect(() => renderSite(d, { isDemo: false, fontBytes })).toThrow();
+    expect(() => renderSite(d, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" })).toThrow();
   });
 });
 
@@ -146,13 +148,13 @@ describe("renderSiteCss and metadata safety", () => {
   it("renderSiteCss equals the css file body from renderSite", () => {
     for (const isDemo of [false, true]) {
       const doc = createStarterSite("Acme");
-      const css = renderSite(doc, { isDemo, fontBytes }).find((f) => CSS_RE.test(f.path))!;
+      const css = renderSite(doc, { isDemo, fontBytes, siteUrl: "https://acme.example.com" }).find((f) => CSS_RE.test(f.path))!;
       expect(renderSiteCss(doc, { isDemo })).toBe(css.body);
     }
   });
 
   it("keeps the starter site css hash unchanged (recorded before this task)", () => {
-    const paths = renderSite(createStarterSite("Acme"), { isDemo: false, fontBytes }).map((f) => f.path);
+    const paths = renderSite(createStarterSite("Acme"), { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" }).map((f) => f.path);
     // Updated once in Plan 4 Task 5: self-hosted fonts changed the CSS (the @font-face rules and the
     // "Inter Variable" family at the front of the stacks). Without them it is still the Plan 3 hash 387cd482.
     // Preview-only options must never change this.
@@ -171,7 +173,7 @@ describe("renderSiteCss and metadata safety", () => {
   it("renders a hostile seo description inert", () => {
     const doc = createStarterSite("Acme");
     doc.pages[0]!.seo.description = '"><script>alert(1)</script>';
-    const html = renderSite(doc, { isDemo: false, fontBytes }).find((f) => f.path === "index.html")!.body;
+    const html = renderSite(doc, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" }).find((f) => f.path === "index.html")!.body;
     expect(html).not.toContain("<script>alert");
   });
 
@@ -181,5 +183,29 @@ describe("renderSiteCss and metadata safety", () => {
     const r = validateForPublish(doc);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors[0]!.message).toContain("title");
+  });
+});
+
+describe("renderSite with a form section", () => {
+  const withForm = createStarterSite("Acme");
+  withForm.pages[0]!.sections.push({ id: "contact-form", type: "form", variant: "simple", props: { ...SECTION_TYPES.form.defaultProps } });
+  const hasSent = (files: { path: string }[]) => files.some((f) => f.path === "_webfy/sent/index.html");
+
+  it("publishes the sent page and the form script", () => {
+    const files = renderSite(withForm, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
+    expect(hasSent(files)).toBe(true);
+    const sent = files.find((f) => f.path === "_webfy/sent/index.html")!;
+    expect(sent.contentType).toMatch(/^text\/html/);
+    expect(sent.body as string).toContain("Thanks, your message was sent.");
+    expect(sent.body as string).toContain('<a href="/">Back to the site</a>');
+    const js = files.find((f) => JS_RE.test(f.path))!;
+    expect(js.body as string).toContain("data-wf-form");
+  });
+
+  it("publishes neither without a form", () => {
+    const files = renderSite(createStarterSite("Acme"), { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
+    expect(hasSent(files)).toBe(false);
+    const js = files.find((f) => JS_RE.test(f.path));
+    expect(js ? (js.body as string) : "").not.toContain("data-wf-form");
   });
 });

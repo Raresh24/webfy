@@ -53,7 +53,7 @@ describe("fontFaceCss", () => {
 
 describe("published fonts", () => {
   it("classic emits exactly 4 woff2 files whose paths appear in the CSS", () => {
-    const files = renderSite(site("classic"), { isDemo: false, fontBytes });
+    const files = renderSite(site("classic"), { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" });
     const fonts = files.filter((f) => f.contentType === "font/woff2");
     expect(fonts).toHaveLength(4);
     const css = files.find((f) => f.path.endsWith(".css"))!.body as string;

@@ -78,7 +78,7 @@ publish.post("/:id/publish", async (c) => {
     if ((recent?.n ?? 0) >= DEMO_PUBLISH_LIMIT) throw new HttpError(429, "too_many_publishes");
   }
 
-  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes });
+  const files = renderSite(valid.doc, { isDemo: user.isDemo, fontBytes, siteUrl: siteUrl(c.env, site.slug) });
   const deployId = crypto.randomUUID();
   const bytes = files.reduce(
     (n, f) => n + (typeof f.body === "string" ? encoder.encode(f.body).byteLength : f.body.byteLength),
@@ -147,14 +147,20 @@ publish.get("/:id/deploys", async (c) => {
 publish.post("/:id/deploys/:deployId/activate", async (c) => {
   const user = c.var.user!;
   const site = await ownedSite(c.env, c.req.param("id"), user.id);
+  const deployId = c.req.param("deployId");
+  // The existence check and the switch are one statement, so a deploy pruned in between cannot become active.
+  const res = await c.env.DB.prepare(
+    `UPDATE sites SET active_deploy_id = ? WHERE id = ? AND owner_id = ?
+       AND EXISTS (SELECT 1 FROM deploys WHERE id = ? AND site_id = ?)`,
+  )
+    .bind(deployId, site.id, user.id, deployId, site.id)
+    .run();
+  if (res.meta.changes === 0) throw new HttpError(404, "not_found");
   const deploy = await c.env.DB.prepare(
     "SELECT id, created_at, file_count, bytes FROM deploys WHERE id = ? AND site_id = ?",
   )
-    .bind(c.req.param("deployId"), site.id)
+    .bind(deployId, site.id)
     .first<DeployRow>();
   if (!deploy) throw new HttpError(404, "not_found");
-  await c.env.DB.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ? AND owner_id = ?")
-    .bind(deploy.id, site.id, user.id)
-    .run();
   return c.json({ deploy: deployJson(deploy, deploy.id) });
 });

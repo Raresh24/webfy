@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import { Link, useNavigate, useParams } from "react-router";
 import type { SiteDocument } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
-import { clearDemoSession, wasDemoSession } from "../lib/demo";
+import { wasDemoSession } from "../lib/demo";
+import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
 import Wordmark from "../components/Wordmark";
 import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
@@ -19,27 +20,6 @@ import "./editor.css";
 
 type LoadedSite = SiteSummary & { document: SiteDocument };
 
-const DEMO_ENDED = { message: "Your demo has ended." };
-
-function useUnauthorized(): (midSession: boolean) => void {
-  const navigate = useNavigate();
-  return useCallback(
-    (midSession: boolean) => {
-      // Same rules as the dashboard: an expired demo goes to /try, everyone else signs in again.
-      if (wasDemoSession()) {
-        clearDemoSession();
-        navigate("/try", { replace: true, state: DEMO_ENDED });
-      } else {
-        navigate("/login", {
-          replace: true,
-          state: midSession ? { message: "Your session ended. Please sign in again." } : undefined,
-        });
-      }
-    },
-    [navigate],
-  );
-}
-
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof Element)) return false;
   if (t.closest("input, textarea, select")) return true;
@@ -49,7 +29,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 
 export default function EditorPage() {
   const { id = "" } = useParams();
-  const onUnauthorized = useUnauthorized();
+  const onUnauthorized = useOnUnauthorized();
   const [site, setSite] = useState<LoadedSite | null>(null);
   const [error, setError] = useState<"not_found" | "other" | null>(null);
 
@@ -61,7 +41,7 @@ export default function EditorPage() {
       ({ site }) => !cancelled && setSite(site),
       (err: unknown) => {
         if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) onUnauthorized(false);
+        if (err instanceof ApiError && err.status === 401) onUnauthorized();
         else if (err instanceof ApiError && err.status === 404) setError("not_found");
         else setError("other");
       },
@@ -101,7 +81,7 @@ export default function EditorPage() {
   }
 
   // Keyed by site id: useAutosave only reads siteId/baseUpdatedAt on mount.
-  return <EditorBody key={site.id} site={site} onUnauthorized={() => onUnauthorized(true)} />;
+  return <EditorBody key={site.id} site={site} onUnauthorized={() => onUnauthorized({ midSession: true })} />;
 }
 
 function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized: () => void }) {

@@ -1,3 +1,4 @@
+import type { TemplateId } from "@webfy/renderer";
 import type { MediaExt, SiteDocument } from "@webfy/schema";
 import type { PreparedImage } from "./images";
 
@@ -13,6 +14,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     public readonly details?: ValidationIssue[],
+    /** Human-readable explanation some endpoints add next to the code (e.g. invalid_slug). */
+    public readonly reason?: string,
   ) {
     super(code);
     this.name = "ApiError";
@@ -32,6 +35,16 @@ export interface SiteSummary {
   updatedAt: number;
   url: string;
   publishedAt: number | null;
+  messageCount: number;
+}
+
+export interface Submission {
+  id: string;
+  page: string;
+  name: string;
+  email: string;
+  message: string;
+  createdAt: number;
 }
 
 export interface Deploy {
@@ -70,9 +83,11 @@ async function request<T>(
   if (!res.ok) {
     let code = "unknown";
     let details: ValidationIssue[] | undefined;
+    let reason: string | undefined;
     try {
-      const data = (await res.json()) as { error?: unknown; errors?: unknown };
+      const data = (await res.json()) as { error?: unknown; errors?: unknown; reason?: unknown };
       if (typeof data.error === "string") code = data.error;
+      if (typeof data.reason === "string") reason = data.reason;
       if (Array.isArray(data.errors)) {
         details = data.errors.filter(
           (e): e is ValidationIssue =>
@@ -82,7 +97,7 @@ async function request<T>(
     } catch {
       // non-JSON error body; keep "unknown"
     }
-    throw new ApiError(res.status, code, details);
+    throw new ApiError(res.status, code, details, reason);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -117,12 +132,21 @@ export const api = {
   startDemo: (turnstileToken: string) =>
     request<{ user: User; expiresAt: number }>("/auth/demo", "POST", { turnstileToken }),
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
-  createSite: (name: string, slug?: string) =>
-    request<{ site: SiteSummary }>("/sites", "POST", slug ? { name, slug } : { name }),
+  createSite: (name: string, slug?: string, template?: TemplateId) =>
+    request<{ site: SiteSummary }>("/sites", "POST", { name, ...(slug ? { slug } : {}), ...(template ? { template } : {}) }),
+  changeSlug: (siteId: string, slug: string) =>
+    request<{ site: SiteSummary }>(`/sites/${encodeURIComponent(siteId)}/slug`, "PATCH", { slug }),
   getSite: (id: string) =>
     request<{ site: SiteSummary & { document: SiteDocument } }>(`/sites/${encodeURIComponent(id)}`, "GET"),
   saveSite: (id: string, document: SiteDocument, baseUpdatedAt: number, opts?: { keepalive?: boolean }) =>
     request<{ updatedAt: number }>(`/sites/${encodeURIComponent(id)}`, "PUT", { document, baseUpdatedAt }, opts),
+  listSubmissions: (siteId: string, cursor?: { before: number; beforeId: string }) =>
+    request<{ submissions: Submission[]; nextBefore: number | null; nextBeforeId: string | null }>(
+      `/sites/${encodeURIComponent(siteId)}/submissions${cursor ? `?before=${cursor.before}&beforeId=${encodeURIComponent(cursor.beforeId)}` : ""}`,
+      "GET",
+    ),
+  deleteSubmission: (siteId: string, id: string) =>
+    request<void>(`/sites/${encodeURIComponent(siteId)}/submissions/${encodeURIComponent(id)}`, "DELETE"),
   // Body-less POSTs: no body and no Content-Type header (the request helper omits both).
   publish: (siteId: string) =>
     request<{ deploy: Deploy; url: string }>(`/sites/${encodeURIComponent(siteId)}/publish`, "POST"),

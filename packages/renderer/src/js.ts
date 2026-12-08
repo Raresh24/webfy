@@ -75,7 +75,31 @@ sync();
 })();
 `;
 
-export function siteJs(features: { menu: boolean; gallery: boolean }): string | null {
-  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : ""].filter(Boolean);
+/** Sends the contact form in the background and shows the result in its status line; without JS the form posts normally. */
+export const FORM_JS = `(function(){
+var COPY={invalid_form:"Please fill in your name, a valid email address and a message.",too_many_messages:"You've sent several messages in a short time. Please try again in a few minutes.",inbox_full:"This site can't take more messages right now. Please try again later."};
+var GENERIC="Your message couldn't be sent. Please try again.";
+var NETWORK="Couldn't send your message. Check your connection and try again.";
+document.querySelectorAll("form[data-wf-form]").forEach(function(form){
+var button=form.querySelector("button[type=submit]"),status=form.querySelector("[data-wf-form-status]");
+function say(t){if(status)status.textContent=t;}
+form.addEventListener("submit",function(e){
+e.preventDefault();
+if(button&&button.disabled)return;
+if(button)button.disabled=true;
+say("");
+fetch(form.action,{method:"POST",body:new URLSearchParams(new FormData(form)),headers:{Accept:"application/json"}}).then(function(r){
+return r.json().catch(function(){return null;}).then(function(d){
+if(r.ok&&d&&d.ok){say(form.getAttribute("data-wf-success")||"");form.reset();}
+else{var c=d&&typeof d.error==="string"&&Object.prototype.hasOwnProperty.call(COPY,d.error)?COPY[d.error]:GENERIC;say(c);}
+});
+}).catch(function(){say(NETWORK);}).then(function(){if(button)button.disabled=false;});
+});
+});
+})();
+`;
+
+export function siteJs(features: { menu: boolean; gallery: boolean; form: boolean }): string | null {
+  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : "", features.form ? FORM_JS : ""].filter(Boolean);
   return parts.length ? parts.join("\n") : null;
 }

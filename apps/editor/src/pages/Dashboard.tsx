@@ -1,22 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { LogOut, Plus } from "lucide-react";
+import type { TemplateId } from "@webfy/renderer";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
-import { clearDemoSession, wasDemoSession } from "../lib/demo";
+import { clearDemoSession, markDemoSession } from "../lib/demo";
+import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
+import TemplatePicker from "../components/TemplatePicker";
 import SiteRow from "../components/SiteRow";
 import Wordmark from "../components/Wordmark";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
-const DEMO_ENDED = { message: "Your demo has ended." };
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const onUnauthorizedNav = useOnUnauthorized();
   const [user, setUser] = useState<User | null>(null);
   const [sites, setSites] = useState<SiteSummary[]>([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [template, setTemplate] = useState<TemplateId>("starter");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -32,25 +36,19 @@ export default function Dashboard() {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
           // A demo that expired while the tab was closed: say so instead of asking for a password.
-          if (wasDemoSession()) {
-            clearDemoSession();
-            navigate("/try", { replace: true, state: DEMO_ENDED });
-          } else {
-            navigate("/login", { replace: true });
-          }
+          onUnauthorizedNav();
         } else setError(errorMessage("unknown"));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [onUnauthorizedNav]);
 
   function onUnauthorized() {
-    if (user?.isDemo) {
-      clearDemoSession();
-      navigate("/try", { replace: true, state: DEMO_ENDED });
-    } else navigate("/login", { replace: true, state: { message: "Your session ended. Please sign in again." } });
+    // The page knows this is a demo even if the browser marker could not be stored.
+    if (user?.isDemo) markDemoSession();
+    onUnauthorizedNav({ midSession: true });
   }
 
   async function onCreate(e: FormEvent) {
@@ -59,10 +57,9 @@ export default function Dashboard() {
     setBusy(true);
     setError(null);
     try {
-      const { site } = await api.createSite(name, user.isDemo ? undefined : slug || undefined);
-      setSites((prev) => [site, ...prev]);
-      setName("");
-      setSlug("");
+      const { site } = await api.createSite(name, user.isDemo ? undefined : slug || undefined, template);
+      navigate(`/sites/${encodeURIComponent(site.id)}/edit`);
+      return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
@@ -70,8 +67,6 @@ export default function Dashboard() {
       }
       if (err instanceof ApiError && err.code === "demo_limit") {
         setError("Demo accounts can have one site. Create an account to build more.");
-      } else if (err instanceof ApiError && err.code === "invalid_slug") {
-        setError("Address must be 3-32 characters: lowercase letters, digits and inner hyphens.");
       } else {
         setError(errorMessage(err instanceof ApiError ? err.code : "unknown", FORM_MESSAGES));
       }
@@ -134,6 +129,7 @@ export default function Dashboard() {
                     site={s}
                     onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
                     onUnauthorized={onUnauthorized}
+                    isDemo={user.isDemo}
                   />
                 ))}
               </ul>
@@ -152,6 +148,7 @@ export default function Dashboard() {
                   <input className="input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="corner-cafe" required />
                 </label>
               )}
+              <TemplatePicker value={template} onChange={setTemplate} />
               {error && <p role="alert" className="form-error">{error}</p>}
               <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
                 <Plus size={14} aria-hidden="true" />

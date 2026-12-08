@@ -37,20 +37,10 @@ describe("ThemeForm", () => {
     act(() => ed().undo());
     expect(ed().doc.theme.spacing).toBe("normal");
   });
-
-  it("site name applies valid values and keeps an empty one local", async () => {
-    const { user, ed } = setup();
-    const name = screen.getByRole("textbox", { name: "Site name" });
-    await user.clear(name);
-    expect(screen.getByText("Add a site name")).toBeInTheDocument();
-    expect(ed().doc.name).toBe("Cafe");
-    await user.type(name, "Corner");
-    expect(ed().doc.name).toBe("Corner");
-  });
 });
 
 describe("Inspector", () => {
-  it("has Selection and Theme tabs; selecting a section brings Selection back", async () => {
+  it("selecting a section brings the Selection tab back", async () => {
     const { default: Inspector } = await import("../src/editor/inspector/Inspector");
     const { user, ed, initial } = setupEditor((e) => <Inspector doc={e.doc} selection={e.selection} apply={e.apply} />);
     expect(screen.getByRole("tab", { name: "Selection" })).toHaveAttribute("aria-selected", "true");

@@ -19,7 +19,7 @@ export const PageSchema = z.object({
   id: z.string().min(1),
   slug: z.string(),
   title: z.string().trim().min(1).max(60),
-  seo: z.object({ description: z.string().optional() }),
+  seo: z.object({ description: z.string().optional(), image: z.string().max(2048).optional() }),
   sections: z.array(SectionSchema),
 });
 
@@ -32,6 +32,7 @@ export const SiteDocumentSchema = z
   .object({
     version: z.literal(1),
     name: SiteNameSchema,
+    favicon: z.string().max(200).optional(),
     theme: ThemeSchema,
     pages: z.array(PageSchema).min(1).max(20),
   })

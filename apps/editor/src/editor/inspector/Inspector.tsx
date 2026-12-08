@@ -3,12 +3,14 @@ import type { SiteDocument } from "@webfy/schema";
 import type { Editor, Selection } from "../useEditor";
 import PageForm from "./PageForm";
 import SectionForm from "./SectionForm";
+import SiteForm from "./SiteForm";
 import ThemeForm from "./ThemeForm";
 import "./inspector.css";
 
-type Tab = "selection" | "theme";
+type Tab = "selection" | "site" | "theme";
 const TABS: { value: Tab; label: string }[] = [
   { value: "selection", label: "Selection" },
+  { value: "site", label: "Site" },
   { value: "theme", label: "Theme" },
 ];
 
@@ -17,7 +19,7 @@ type Props = { doc: SiteDocument; selection: Selection; apply: Editor["apply"] }
 export default function Inspector({ doc, selection, apply }: Props) {
   const base = useId();
   const [tab, setTab] = useState<Tab>("selection");
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ selection: null, theme: null });
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ selection: null, site: null, theme: null });
 
   // Picking a section or a page (in the preview or the panels) brings its settings forward.
   const { pageId, sectionId } = selection;
@@ -69,6 +71,8 @@ export default function Inspector({ doc, selection, apply }: Props) {
       <div id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${tab}`} className="insp-panel">
         {tab === "theme" ? (
           <ThemeForm doc={doc} apply={apply} />
+        ) : tab === "site" ? (
+          <SiteForm doc={doc} apply={apply} />
         ) : section ? (
           <SectionForm key={section.id} doc={doc} section={section} pageId={pageId} apply={apply} />
         ) : (

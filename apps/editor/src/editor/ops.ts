@@ -190,7 +190,7 @@ export function addPage(doc: SiteDocument, title: string): { doc: SiteDocument; 
 export function updatePage(
   doc: SiteDocument,
   pageId: string,
-  patch: { title?: string; slug?: string; description?: string },
+  patch: { title?: string; slug?: string; description?: string; image?: string | null },
 ): SiteDocument {
   return mapPage(doc, pageId, (page) => {
     const next: Page = { ...page };
@@ -202,6 +202,14 @@ export function updatePage(
         next.seo = seo;
       } else {
         next.seo = { ...page.seo, description: patch.description };
+      }
+    }
+    if (patch.image !== undefined) {
+      if (patch.image === null) {
+        const { image: _i, ...seo } = next.seo;
+        next.seo = seo;
+      } else {
+        next.seo = { ...next.seo, image: patch.image };
       }
     }
     return next;
@@ -230,6 +238,15 @@ export function updateTheme(doc: SiteDocument, patch: Partial<Theme>): SiteDocum
 
 export function renameSite(doc: SiteDocument, name: string): SiteDocument {
   return name === doc.name ? doc : { ...doc, name };
+}
+
+/** Set the favicon (a /media/ src), or clear it with null. */
+export function setFavicon(doc: SiteDocument, src: string | null): SiteDocument {
+  if (src === null) {
+    const { favicon: _f, ...rest } = doc;
+    return rest;
+  }
+  return src === doc.favicon ? doc : { ...doc, favicon: src };
 }
 
 /** Replace a section's props wholesale (e.g. "Reset to defaults" for props that fail validation). */

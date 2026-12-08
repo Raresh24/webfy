@@ -16,6 +16,12 @@ function base64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** Lowercase hex SHA-256 of the cookie value; the database never holds a usable session id. */
+export async function hashSessionId(raw: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function sessionCookie(id: string, ttlMs: number): string {
   return `${SESSION_COOKIE}=${id}; Max-Age=${Math.floor(ttlMs / 1000)}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 }
@@ -28,7 +34,7 @@ export async function createSession(
 ): Promise<{ id: string; cookie: string }> {
   const id = base64url(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
-    .bind(id, userId, now + ttlMs)
+    .bind(await hashSessionId(id), userId, now + ttlMs)
     .run();
   return { id, cookie: sessionCookie(id, ttlMs) };
 }
@@ -46,7 +52,7 @@ export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id = ?`,
   )
-    .bind(sid)
+    .bind(await hashSessionId(sid))
     .first<{
       id: string;
       email: string | null;

@@ -1,11 +1,10 @@
 import { useId } from "react";
 import { Palette as PaletteIcon } from "lucide-react";
 import { FONT_PAIRS, PALETTES } from "@webfy/renderer";
-import { SiteNameSchema, type SiteDocument, type Theme } from "@webfy/schema";
-import { renameSite, updateTheme } from "../ops";
+import { type SiteDocument, type Theme } from "@webfy/schema";
+import { updateTheme } from "../ops";
 import type { Editor } from "../useEditor";
-import { Choice, Counter, LabelRow } from "./controls";
-import { useDraft } from "./useDraft";
+import { Choice, LabelRow } from "./controls";
 
 type Props = { doc: SiteDocument; apply: Editor["apply"] };
 
@@ -35,26 +34,12 @@ const SPACING: readonly { value: Theme["spacing"]; label: string }[] = [
   { value: "relaxed", label: "Relaxed" },
 ];
 
-const NAME_MAX = 80;
-
-function nameError(v: string): string | null {
-  if (v.trim() === "") return "Add a site name";
-  return SiteNameSchema.safeParse(v).success ? null : `Use ${NAME_MAX} characters or fewer`;
-}
-
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function ThemeForm({ doc, apply }: Props) {
-  const nameId = useId();
-  const nameErrId = useId();
   const paletteId = useId();
   const fontsId = useId();
   const { theme } = doc;
-
-  const name = useDraft(doc.name, nameError, (v) => {
-    const t = v.trim();
-    if (t !== doc.name) apply((d) => renameSite(d, t), { key: "site:name" });
-  });
 
   const setTheme = <K extends keyof Theme>(key: K, value: Theme[K]) => {
     if (theme[key] !== value) apply((d) => updateTheme(d, { [key]: value } as Partial<Theme>));
@@ -71,26 +56,6 @@ export default function ThemeForm({ doc, apply }: Props) {
           <p className="insp-head__desc">Applies to every page of your site.</p>
         </div>
       </header>
-
-      <section className="insp-block" aria-label="Site">
-        <div className="insp-field">
-          <LabelRow htmlFor={nameId} label="Site name" aside={<Counter value={name.value.trim()} max={NAME_MAX} />} />
-          <input
-            id={nameId}
-            className="input insp-input"
-            value={name.value}
-            aria-invalid={name.error ? true : undefined}
-            aria-describedby={name.error ? nameErrId : undefined}
-            onChange={(e) => name.onChange(e.target.value)}
-            onBlur={name.reset}
-          />
-          {name.error && (
-            <p id={nameErrId} className="insp-error">
-              {name.error}
-            </p>
-          )}
-        </div>
-      </section>
 
       <section className="insp-block" aria-label="Look">
         <div className="insp-field">

@@ -87,7 +87,7 @@ describe("site js", () => {
     d.pages = [d.pages[0]!];
     return d;
   };
-  const js = (d: typeof site) => renderSite(d, { isDemo: false, fontBytes }).filter((f) => /\.js$/.test(f.path));
+  const js = (d: typeof site) => renderSite(d, { isDemo: false, fontBytes, siteUrl: "https://acme.example.com" }).filter((f) => /\.js$/.test(f.path));
   it("emits nothing without navbar or gallery", () => expect(js(withSections(["text"]))).toHaveLength(0));
   it("gallery only has lightbox, no menu", () => {
     const f = js(withSections(["gallery"]));
@@ -102,8 +102,8 @@ describe("site js", () => {
     expect(f[0]!.body).toContain("data-wf-menu");
   });
   it("siteJs and GALLERY_JS", () => {
-    expect(siteJs({ menu: false, gallery: false })).toBeNull();
-    expect(siteJs({ menu: true, gallery: false })).toBe(MENU_JS);
+    expect(siteJs({ menu: false, gallery: false, form: false })).toBeNull();
+    expect(siteJs({ menu: true, gallery: false, form: false })).toBe(MENU_JS);
     expect(() => new Function(GALLERY_JS)).not.toThrow();
     expect(() => new Function(MENU_JS)).not.toThrow();
     expect(GALLERY_JS).not.toContain("innerHTML");

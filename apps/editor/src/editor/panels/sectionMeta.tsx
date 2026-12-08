@@ -2,6 +2,7 @@ import {
   Heading1,
   Images,
   LayoutGrid,
+  Mail,
   Megaphone,
   PanelBottom,
   PanelTop,
@@ -24,6 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   cta: Megaphone,
   gallery: Images,
   video: Play,
+  form: Mail,
   footer: PanelBottom,
 };
 

@@ -59,7 +59,7 @@ Nothing is printed. That is normal. The admin password for local use is `dev-adm
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state
 ```
-The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 3 migration(s). Ok to proceed?" (when you are upgrading from Plan 3, it applies only 1 migration, `0003`, so the number is 1). Type `y` and press Enter. You should see a table with the migration files and a green check mark.
+The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 4 migration(s). Ok to proceed?" (when you are upgrading from an earlier version, it applies only the new ones, so the number is smaller). Type `y` and press Enter. You should see a table with the migration files and a green check mark.
 
 ### 6. Start everything
 
@@ -128,7 +128,7 @@ If Wrangler asks to add the database to your config automatically, say **no**.
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
 ```
-Type `y` when asked. You should see `0001_init.sql`, `0002_deploys.sql` and `0003_media.sql` with green check marks. (If you set things up earlier and only the newer files are new, see "Upgrading from Plan 1" and "Upgrading from Plan 3" below.)
+Type `y` when asked. You should see `0001_init.sql`, `0002_deploys.sql`, `0003_media.sql` and `0004_forms_sessions.sql` with green check marks. (If you set things up earlier and only the newer files are new, see the "Upgrading from ..." sections below.)
 
 ### 4b. Create the file storage for published sites
 
@@ -264,6 +264,46 @@ Uploaded images are stored in the same R2 bucket as published sites (`webfy-site
 **Local.** Run the migration step again (Part 1, step 5). It applies only `0003_media.sql` to your existing local database; your accounts and sites stay.
 
 **Fonts need no setup.** The three font families (Inter, Source Serif 4 and JetBrains Mono) are committed to the repo as `.woff2` files in `packages/fonts/files` and bundled into the publish step. Published sites serve the ones their theme uses from their own address. There are no keys, accounts or settings. (Maintainers can re-create the bundled data with `pnpm --filter @webfy/fonts generate`; normal setups never need to.)
+
+## Upgrading from Plan 4
+
+Do this if you already ran Webfy from the Plan 4 code and now pull Plan 5 (contact forms, templates, messages, SEO tags, site settings). Plan 5 adds one migration, `0004_forms_sessions.sql`. It creates the tables for messages and **deletes every existing session**: session ids are now stored hashed, so **everyone has to sign in again once** (you too). Demo visitors simply start a new demo.
+
+**Production.** Do these in this order, from the project folder. The order matters: if the API is deployed before the migration, the dashboard shows an error because the new code reads tables that do not exist yet.
+
+1. Pull the new code and install:
+   ```
+   git pull
+   pnpm install
+   ```
+2. Apply the migration:
+   ```
+   pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+   ```
+   It asks "About to apply 1 migration(s). Ok to proceed?". Type `y` and press Enter. You should see `0004_forms_sessions.sql` with a green check mark.
+3. Deploy the API:
+   ```
+   pnpm --filter api exec wrangler deploy --env production
+   ```
+   It ends with a `https://webfy-api.YOURNAME.workers.dev` line.
+4. Deploy the sites server (it now serves contact form posts, `robots.txt` and `sitemap.xml`):
+   ```
+   pnpm --filter sites exec wrangler deploy --env production
+   ```
+5. Build and deploy the editor, with the same API address and Turnstile Site Key as in Part 2, step 9 (replace the two placeholders):
+   ```
+   VITE_API_URL=https://webfy-api.YOURNAME.workers.dev \
+   VITE_TURNSTILE_SITE_KEY=YOUR_SITE_KEY \
+   pnpm --filter editor build
+   pnpm --filter api exec wrangler pages deploy ../editor/dist --project-name webfy-editor --branch main
+   ```
+6. Open the editor and sign in again.
+
+Sites you published earlier keep working as they are. To give them the new SEO tags, `robots.txt` and `sitemap.xml`, open each one and click **Publish** again. A site only gets a working contact form once it has a Contact form section and has been published again.
+
+**Local.** Apply the new migration (Part 1, step 5). It applies only `0004_forms_sessions.sql`, so the prompt says 1 migration. Your accounts and sites stay, but you sign in once more. Then run `pnpm dev`.
+
+No new secrets, buckets or settings are needed.
 
 ---
 

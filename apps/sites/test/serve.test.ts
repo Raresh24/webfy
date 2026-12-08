@@ -40,6 +40,8 @@ beforeAll(async () => {
       "404.html": "<h1>nope</h1>",
       "assets/site.abcd1234.css": "body{}",
       "v1.2/index.html": "<h1>v1.2</h1>",
+      "robots.txt": "User-agent: *\n",
+      "sitemap.xml": "<urlset/>",
     },
   });
   await env.SITES.put("sites/s1/media/0123456789abcdef01234567-960.webp", "IMG");
@@ -85,12 +87,24 @@ describe("sites worker", () => {
     expect(res.headers.get("x-robots-tag")).toBeNull();
   });
 
+  it("serves /robots.txt and /sitemap.xml from the deploy with their types", async () => {
+    const robots = await get("alice.webfy.localhost", "/robots.txt");
+    expect(robots.status).toBe(200);
+    expect(await robots.text()).toBe("User-agent: *\n");
+    expect(robots.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    const sm = await get("alice.webfy.localhost", "/sitemap.xml");
+    expect(sm.status).toBe(200);
+    expect(await sm.text()).toBe("<urlset/>");
+    expect(sm.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+  });
+
   it("serves /about/ and redirects /about", async () => {
     const ok = await get("alice.webfy.localhost", "/about/");
     expect(await ok.text()).toBe("<h1>about</h1>");
     const r = await get("alice.webfy.localhost", "/about?x=1", { redirect: "manual" });
     expect(r.status).toBe(301);
     expect(r.headers.get("location")).toBe("http://alice.webfy.localhost/about/?x=1");
+    expect(r.headers.get("content-security-policy")).toBe(CSP);
   });
 
   it("redirects uppercase paths to lowercase, keeping the query", async () => {
@@ -305,5 +319,28 @@ describe("sites worker", () => {
     expect(await ok.text()).toBe("<h1>v1.2</h1>");
     const missing = await get("alice.webfy.localhost", "/v9.9");
     expect(missing.status).toBe(404);
+  });
+
+  it("carries the CSP on plain and not-published responses", async () => {
+    for (const res of [
+      await get("nobody.webfy.localhost:8788", "/"),
+      await get("alice.webfy.localhost:8788", "/", { method: "PUT" }),
+      await get("alice.webfy.localhost:8788", "/%00"),
+      await get("draft.webfy.localhost:8788", "/"),
+      await get("www.webfy.localhost:8788", "/"),
+    ]) {
+      expect(res.headers.get("content-security-policy")).toBe(CSP);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+    expect((await get("alice.webfy.localhost:8788", "/", { method: "POST" })).status).toBe(405);
+  });
+
+  it("serves the site on its new address after a slug change", async () => {
+    await seedSite({ slug: "moveme", id: "s6", deploy: "d6", files: { "index.html": "<h1>moved</h1>", "404.html": "x" } });
+    expect(await (await get("moveme.webfy.localhost", "/")).text()).toBe("<h1>moved</h1>");
+    await env.DB.prepare("UPDATE sites SET slug = 'moved-here' WHERE id = 's6'").run();
+    expect(await (await get("moved-here.webfy.localhost", "/")).text()).toBe("<h1>moved</h1>");
+    const old = await get("moveme.webfy.localhost", "/");
+    expect(await old.text()).toContain("hasn't been published yet");
   });
 });

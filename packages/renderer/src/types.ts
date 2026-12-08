@@ -4,6 +4,8 @@ import type { FieldDef } from "./fields";
 
 export interface RenderContext {
   site: SiteDocument;
+  /** Id of the section being rendered (set by renderSection). */
+  sectionId?: string;
   /** The page being rendered. */
   page: Page;
   pages: Page[];

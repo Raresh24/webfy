@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { SiteDocumentSchema, SiteNameSchema, createStarterSite, validateSlug } from "@webfy/schema";
+import { SiteDocumentSchema, SiteNameSchema, validateSlug } from "@webfy/schema";
+import { TEMPLATE_IDS, createSiteFromTemplate } from "@webfy/renderer";
 import type { SiteDocument } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
 import { requireUser } from "../auth/session";
+import { forms } from "../forms/routes";
 import { media } from "../media/routes";
 import { publish } from "../publish/routes";
 import { deletePrefix, siteUrl } from "../publish/storage";
@@ -17,6 +19,7 @@ export type SiteSummary = {
   updatedAt: number;
   url: string;
   publishedAt: number | null;
+  messageCount: number;
 };
 
 type SiteRow = {
@@ -26,12 +29,16 @@ type SiteRow = {
   document: string;
   updated_at: number;
   published_at?: number | null;
+  message_count?: number;
 };
 
 const createSchema = z.object({
   name: SiteNameSchema,
   slug: z.string().optional(),
+  template: z.enum(TEMPLATE_IDS).default("starter"),
 });
+
+const slugSchema = z.object({ slug: z.string() });
 
 const updateSchema = z.object({
   document: SiteDocumentSchema,
@@ -45,6 +52,7 @@ const summary = (env: Env, r: SiteRow): SiteSummary => ({
   updatedAt: r.updated_at,
   url: siteUrl(env, r.slug),
   publishedAt: r.published_at ?? null,
+  messageCount: r.message_count ?? 0,
 });
 
 const isUniqueViolation = (e: unknown): boolean =>
@@ -55,7 +63,7 @@ sites.use("*", requireUser);
 
 sites.post("/", async (c) => {
   const user = c.var.user!;
-  const { name, slug: given } = createSchema.parse(await c.req.json());
+  const { name, slug: given, template } = createSchema.parse(await c.req.json());
 
   let slug: string;
   if (user.isDemo) {
@@ -73,7 +81,7 @@ sites.post("/", async (c) => {
 
   const id = crypto.randomUUID();
   const now = Date.now();
-  const document = createStarterSite(name);
+  const document = createSiteFromTemplate(template, name);
   try {
     await c.env.DB.prepare(
       "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -89,7 +97,7 @@ sites.post("/", async (c) => {
 
 sites.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
-    "SELECT s.id, s.slug, s.name, s.updated_at, d.created_at AS published_at FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.owner_id = ? ORDER BY s.updated_at DESC, s.created_at DESC, s.id",
+    "SELECT s.id, s.slug, s.name, s.updated_at, d.created_at AS published_at, (SELECT COUNT(*) FROM form_submissions f WHERE f.site_id = s.id) AS message_count FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.owner_id = ? ORDER BY s.updated_at DESC, s.created_at DESC, s.id",
   )
     .bind(c.var.user!.id)
     .all<SiteRow>();
@@ -98,13 +106,36 @@ sites.get("/", async (c) => {
 
 sites.get("/:id", async (c) => {
   const row = await c.env.DB.prepare(
-    "SELECT s.id, s.slug, s.name, s.document, s.updated_at, d.created_at AS published_at FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.id = ? AND s.owner_id = ?",
+    "SELECT s.id, s.slug, s.name, s.document, s.updated_at, d.created_at AS published_at, (SELECT COUNT(*) FROM form_submissions f WHERE f.site_id = s.id) AS message_count FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.id = ? AND s.owner_id = ?",
   )
     .bind(c.req.param("id"), c.var.user!.id)
     .first<SiteRow>();
   if (!row) throw new HttpError(404, "not_found");
   const document = JSON.parse(row.document) as SiteDocument;
   return c.json({ site: { ...summary(c.env, row), document } });
+});
+
+sites.patch("/:id/slug", async (c) => {
+  const user = c.var.user!;
+  if (user.isDemo) throw new HttpError(403, "demo_limit");
+  const { slug } = slugSchema.parse(await c.req.json());
+  const v = validateSlug(slug, { isDemo: false });
+  if (!v.ok) throw new HttpError(400, "invalid_slug", { reason: v.reason });
+  const id = c.req.param("id");
+  const row = await c.env.DB.prepare(
+    "SELECT s.id, s.slug, s.name, s.updated_at, d.created_at AS published_at, (SELECT COUNT(*) FROM form_submissions f WHERE f.site_id = s.id) AS message_count FROM sites s LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.id = ? AND s.owner_id = ?",
+  )
+    .bind(id, user.id)
+    .first<SiteRow>();
+  if (!row) throw new HttpError(404, "not_found");
+  if (row.slug === slug) return c.json({ site: summary(c.env, row) });
+  try {
+    await c.env.DB.prepare("UPDATE sites SET slug = ? WHERE id = ? AND owner_id = ?").bind(slug, id, user.id).run();
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new HttpError(409, "slug_taken");
+    throw e;
+  }
+  return c.json({ site: summary(c.env, { ...row, slug }) });
 });
 
 const documentLimit = bodyLimit({
@@ -145,11 +176,13 @@ sites.delete("/:id", async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM deploys WHERE site_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM media WHERE site_id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM form_submissions WHERE site_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM sites WHERE id = ? AND owner_id = ?").bind(id, userId),
   ]);
   return c.body(null, 204);
 });
 
-// Publish, deploy and media routes share this router so the session lookup runs once per request.
+// Publish, deploy, media and form submission routes share this router so the session lookup runs once per request.
 sites.route("/", publish);
 sites.route("/", media);
+sites.route("/", forms);

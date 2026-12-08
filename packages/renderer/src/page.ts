@@ -21,14 +21,16 @@ function shell(opts: {
   isDemo: boolean;
   assets: HeadAssets;
   body: string;
+  headExtra?: string;
 }): string {
-  const { title, description, isDemo, assets, body } = opts;
+  const { title, description, isDemo, assets, body, headExtra } = opts;
   const head = [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     `<title>${escapeHtml(title)}</title>`,
     description ? `<meta name="description" content="${escapeAttr(description)}">` : "",
     isDemo ? `<meta name="robots" content="noindex">` : "",
+    headExtra ?? "",
     `<link rel="stylesheet" href="/${escapeAttr(assets.css)}">`,
     assets.js ? `<script src="/${escapeAttr(assets.js)}" defer></script>` : "",
   ]
@@ -42,7 +44,14 @@ export function pageTitle(site: SiteDocument, page: Page): string {
   return page.slug === "" ? site.name : `${page.title} · ${site.name}`;
 }
 
-export function renderPageHtml(site: SiteDocument, page: Page, opts: { isDemo: boolean; assets: HeadAssets }): string {
+/** `headExtra` is trusted, pre-escaped head markup (SEO tags, favicon); the editor preview passes none. */
+export interface PageOpts {
+  isDemo: boolean;
+  assets: HeadAssets;
+  headExtra?: string;
+}
+
+export function renderPageHtml(site: SiteDocument, page: Page, opts: PageOpts): string {
   const ctx = makeRenderContext(site, page, { isDemo: opts.isDemo });
   const body = page.sections.map((s) => renderSection(s, ctx)).join("\n");
   return shell({
@@ -50,15 +59,27 @@ export function renderPageHtml(site: SiteDocument, page: Page, opts: { isDemo: b
     description: page.seo.description?.trim() || undefined,
     isDemo: opts.isDemo,
     assets: opts.assets,
+    headExtra: opts.headExtra,
     body: `<main>${body}</main>`,
   });
 }
 
-export function renderNotFoundHtml(site: SiteDocument, opts: { isDemo: boolean; assets: HeadAssets }): string {
+export function renderNotFoundHtml(site: SiteDocument, opts: PageOpts): string {
   return shell({
     title: `Page not found · ${site.name}`,
     isDemo: opts.isDemo,
     assets: opts.assets,
+    headExtra: opts.headExtra,
     body: `<main class="wf-404"><h1>Page not found</h1><a href="/">Back to home</a></main>`,
+  });
+}
+
+export function renderFormSentHtml(site: SiteDocument, opts: PageOpts): string {
+  return shell({
+    title: `Message sent · ${site.name}`,
+    isDemo: opts.isDemo,
+    assets: opts.assets,
+    headExtra: opts.headExtra,
+    body: `<main class="wf-404"><h1>Thanks, your message was sent.</h1><a href="/">Back to the site</a></main>`,
   });
 }

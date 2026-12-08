@@ -89,6 +89,21 @@ describe("publish", () => {
     expect(list.sites[0]!.publishedAt).toBe(deploy.createdAt);
   });
 
+  it("publishes a canonical url, robots.txt and sitemap.xml built from SITES_URL_TEMPLATE", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-seo");
+    const { deploy } = (await (await publish(u, id)).json()) as PubRes;
+    const prefix = `sites/${id}/deploys/${deploy.id}/`;
+    const html = await (await env.SITES.get(prefix + "index.html"))!.text();
+    expect(html).toContain('<link rel="canonical" href="http://pub-seo.webfy.localhost:8788/">');
+    expect(await (await env.SITES.get(prefix + "robots.txt"))!.text()).toContain(
+      "Sitemap: http://pub-seo.webfy.localhost:8788/sitemap.xml",
+    );
+    expect(await (await env.SITES.get(prefix + "sitemap.xml"))!.text()).toContain(
+      "<loc>http://pub-seo.webfy.localhost:8788/about/</loc>",
+    );
+  });
+
   it("publishes the theme's font files and counts them in bytes", async () => {
     const u = await realUser();
     const id = await newSite(u, "pub-fonts");
@@ -145,6 +160,17 @@ describe("publish", () => {
     }
     const row = await env.DB.prepare("SELECT active_deploy_id FROM sites WHERE id = ?").bind(a).first<{ active_deploy_id: string }>();
     expect(row!.active_deploy_id).toBe(da.id);
+  });
+
+  it("requires a session for publish, deploys and activate", async () => {
+    for (const [method, path] of [
+      ["POST", "/sites/x/publish"],
+      ["GET", "/sites/x/deploys"],
+      ["POST", "/sites/x/deploys/d/activate"],
+    ] as const) {
+      const res = await call(path, { method });
+      expect(res.status).toBe(401);
+    }
   });
 
   it("refuses an invalid document with 422 and the errors", async () => {
