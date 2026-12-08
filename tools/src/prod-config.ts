@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "smol-toml";
 
 export interface ProdConfig {
@@ -152,4 +154,16 @@ export function checkProdConfig(files: { api: string; sites: string; editor: str
       d1Id: ids.api,
     },
   };
+}
+
+/** Reads the three wrangler files relative to the repo root; missing files are reported, not thrown. */
+export function readProdFiles(root: string): { files: { api: string; sites: string; editor: string }; missing: string[] } {
+  const missing: string[] = [];
+  const files = { api: "", sites: "", editor: "" };
+  for (const key of ["api", "sites", "editor"] as const) {
+    const p = join(root, FILES[key]);
+    if (existsSync(p)) files[key] = readFileSync(p, "utf8");
+    else missing.push(`${FILES[key]}: file is missing`);
+  }
+  return { files, missing };
 }
