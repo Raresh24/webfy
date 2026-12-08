@@ -135,14 +135,21 @@ export async function publishSite(
 
   if (opts.expectActive !== undefined && (results[1]?.meta.changes ?? 0) === 0) {
     // Someone published or restored since the caller read the active deploy; do not undo that.
-    await db
-      .prepare("DELETE FROM deploys WHERE id = ?")
-      .bind(deployId)
-      .run()
-      .catch((e2) => console.error("superseded cleanup failed", e2));
-    await deletePrefix(env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
-      console.error("cleanup failed", e2),
-    );
+    // Same guard as prune: never delete a row the site points at, and only remove files if the row went.
+    try {
+      const del = await db
+        .prepare(
+          `DELETE FROM deploys WHERE id = ? AND site_id = ?
+             AND id NOT IN (SELECT active_deploy_id FROM sites WHERE id = ? AND active_deploy_id IS NOT NULL)`,
+        )
+        .bind(deployId, site.id, site.id)
+        .run();
+      if ((del.meta.changes ?? 0) > 0) {
+        await deletePrefix(env.SITES, deployPrefix(site.id, deployId));
+      }
+    } catch (e2) {
+      console.error("superseded cleanup failed", e2);
+    }
     throw new HttpError(409, "superseded");
   }
 
