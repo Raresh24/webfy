@@ -214,4 +214,76 @@ describe("POST /admin/republish", () => {
     const row = await env.DB.prepare("SELECT document AS d FROM deploys WHERE id = ?").bind(now).first<{ d: string }>();
     expect(row!.d).toBe(firstDoc);
   });
+
+  it("skips a site published by its owner during the run and leaves that deploy active", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const id = await site(real, "rep-race", true);
+    const original = (await activeDeploy(id))!;
+    const userDeploy = crypto.randomUUID();
+    await env.DB.prepare(
+      "INSERT INTO deploys (id, site_id, created_at, file_count, bytes, document) VALUES (?, ?, ?, 1, 1, '{}')",
+    )
+      .bind(userDeploy, id, Date.now() + 1000)
+      .run();
+    const realPut = env.SITES.put.bind(env.SITES);
+    let switched = false;
+    vi.spyOn(env.SITES, "put").mockImplementation(((...args: Parameters<R2Bucket["put"]>) => {
+      const p = realPut(...args);
+      if (!switched) {
+        switched = true;
+        return p.then(async (o) => {
+          await env.DB.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(userDeploy, id).run();
+          return o;
+        });
+      }
+      return p;
+    }) as R2Bucket["put"]);
+    let r: Republish;
+    try {
+      r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(r).toEqual({ republished: 0, failed: [], skipped: [id], next: null });
+    expect(await activeDeploy(id)).toBe(userDeploy);
+    const rows = await env.DB.prepare("SELECT id FROM deploys WHERE site_id = ?").bind(id).all<{ id: string }>();
+    expect(rows.results.map((x) => x.id).sort()).toEqual([original, userDeploy].sort());
+    const orphans = await env.SITES.list({ prefix: `sites/${id}/deploys/` });
+    const ids = new Set(orphans.objects.map((o) => o.key.split("/")[3]));
+    expect(ids.has(original)).toBe(true);
+    expect([...ids].filter((d) => d !== original)).toEqual([]);
+  });
+
+  it("skips a site deleted during the run and keeps going", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const gone = await site(real, "rep-gone", true);
+    const other = await site(real, "rep-other", true);
+    const otherBefore = await activeDeploy(other);
+    const realPut = env.SITES.put.bind(env.SITES);
+    let deleted = false;
+    vi.spyOn(env.SITES, "put").mockImplementation(((...args: Parameters<R2Bucket["put"]>) => {
+      const p = realPut(...args);
+      if (!deleted && String(args[0]).startsWith(`sites/${gone}/`)) {
+        deleted = true;
+        return p.then(async (o) => {
+          await env.DB.prepare("DELETE FROM sites WHERE id = ?").bind(gone).run();
+          return o;
+        });
+      }
+      return p;
+    }) as R2Bucket["put"]);
+    let r: Republish;
+    try {
+      r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(deleted).toBe(true);
+    expect(r.failed).toEqual([]);
+    expect(r.skipped).toEqual([gone]);
+    expect(r.republished).toBe(1);
+    expect(await activeDeploy(other)).not.toBe(otherBefore);
+  });
 });

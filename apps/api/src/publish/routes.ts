@@ -72,7 +72,13 @@ export const publish = new Hono<AppEnv>();
 export async function publishSite(
   env: Env,
   site: { id: string; slug: string; document: string },
-  opts: { isDemo: boolean; logUserId?: string; guard?: () => Promise<void> },
+  opts: {
+    isDemo: boolean;
+    logUserId?: string;
+    guard?: () => Promise<void>;
+    /** Only activate if the site's active deploy is still this one; otherwise throw 409 "superseded". */
+    expectActive?: string;
+  },
 ): Promise<{ deployId: string; createdAt: number; fileCount: number; bytes: number }> {
   const valid = validateForPublish(JSON.parse(site.document));
   if (!valid.ok) throw new HttpError(422, "invalid_site", { errors: valid.errors });
@@ -103,13 +109,18 @@ export async function publishSite(
   const now = Date.now();
   const createdAt = Math.max(now, (last?.m ?? 0) + 1);
   const db = env.DB;
+  let results: D1Result[];
   try {
-    await db.batch([
+    results = await db.batch([
       db
         .prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes, document) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(deployId, site.id, createdAt, files.length, bytes, site.document),
       // Callers of publishSite must have checked that they may publish this site.
-      db.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(deployId, site.id),
+      opts.expectActive !== undefined
+        ? db
+            .prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ? AND active_deploy_id = ?")
+            .bind(deployId, site.id, opts.expectActive)
+        : db.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(deployId, site.id),
       ...(opts.logUserId
         ? [db.prepare("INSERT INTO publish_log (user_id, at) VALUES (?, ?)").bind(opts.logUserId, now)]
         : []),
@@ -120,6 +131,19 @@ export async function publishSite(
       console.error("cleanup failed", e2),
     );
     throw new HttpError(500, "publish_failed");
+  }
+
+  if (opts.expectActive !== undefined && (results[1]?.meta.changes ?? 0) === 0) {
+    // Someone published or restored since the caller read the active deploy; do not undo that.
+    await db
+      .prepare("DELETE FROM deploys WHERE id = ?")
+      .bind(deployId)
+      .run()
+      .catch((e2) => console.error("superseded cleanup failed", e2));
+    await deletePrefix(env.SITES, deployPrefix(site.id, deployId)).catch((e2) =>
+      console.error("cleanup failed", e2),
+    );
+    throw new HttpError(409, "superseded");
   }
 
   await prune(env, site.id);

@@ -30,6 +30,14 @@ const republishSchema = z.object({
   limit: z.number().int().min(1).max(10).default(5),
 });
 
+async function siteExists(env: AppEnv["Bindings"], id: string): Promise<boolean> {
+  try {
+    return (await env.DB.prepare("SELECT 1 AS x FROM sites WHERE id = ?").bind(id).first()) !== null;
+  } catch {
+    return true;
+  }
+}
+
 const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
   const match = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "");
   if (!c.env.ADMIN_TOKEN || !match || !tokenMatches(match[1]!, c.env.ADMIN_TOKEN)) {
@@ -55,19 +63,19 @@ admin.post("/invites", requireAdmin, async (c) => {
 /**
  * Re-render every published non-demo site from its active deploy's stored snapshot (never the
  * draft), one page at a time; the caller loops on `next`. Sites published before migration 0005
- * have no snapshot and are listed in `skipped`.
+ * have no snapshot, and sites changed or deleted mid-run, are listed in `skipped`.
  */
 admin.post("/republish", requireAdmin, async (c) => {
   const { cursor, limit } = republishSchema.parse(await c.req.json().catch(() => ({})));
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.slug, d.document FROM sites s
+    `SELECT s.id, s.slug, s.active_deploy_id AS active, d.document FROM sites s
        JOIN users u ON u.id = s.owner_id
        JOIN deploys d ON d.id = s.active_deploy_id
        WHERE u.is_demo = 0 AND s.id > ?
        ORDER BY s.id LIMIT ?`,
   )
     .bind(cursor ?? "", limit)
-    .all<{ id: string; slug: string; document: string | null }>();
+    .all<{ id: string; slug: string; active: string; document: string | null }>();
   let republished = 0;
   const failed: { id: string; error: string }[] = [];
   const skipped: string[] = [];
@@ -77,9 +85,22 @@ admin.post("/republish", requireAdmin, async (c) => {
       continue;
     }
     try {
-      await publishSite(c.env, { id: row.id, slug: row.slug, document: row.document }, { isDemo: false });
+      await publishSite(
+        c.env,
+        { id: row.id, slug: row.slug, document: row.document },
+        { isDemo: false, expectActive: row.active },
+      );
       republished++;
     } catch (e) {
+      // A publish or restore landed mid-run, or the site was deleted: leave the site alone.
+      if (e instanceof HttpError && e.code === "superseded") {
+        skipped.push(row.id);
+        continue;
+      }
+      if (!(await siteExists(c.env, row.id))) {
+        skipped.push(row.id);
+        continue;
+      }
       failed.push({ id: row.id, error: e instanceof HttpError ? e.code : "publish_failed" });
       if (!(e instanceof HttpError)) console.error("republish failed", row.id, e);
     }
