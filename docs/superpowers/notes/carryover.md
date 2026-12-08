@@ -119,11 +119,13 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Workflows: **Bootstrap production (run once)**, **Deploy to production** (migrations before the API, secrets through a file that is deleted), **Republish all sites**.
 - The app and the sites live on separate domains (`APP_DOMAIN` and `SITES_DOMAIN`), so an abusive demo page cannot get the app's domain blocked. This closed the old "Domain" question.
 
+### Verified after the first production deploy (2026-12-08)
+- Bootstrap and Deploy runs succeed with the token permission list in SETUP.md, Part 2.
+- Invite, register, login (session persists), publish and the published site on the sites domain work in production. Login runs on the Workers Free plan without error 1102, tested in Safari.
+
 ### From Plan 6 (open)
 - **Editor CSP is not set.** The editor sends `x-frame-options: DENY` but no Content-Security-Policy.
-- **Safari check is still pending** (inline editing, drag, uploads, and the login cookie flow). It is now possible against production.
+- **Safari check is partly done:** login works; inline editing, drag, uploads and the contact form are still unchecked. It is now possible against production.
 - **Public Suffix List.** Consider adding `SITES_DOMAIN` to the Public Suffix List once there are outside users, so browsers isolate sites from each other.
 - **The smoke test does not log in.** There is no test account in production, so login and publishing are not covered after a deploy.
 - **Republish skips old sites.** Sites published before migration `0005` have no stored snapshot and are skipped until they are published once more.
-- **The Cloudflare token permission list is unverified** until the first Bootstrap and Deploy runs. If a run fails with an authentication or permission error, adjust the list in SETUP.md, Part 2, step 5.
-- At the first production login, measure CPU time (Workers Logs); on error 1102 move to Workers Paid. See "Still open" under Plan 1.
