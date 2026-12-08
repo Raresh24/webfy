@@ -11,7 +11,7 @@ export function assertProdConfig(env: ConfigEnv): void {
   const missing = (["VITE_API_URL", "VITE_TURNSTILE_SITE_KEY"] as const).filter((k) => !env[k]);
   if (missing.length > 0) {
     throw new Error(
-      `Missing build-time setting(s): ${missing.join(", ")}. Set them in the Pages project's environment variables and rebuild.`,
+      `Missing build-time setting(s): ${missing.join(", ")}. Set them in the deploy workflow and rebuild.`,
     );
   }
 }

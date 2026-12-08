@@ -102,6 +102,9 @@ importers:
       vitest:
         specifier: ^4.1.0
         version: 4.1.12(@types/node@22.20.7)(jsdom@26.1.0)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15))
+      wrangler:
+        specifier: ^4.71.0
+        version: 4.171.0(@cloudflare/workers-types@4.20260702.1)(@types/node@22.20.7)(vitest@4.1.12(@types/node@22.20.7)(jsdom@26.1.0)(vite@7.3.8(@types/node@22.20.7)(tsx@4.23.15)))
 
   apps/sites:
     dependencies:
