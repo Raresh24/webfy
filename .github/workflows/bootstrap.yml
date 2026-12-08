@@ -1,0 +1,98 @@
+name: Bootstrap production (run once)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sites_domain:
+        description: Domain that serves user sites (must already be added to Cloudflare), for example mysites.com
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: D1 database
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          if pnpm exec wrangler d1 list --json | jq -e '.[] | select(.name == "webfy")' > /dev/null; then
+            echo "D1 database webfy: exists"
+          else
+            pnpm exec wrangler d1 create webfy > /dev/null
+            echo "D1 database webfy: created"
+          fi
+          D1_ID=$(pnpm exec wrangler d1 list --json | jq -r '.[] | select(.name == "webfy") | .uuid')
+          if [ -z "$D1_ID" ] || [ "$D1_ID" = "null" ]; then
+            echo "Could not find the id of D1 database webfy"
+            exit 1
+          fi
+          echo "D1 database id: $D1_ID"
+          echo "D1_ID=$D1_ID" >> "$GITHUB_ENV"
+      - name: R2 bucket
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          if pnpm exec wrangler r2 bucket list | grep -qE '^name:[[:space:]]+webfy-sites[[:space:]]*$'; then
+            echo "R2 bucket webfy-sites: exists"
+          else
+            pnpm exec wrangler r2 bucket create webfy-sites > /dev/null
+            echo "R2 bucket webfy-sites: created"
+          fi
+      - name: DNS records for the sites domain
+        env:
+          SITES_DOMAIN: ${{ inputs.sites_domain }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$SITES_DOMAIN" | grep -qE '^[a-z0-9-]+(\.[a-z0-9-]+)+$'; then
+            echo "sites_domain must be a lowercase hostname such as mysites.com"
+            exit 1
+          fi
+          API="https://api.cloudflare.com/client/v4"
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          ZONE=$(curl --fail-with-body -sS "${auth[@]}" "$API/zones?name=$SITES_DOMAIN" | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE" ]; then
+            echo "No Cloudflare zone found for $SITES_DOMAIN. Buy or add the domain in Cloudflare first."
+            exit 1
+          fi
+          for fqdn in "*.$SITES_DOMAIN" "$SITES_DOMAIN"; do
+            COUNT=$(curl --fail-with-body -sS -G "${auth[@]}" "$API/zones/$ZONE/dns_records" \
+              --data-urlencode "type=AAAA" --data-urlencode "name=$fqdn" | jq -r '.result | length')
+            if [ "$COUNT" -gt 0 ]; then
+              echo "$fqdn: exists"
+            else
+              BODY=$(jq -n --arg n "$fqdn" '{type:"AAAA",name:$n,content:"100::",proxied:true,comment:"webfy sites worker"}')
+              curl --fail-with-body -sS -X POST "${auth[@]}" "$API/zones/$ZONE/dns_records" --data "$BODY" > /dev/null
+              echo "$fqdn: created"
+            fi
+          done
+      - name: Summary
+        run: |
+          {
+            echo "## Bootstrap finished"
+            echo
+            echo "D1 database id (not secret): \`$D1_ID\`"
+            echo
+            echo "Next steps:"
+            echo "1. Put this id into database_id in apps/api/wrangler.toml (env.production)."
+            echo "2. Fill in the real domains in the three wrangler.toml files."
+            echo "3. Merge to main, then run the Deploy to production workflow."
+          } >> "$GITHUB_STEP_SUMMARY"

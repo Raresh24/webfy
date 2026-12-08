@@ -1,0 +1,64 @@
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Check production config
+        run: |
+          set -euo pipefail
+          # check-prod prints KEY=VALUE lines on success and error lines (no secrets) on failure.
+          if ! pnpm --filter @webfy/tools --silent check-prod > "$RUNNER_TEMP/check-prod.txt"; then
+            cat "$RUNNER_TEMP/check-prod.txt"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/check-prod.txt" >> "$GITHUB_ENV"
+      - name: Apply D1 migrations
+        run: pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+      - name: Deploy API
+        run: pnpm --filter api exec wrangler deploy --env production
+      - name: Set API secrets
+        working-directory: apps/api
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/secrets.json"' EXIT
+          jq -n --arg a "$ADMIN_TOKEN" --arg t "$TURNSTILE_SECRET" '{ADMIN_TOKEN:$a,TURNSTILE_SECRET:$t}' > "$RUNNER_TEMP/secrets.json"
+          pnpm exec wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env production
+      - name: Deploy sites worker
+        run: pnpm --filter sites exec wrangler deploy --env production
+      - name: Build editor
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          VITE_API_URL="$API_URL" pnpm --filter editor build
+      - name: Deploy editor
+        run: pnpm --filter editor exec wrangler deploy --env production
+      - name: Smoke test
+        run: pnpm --filter @webfy/tools smoke

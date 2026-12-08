@@ -1,0 +1,69 @@
+name: Republish all sites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  republish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check production config
+        run: |
+          set -euo pipefail
+          # check-prod prints KEY=VALUE lines on success and error lines (no secrets) on failure.
+          if ! pnpm --filter @webfy/tools --silent check-prod > "$RUNNER_TEMP/check-prod.txt"; then
+            cat "$RUNNER_TEMP/check-prod.txt"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/check-prod.txt" >> "$GITHUB_ENV"
+      - name: Republish sites
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          cursor=""
+          failed_total=0
+          for call in $(seq 1 200); do
+            if [ -n "$cursor" ]; then
+              body=$(jq -n --arg c "$cursor" '{limit:5,cursor:$c}')
+            else
+              body='{"limit":5}'
+            fi
+            curl --fail-with-body -sS -X POST "$API_URL/admin/republish" \
+              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+              --data "$body" > "$RUNNER_TEMP/republish.json"
+            echo "page $call: republished=$(jq '.republished' "$RUNNER_TEMP/republish.json") failed=$(jq '.failed | length' "$RUNNER_TEMP/republish.json") skipped=$(jq '.skipped | length' "$RUNNER_TEMP/republish.json")"
+            jq -r '.failed[] | "  failed site \(.id): \(.error)"' "$RUNNER_TEMP/republish.json"
+            failed_total=$((failed_total + $(jq '.failed | length' "$RUNNER_TEMP/republish.json")))
+            cursor=$(jq -r '.next // empty' "$RUNNER_TEMP/republish.json")
+            if [ -z "$cursor" ]; then
+              break
+            fi
+          done
+          if [ -n "$cursor" ]; then
+            echo "Stopped after 200 calls; run again to continue."
+            exit 1
+          fi
+          if [ "$failed_total" -gt 0 ]; then
+            echo "$failed_total site(s) failed to republish."
+            exit 1
+          fi
+          echo "All sites republished."
