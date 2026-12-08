@@ -5,6 +5,8 @@ export const ThemeSchema = z.object({
   fontPair: z.string(),
   radius: z.enum(["none", "sm", "md", "lg"]),
   spacing: z.enum(["compact", "normal", "relaxed"]),
+  /** Style pack id (see @webfy/renderer STYLE_PACKS); unknown ids render like no pack. */
+  pack: z.string().max(40).optional(),
 });
 
 export const SectionSchema = z.object({

@@ -5,6 +5,7 @@ import { fontBytes } from "@webfy/fonts/data";
 import { FONT_PAIRS, fontAssetPath, fontFaceCss, renderPreviewParts, renderSite, renderSiteCss } from "../src/index";
 
 const FONT_RE = /^assets\/fonts\/[a-z0-9-]+\.[0-9a-f]{8}\.woff2$/;
+const themeOf = (fontPair: string) => ({ ...createStarterSite("Acme").theme, fontPair });
 const site = (fontPair: string) => {
   const doc = createStarterSite("Acme");
   doc.theme.fontPair = fontPair as never;
@@ -30,7 +31,7 @@ describe("fontFaceCss", () => {
   const url = (face: (typeof FONT_FACES)[number]) => `/x/${face.file}`;
 
   it("emits only the faces of the pair, with swap and unicode-range", () => {
-    const css = fontFaceCss("classic", url);
+    const css = fontFaceCss(themeOf("classic"), url);
     expect(css.match(/@font-face\{/g)).toHaveLength(4);
     expect(css).toContain('font-family:"Source Serif 4 Variable"');
     expect(css).toContain('font-family:"Inter Variable"');
@@ -41,8 +42,8 @@ describe("fontFaceCss", () => {
   });
 
   it("inter uses two faces and unknown pairs fall back to inter", () => {
-    expect(fontFaceCss("inter", url).match(/@font-face\{/g)).toHaveLength(2);
-    expect(fontFaceCss("nope", url)).toBe(fontFaceCss("inter", url));
+    expect(fontFaceCss(themeOf("inter"), url).match(/@font-face\{/g)).toHaveLength(2);
+    expect(fontFaceCss(themeOf("nope"), url)).toBe(fontFaceCss(themeOf("inter"), url));
   });
 
   it("asset path is hashed", () => {

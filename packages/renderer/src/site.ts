@@ -7,6 +7,7 @@ import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
+import { packOf } from "./packs/index";
 import { themeCss } from "./theme";
 
 export interface RenderedFile {
@@ -38,15 +39,17 @@ export function renderSiteCss(
     for (const type of Object.keys(SECTION_TYPES)) used.add(type);
     usesBackground = true;
   }
+  const pack = packOf(doc.theme);
   const fontUrl = opts.fontUrl ?? ((face: FontFace) => "/" + fontAssetPath(face));
   return [
-    fontFaceCss(doc.theme.fontPair, fontUrl),
+    fontFaceCss(doc.theme, fontUrl),
     themeCss(doc.theme),
     BASE_CSS,
     ...Object.values(SECTION_TYPES)
       .filter((def) => used.has(def.type))
       .map((def) => def.css),
     usesBackground ? STYLE_CSS : "",
+    pack?.css ?? "",
     NOT_FOUND_CSS,
     opts.isDemo ? DEMO_BADGE_CSS : "",
   ]
@@ -103,7 +106,7 @@ export function renderSite(
   }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
-  for (const face of fontFacesFor(doc.theme.fontPair)) {
+  for (const face of fontFacesFor(doc.theme)) {
     files.push({ path: fontAssetPath(face), contentType: "font/woff2", body: opts.fontBytes(face.file) });
   }
   return files;

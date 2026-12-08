@@ -58,7 +58,7 @@ describe("PreviewFrame", () => {
   it("loads the theme's fonts from the editor's bundled font files", () => {
     renderFrame();
     const srcdoc = screen.getByTitle("Site preview").getAttribute("srcdoc") ?? "";
-    const faces = fontFacesFor(site.theme.fontPair);
+    const faces = fontFacesFor(site.theme);
     expect(faces.length).toBeGreaterThan(0);
     for (const face of faces) {
       const url = previewFontUrl(face);

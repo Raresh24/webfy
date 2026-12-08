@@ -161,6 +161,13 @@ describe("renderSiteCss and metadata safety", () => {
     expect(paths).toContain("assets/site.16b098b6.css");
   });
 
+  it("an unknown pack renders like no pack", () => {
+    const a = createStarterSite("Acme");
+    const b = createStarterSite("Acme");
+    b.theme.pack = "does-not-exist";
+    expect(renderSiteCss(b, { isDemo: false })).toBe(renderSiteCss(a, { isDemo: false }));
+  });
+
   it("includes STYLE_CSS only when a section uses a background", () => {
     const doc = createStarterSite("Acme");
     expect(renderSiteCss(doc, { isDemo: false })).not.toContain("wf-bg-");

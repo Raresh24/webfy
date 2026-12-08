@@ -1,0 +1,62 @@
+import type { Theme } from "@webfy/schema";
+import { FORME_STYLES } from "./forme.generated";
+import { packFonts, packTokens, type PackTokens } from "./tokens";
+import { CSS as NEO_BRUTALISM } from "./css/neo-brutalism";
+import { CSS as SWISS_GRID } from "./css/swiss-grid";
+import { CSS as LIQUID_GLASS } from "./css/liquid-glass";
+import { CSS as TERMINAL_TUI } from "./css/terminal-tui";
+import { CSS as ACCESSIBLE_CALM } from "./css/accessible-calm";
+import { CSS as RISOGRAPH_DUOTONE } from "./css/risograph-duotone";
+import { CSS as EDITORIAL_MAGAZINE } from "./css/editorial-magazine";
+
+export type { PackTokens } from "./tokens";
+
+export interface StylePack {
+  id: string;
+  name: string;
+  description: string;
+  tokens: PackTokens;
+  fonts: { heading: string; body: string };
+  css: string;
+  editorial: boolean;
+}
+
+const PACK_CSS: Record<string, string> = {
+  "neo-brutalism": NEO_BRUTALISM,
+  "swiss-grid": SWISS_GRID,
+  "liquid-glass": LIQUID_GLASS,
+  "terminal-tui": TERMINAL_TUI,
+  "accessible-calm": ACCESSIBLE_CALM,
+  "risograph-duotone": RISOGRAPH_DUOTONE,
+  "editorial-magazine": EDITORIAL_MAGAZINE,
+};
+
+const EDITORIAL_PACKS = new Set(["editorial-magazine"]);
+
+function build(): Record<string, StylePack> {
+  const out: Record<string, StylePack> = {};
+  for (const style of Object.values(FORME_STYLES)) {
+    const fonts = packFonts(style);
+    // Throws at module load when a pack font is missing from @webfy/fonts.
+    out[style.id] = {
+      id: style.id,
+      name: style.name,
+      description: style.description,
+      tokens: packTokens(style),
+      fonts,
+      css: PACK_CSS[style.id] ?? "",
+      editorial: EDITORIAL_PACKS.has(style.id),
+    };
+  }
+  return out;
+}
+
+export const STYLE_PACKS: Readonly<Record<string, StylePack>> = build();
+export const STYLE_PACK_IDS: readonly string[] = Object.keys(STYLE_PACKS);
+
+/** The style pack a theme selects; null when `theme.pack` is missing or unknown. */
+export function packOf(theme: Theme): StylePack | null {
+  const id = theme.pack;
+  if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(STYLE_PACKS, id)) return null;
+  return STYLE_PACKS[id] ?? null;
+}
