@@ -50,8 +50,7 @@ bucket_name = "webfy-sites"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "webfy"
-# Placeholder: filled with the real D1 id after the Bootstrap workflow creates the database
-database_id = "PASTE-YOUR-D1-ID-HERE"
+database_id = "2be0443f-8c37-4572-944b-486c8de73824"
 migrations_dir = "migrations"
 
 [env.production.triggers]
