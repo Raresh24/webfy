@@ -1,6 +1,6 @@
 """Screenshots of the showcase sites and side-by-side comparisons with the Forme covers.
 
-Usage: python3 -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas [--crop-top]
+Usage: python3 -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas
 Run render-showcase-cli first (pnpm --filter @webfy/tools showcase -- --out tools/showcase/out).
 """
 import argparse
@@ -55,10 +55,17 @@ def make_media(browser, sites):
     page.close()
 
 
+def goto_ok(page, url):
+    resp = page.goto(url, wait_until="load")
+    if resp is None or resp.status >= 400:
+        status = "no response" if resp is None else resp.status
+        raise RuntimeError(f"GET {url} failed: {status}")
+
+
 def shoot(browser, url, path, width, height, full=True):
     ctx = browser.new_context(viewport={"width": width, "height": height})
     page = ctx.new_page()
-    page.goto(url, wait_until="load")
+    goto_ok(page, url)
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(300)
     page.screenshot(path=str(path), full_page=full)
@@ -70,7 +77,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--forme", required=True)
-    ap.add_argument("--crop-top", action="store_true", help="also write <id>-top.png (1280x800 viewport)")
+    ap.add_argument("--crop-top", action="store_true", help="deprecated no-op: <id>-top.png is always written")
     args = ap.parse_args()
     out = pathlib.Path(args.out).resolve()
     forme = pathlib.Path(args.forme).resolve()
@@ -91,13 +98,12 @@ def main():
                 shoot(browser, f"{base}/", shots / f"{sid}-desktop.png", 1280, 800)
                 shoot(browser, f"{base}/", shots / f"{sid}-mobile.png", 375, 812)
                 shoot(browser, f"{base}/about/", shots / f"{sid}-about-desktop.png", 1280, 800)
-                if args.crop_top:
-                    shoot(browser, f"{base}/", shots / f"{sid}-top.png", 1280, 800, full=False)
+                top = shots / f"{sid}-top.png"
+                shoot(browser, f"{base}/", top, 1280, 800, full=False)
                 cover = forme / "audit" / "test" / sid / "cover.webp"
-                if cover.exists():
-                    top = shots / f"{sid}-top.png"
-                    if not top.exists():
-                        shoot(browser, f"{base}/", top, 1280, 800, full=False)
+                if not cover.exists():
+                    print(f"WARNING: Forme cover missing, no compare image for {sid}: {cover}")
+                else:
                     html = (
                         '<body style="margin:0;display:flex;gap:16px;background:#888;width:2576px">'
                         f'<img src="{cover.as_uri()}" style="width:1280px;height:800px;object-fit:cover">'
@@ -107,7 +113,7 @@ def main():
                     htmlfile = shots / f"_compare-{sid}.html"
                     htmlfile.write_text(html)
                     page = browser.new_page(viewport={"width": 2576, "height": 800})
-                    page.goto(htmlfile.as_uri())
+                    goto_ok(page, htmlfile.as_uri())
                     page.wait_for_timeout(300)
                     page.screenshot(path=str(cmp_path))
                     page.close()
