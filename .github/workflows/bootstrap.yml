@@ -19,9 +19,7 @@ jobs:
   bootstrap:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,16 +30,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: D1 database
         working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          if pnpm exec wrangler d1 list --json | jq -e '.[] | select(.name == "webfy")' > /dev/null; then
+          list=$(pnpm exec wrangler d1 list --json)
+          D1_ID=$(printf '%s' "$list" | jq -r '[.[] | select(.name == "webfy")][0].uuid // empty')
+          if [ -n "$D1_ID" ]; then
             echo "D1 database webfy: exists"
           else
             pnpm exec wrangler d1 create webfy > /dev/null
             echo "D1 database webfy: created"
+            list=$(pnpm exec wrangler d1 list --json)
+            D1_ID=$(printf '%s' "$list" | jq -r '[.[] | select(.name == "webfy")][0].uuid // empty')
           fi
-          D1_ID=$(pnpm exec wrangler d1 list --json | jq -r '.[] | select(.name == "webfy") | .uuid')
-          if [ -z "$D1_ID" ] || [ "$D1_ID" = "null" ]; then
+          if [ -z "$D1_ID" ]; then
             echo "Could not find the id of D1 database webfy"
             exit 1
           fi
@@ -49,16 +53,27 @@ jobs:
           echo "D1_ID=$D1_ID" >> "$GITHUB_ENV"
       - name: R2 bucket
         working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          if pnpm exec wrangler r2 bucket list | grep -qE '^name:[[:space:]]+webfy-sites[[:space:]]*$'; then
-            echo "R2 bucket webfy-sites: exists"
-          else
-            pnpm exec wrangler r2 bucket create webfy-sites > /dev/null
-            echo "R2 bucket webfy-sites: created"
-          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/webfy-sites")
+          case "$status" in
+            200) echo "R2 bucket webfy-sites: exists" ;;
+            404)
+              pnpm exec wrangler r2 bucket create webfy-sites > /dev/null
+              echo "R2 bucket webfy-sites: created"
+              ;;
+            *)
+              echo "R2 bucket check failed: HTTP $status"
+              exit 1
+              ;;
+          esac
       - name: DNS records for the sites domain
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SITES_DOMAIN: ${{ inputs.sites_domain }}
         run: |
           set -euo pipefail
@@ -67,20 +82,36 @@ jobs:
             exit 1
           fi
           API="https://api.cloudflare.com/client/v4"
-          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
-          ZONE=$(curl --fail-with-body -sS "${auth[@]}" "$API/zones?name=$SITES_DOMAIN" | jq -r '.result[0].id // empty')
+          out="$RUNNER_TEMP/cf.json"
+          # cf METHOD URL [curl args...]: body goes to $out; on a non-2xx status print only the API error messages.
+          cf() {
+            local method=$1 url=$2 status
+            shift 2
+            status=$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@" "$url")
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Cloudflare API call failed: $method ${url%%\?*} -> HTTP $status"
+                jq -r '.errors[]?.message' "$out" 2> /dev/null || true
+                exit 1
+                ;;
+            esac
+          }
+          cf GET "$API/zones" -G --data-urlencode "name=$SITES_DOMAIN"
+          ZONE=$(jq -r '.result[0].id // empty' "$out")
           if [ -z "$ZONE" ]; then
             echo "No Cloudflare zone found for $SITES_DOMAIN. Buy or add the domain in Cloudflare first."
             exit 1
           fi
           for fqdn in "*.$SITES_DOMAIN" "$SITES_DOMAIN"; do
-            COUNT=$(curl --fail-with-body -sS -G "${auth[@]}" "$API/zones/$ZONE/dns_records" \
-              --data-urlencode "type=AAAA" --data-urlencode "name=$fqdn" | jq -r '.result | length')
+            cf GET "$API/zones/$ZONE/dns_records" -G --data-urlencode "type=AAAA" --data-urlencode "name=$fqdn"
+            COUNT=$(jq -r '.result | length' "$out")
             if [ "$COUNT" -gt 0 ]; then
               echo "$fqdn: exists"
             else
               BODY=$(jq -n --arg n "$fqdn" '{type:"AAAA",name:$n,content:"100::",proxied:true,comment:"webfy sites worker"}')
-              curl --fail-with-body -sS -X POST "${auth[@]}" "$API/zones/$ZONE/dns_records" --data "$BODY" > /dev/null
+              cf POST "$API/zones/$ZONE/dns_records" --data "$BODY"
               echo "$fqdn: created"
             fi
           done
@@ -92,7 +123,7 @@ jobs:
             echo "D1 database id (not secret): \`$D1_ID\`"
             echo
             echo "Next steps:"
-            echo "1. Put this id into database_id in apps/api/wrangler.toml (env.production)."
+            echo "1. Put this id into database_id (env.production) in both apps/api/wrangler.toml and apps/sites/wrangler.toml."
             echo "2. Fill in the real domains in the three wrangler.toml files."
             echo "3. Merge to main, then run the Deploy to production workflow."
           } >> "$GITHUB_STEP_SUMMARY"

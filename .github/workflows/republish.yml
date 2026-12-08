@@ -14,9 +14,7 @@ jobs:
   republish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,30 +32,60 @@ jobs:
             exit 1
           fi
           cat "$RUNNER_TEMP/check-prod.txt" >> "$GITHUB_ENV"
+      - name: Check required settings
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::Missing or empty repository settings: secrets.ADMIN_TOKEN"
+            exit 1
+          fi
       - name: Republish sites
         env:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
           set -euo pipefail
+          out="$RUNNER_TEMP/republish.json"
           cursor=""
           failed_total=0
+          skipped_ids=""
           for call in $(seq 1 200); do
             if [ -n "$cursor" ]; then
               body=$(jq -n --arg c "$cursor" '{limit:5,cursor:$c}')
             else
               body='{"limit":5}'
             fi
-            curl --fail-with-body -sS -X POST "$API_URL/admin/republish" \
-              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-              --data "$body" > "$RUNNER_TEMP/republish.json"
-            echo "page $call: republished=$(jq '.republished' "$RUNNER_TEMP/republish.json") failed=$(jq '.failed | length' "$RUNNER_TEMP/republish.json") skipped=$(jq '.skipped | length' "$RUNNER_TEMP/republish.json")"
-            jq -r '.failed[] | "  failed site \(.id): \(.error)"' "$RUNNER_TEMP/republish.json"
-            failed_total=$((failed_total + $(jq '.failed | length' "$RUNNER_TEMP/republish.json")))
-            cursor=$(jq -r '.next // empty' "$RUNNER_TEMP/republish.json")
+            status=$(curl -sS --max-time 120 -o "$out" -w '%{http_code}' -X POST "$API_URL/admin/republish" \
+              -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "$body")
+            case "$status" in
+              2??) ;;
+              *)
+                echo "Republish call $call failed: HTTP $status"
+                jq -r '.error // empty' "$out" 2> /dev/null || true
+                exit 1
+                ;;
+            esac
+            if ! jq -e '(.republished|type=="number") and (.failed|type=="array") and (.skipped|type=="array")' "$out" > /dev/null; then
+              echo "Republish call $call returned an unexpected response shape."
+              exit 1
+            fi
+            read -r republished failed skipped < <(jq -r '[.republished, (.failed|length), (.skipped|length)] | @tsv' "$out")
+            echo "page $call: republished=$republished failed=$failed skipped=$skipped"
+            jq -r '.failed[] | "  failed site \(.id): \(.error)"' "$out"
+            failed_total=$((failed_total + failed))
+            page_skipped=$(jq -r '.skipped | join(",")' "$out")
+            if [ -n "$page_skipped" ]; then
+              skipped_ids="${skipped_ids:+$skipped_ids,}$page_skipped"
+            fi
+            cursor=$(jq -r '.next // empty' "$out")
             if [ -z "$cursor" ]; then
               break
             fi
           done
+          if [ -n "$skipped_ids" ]; then
+            echo "::warning::Skipped sites: $skipped_ids"
+          fi
           if [ -n "$cursor" ]; then
             echo "Stopped after 200 calls; run again to continue."
             exit 1
