@@ -1,7 +1,12 @@
 // Regenerates src/faces.generated.ts and src/data.generated.ts from files/.
 // Run after replacing a font file: `node packages/fonts/scripts/generate.mjs`.
-// The files are the `*-wght-normal.woff2` subsets of @fontsource-variable/{inter,source-serif-4,jetbrains-mono} 5.x;
-// weights and unicode ranges are copied from those packages' wght.css.
+// The files are the latin and latin-ext woff2 subsets of these npm packages (fetched with `npm pack`, versions below);
+// weights and unicode ranges are copied from each package's CSS (wght.css for variable fonts, <weight>.css for static ones).
+//   @fontsource-variable/{inter,source-serif-4,jetbrains-mono} 5.x (`*-wght-normal.woff2`)
+//   @fontsource-variable/space-grotesk@5.3.1, archivo@5.3.1, sora@5.3.1, dm-sans@5.3.1, playfair-display@5.3.1
+//   @fontsource/space-mono@5.3.1 (400, 700), vt323@5.3.1 (400), ibm-plex-mono@5.3.2 (400, 700),
+//   @fontsource/atkinson-hyperlegible@5.3.1 (400, 700), archivo-black@5.3.1 (400), courier-prime@5.3.1 (400, 700)
+// Static files are named `<slug>-latin-<weight>.woff2` / `<slug>-latin-ext-<weight>.woff2`; each package's LICENSE is `files/OFL-<slug>.txt`.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -10,13 +15,33 @@ const LATIN =
 const latinExt = (currencyEnd) =>
   `U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-${currencyEnd},U+2113,U+2C60-2C7F,U+A720-A7FF`;
 
+// Both subsets of a variable family (one file pair, weight is a range).
+const variable = (family, slug, weight, extEnd = "20C0") => [
+  { family, file: `${slug}-latin.woff2`, weight, unicodeRange: LATIN },
+  { family, file: `${slug}-latin-ext.woff2`, weight, unicodeRange: latinExt(extEnd) },
+];
+// Both subsets of a static family, one file pair per weight.
+const fixed = (family, slug, weights, extEnd = "20C0") =>
+  weights.flatMap((w) => [
+    { family, file: `${slug}-latin-${w}.woff2`, weight: w, unicodeRange: LATIN },
+    { family, file: `${slug}-latin-ext-${w}.woff2`, weight: w, unicodeRange: latinExt(extEnd) },
+  ]);
+
 const FACES = [
-  { family: "Inter Variable", file: "inter-latin.woff2", weight: "100 900", unicodeRange: LATIN },
-  { family: "Inter Variable", file: "inter-latin-ext.woff2", weight: "100 900", unicodeRange: latinExt("20C0") },
-  { family: "Source Serif 4 Variable", file: "source-serif-4-latin.woff2", weight: "200 900", unicodeRange: LATIN },
-  { family: "Source Serif 4 Variable", file: "source-serif-4-latin-ext.woff2", weight: "200 900", unicodeRange: latinExt("20C4") },
-  { family: "JetBrains Mono Variable", file: "jetbrains-mono-latin.woff2", weight: "100 800", unicodeRange: LATIN },
-  { family: "JetBrains Mono Variable", file: "jetbrains-mono-latin-ext.woff2", weight: "100 800", unicodeRange: latinExt("20C0") },
+  ...variable("Inter Variable", "inter", "100 900"),
+  ...variable("Source Serif 4 Variable", "source-serif-4", "200 900", "20C4"),
+  ...variable("JetBrains Mono Variable", "jetbrains-mono", "100 800"),
+  ...variable("Space Grotesk Variable", "space-grotesk", "300 700"),
+  ...variable("Archivo Variable", "archivo", "100 900"),
+  ...variable("Sora Variable", "sora", "100 800"),
+  ...variable("DM Sans Variable", "dm-sans", "100 1000"),
+  ...variable("Playfair Display Variable", "playfair-display", "400 900"),
+  ...fixed("Space Mono", "space-mono", ["400", "700"]),
+  ...fixed("VT323", "vt323", ["400"]),
+  ...fixed("IBM Plex Mono", "ibm-plex-mono", ["400", "700"], "20C4"),
+  ...fixed("Atkinson Hyperlegible", "atkinson-hyperlegible", ["400", "700"]),
+  ...fixed("Archivo Black", "archivo-black", ["400"]),
+  ...fixed("Courier Prime", "courier-prime", ["400", "700"]),
 ];
 
 const root = new URL("../", import.meta.url);
