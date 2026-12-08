@@ -32,6 +32,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          # Prints only shapes and Cloudflare's own messages, never the values.
+          echo "Token length: ${#CLOUDFLARE_API_TOKEN}"
+          if [[ "$CLOUDFLARE_API_TOKEN" =~ ^[A-Za-z0-9_-]+$ ]]; then echo "Token characters: ok"; else echo "Token characters: NOT ok (spaces, newline or other characters)"; fi
+          if [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then echo "Account ID shape: ok"; else echo "Account ID shape: NOT ok (expected 32 letters/digits; length ${#CLOUDFLARE_ACCOUNT_ID})"; fi
+          for kind in "accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" "user/tokens/verify"; do
+            code=$(curl -sS -o "$RUNNER_TEMP/verify.json" -w '%{http_code}' --max-time 60 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/$kind" || echo 000)
+            echo "${kind%%/*} verify: HTTP $code, status $(jq -r '.result.status // "none"' "$RUNNER_TEMP/verify.json" 2>/dev/null), messages: $(jq -r '[.errors[]?.message] | join("; ")' "$RUNNER_TEMP/verify.json" 2>/dev/null)"
+          done
+          rm -f "$RUNNER_TEMP/verify.json"
       - name: D1 database
         working-directory: apps/api
         env:
