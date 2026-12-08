@@ -62,12 +62,15 @@ async function user(demo: boolean): Promise<string> {
     vi.spyOn(globalThis, "fetch").mockImplementation(
       async () => new Response(JSON.stringify({ success: true }), { status: 200 }),
     );
-    res = await call("/auth/demo", {
-      method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": `10.9.0.${++n}` },
-      body: JSON.stringify({ turnstileToken: "tok" }),
-    });
-    vi.restoreAllMocks();
+    try {
+      res = await call("/auth/demo", {
+        method: "POST",
+        headers: { "content-type": "application/json", "CF-Connecting-IP": `10.9.0.${++n}` },
+        body: JSON.stringify({ turnstileToken: "tok" }),
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
   } else {
     const inv = await adminPost("/admin/invites", "test-admin", {});
     const code = ((await inv.json()) as { codes: string[] }).codes[0]!;
@@ -92,7 +95,7 @@ async function site(cookie: string, slug: string, publish: boolean): Promise<str
 const activeDeploy = async (id: string) =>
   (await env.DB.prepare("SELECT active_deploy_id AS a FROM sites WHERE id = ?").bind(id).first<{ a: string | null }>())!.a;
 
-type Republish = { republished: number; failed: { id: string; error: string }[]; next: string | null };
+type Republish = { republished: number; failed: { id: string; error: string }[]; skipped: string[]; next: string | null };
 
 describe("POST /admin/republish", () => {
   it("requires the admin token", async () => {
@@ -116,9 +119,9 @@ describe("POST /admin/republish", () => {
     for (const id of [...a, demoId, draftId]) before.set(id, await activeDeploy(id));
 
     const r1 = (await (await adminPost("/admin/republish", "test-admin", { limit: 2 })).json()) as Republish;
-    expect(r1).toEqual({ republished: 2, failed: [], next: a[1] });
+    expect(r1).toEqual({ republished: 2, failed: [], skipped: [], next: a[1] });
     const r2 = (await (await adminPost("/admin/republish", "test-admin", { cursor: r1.next, limit: 2 })).json()) as Republish;
-    expect(r2).toEqual({ republished: 1, failed: [], next: null });
+    expect(r2).toEqual({ republished: 1, failed: [], skipped: [], next: null });
 
     for (const id of a) {
       const now = await activeDeploy(id);
@@ -134,7 +137,7 @@ describe("POST /admin/republish", () => {
     const real = await user(false);
     const bad = await site(real, "rep-bad", true);
     const good = await site(real, "rep-good", true);
-    await env.DB.prepare("UPDATE sites SET document = '{}' WHERE id = ?").bind(bad).run();
+    await env.DB.prepare("UPDATE deploys SET document = '{}' WHERE id = (SELECT active_deploy_id FROM sites WHERE id = ?)").bind(bad).run();
     const goodBefore = await activeDeploy(good);
     const badBefore = await activeDeploy(bad);
     const r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
@@ -143,5 +146,72 @@ describe("POST /admin/republish", () => {
     expect(r.next).toBeNull();
     expect(await activeDeploy(good)).not.toBe(goodBefore);
     expect(await activeDeploy(bad)).toBe(badBefore);
+  });
+
+  it("stores the rendered document on the deploy row when publishing", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const id = await site(real, "rep-store", true);
+    const row = await env.DB.prepare(
+      "SELECT d.document AS d, s.document AS s FROM sites s JOIN deploys d ON d.id = s.active_deploy_id WHERE s.id = ?",
+    )
+      .bind(id)
+      .first<{ d: string; s: string }>();
+    expect(row!.d).toBe(row!.s);
+  });
+
+  it("republishes the published snapshot, not the later draft", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const id = await site(real, "rep-snap", true);
+    const snap = (await env.DB.prepare("SELECT document AS s FROM sites WHERE id = ?").bind(id).first<{ s: string }>())!.s;
+    const oldDeploy = (await activeDeploy(id))!;
+    const draft = snap.replace(/"title"\s*:\s*"[^"]*"/, '"title":"DRAFTONLYTEXT"');
+    // Fall back to appending visible text if the document has no title field.
+    const edited = draft === snap ? snap.replace(/"text":"([^"]*)"/, '"text":"DRAFTONLYTEXT"') : draft;
+    expect(edited).not.toBe(snap);
+    await env.DB.prepare("UPDATE sites SET document = ? WHERE id = ?").bind(edited, id).run();
+
+    const r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
+    expect(r.republished).toBe(1);
+    const now = (await activeDeploy(id))!;
+    expect(now).not.toBe(oldDeploy);
+    const html = await (await env.SITES.get(`sites/${id}/deploys/${now}/index.html`))!.text();
+    expect(html).not.toContain("DRAFTONLYTEXT");
+    const row = await env.DB.prepare("SELECT document AS d FROM deploys WHERE id = ?").bind(now).first<{ d: string }>();
+    expect(row!.d).toBe(snap);
+    // The draft itself is untouched.
+    const draftNow = await env.DB.prepare("SELECT document AS d FROM sites WHERE id = ?").bind(id).first<{ d: string }>();
+    expect(draftNow!.d).toBe(edited);
+  });
+
+  it("skips sites whose active deploy has no snapshot", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const id = await site(real, "rep-legacy", true);
+    const before = await activeDeploy(id);
+    await env.DB.prepare("UPDATE deploys SET document = NULL WHERE id = ?").bind(before).run();
+    const r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
+    expect(r).toEqual({ republished: 0, failed: [], skipped: [id], next: null });
+    expect(await activeDeploy(id)).toBe(before);
+  });
+
+  it("republishes the older snapshot after a restore", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const id = await site(real, "rep-restore", true);
+    const first = (await activeDeploy(id))!;
+    const firstDoc = (await env.DB.prepare("SELECT document AS d FROM deploys WHERE id = ?").bind(first).first<{ d: string }>())!.d;
+    const changed = firstDoc.replace(/"text":"([^"]*)"/, '"text":"SECONDVERSION"');
+    expect(changed).not.toBe(firstDoc);
+    await env.DB.prepare("UPDATE sites SET document = ? WHERE id = ?").bind(changed, id).run();
+    const headers = { cookie: real, "content-type": "application/json" };
+    expect((await call(`/sites/${id}/publish`, { method: "POST", headers })).status).toBe(201);
+    // Activate the older deploy directly (what restore does).
+    await env.DB.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(first, id).run();
+    await adminPost("/admin/republish", "test-admin", {});
+    const now = (await activeDeploy(id))!;
+    const row = await env.DB.prepare("SELECT document AS d FROM deploys WHERE id = ?").bind(now).first<{ d: string }>();
+    expect(row!.d).toBe(firstDoc);
   });
 });

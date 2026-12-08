@@ -59,7 +59,7 @@ Nothing is printed. That is normal. The admin password for local use is `dev-adm
 ```
 pnpm --filter api exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state
 ```
-The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 4 migration(s). Ok to proceed?" (when you are upgrading from an earlier version, it applies only the new ones, so the number is smaller). Type `y` and press Enter. You should see a table with the migration files and a green check mark.
+The `--persist-to` part makes the API and the sites server (which shows your published sites) share one local database and file store. Always include it. It asks "About to apply 5 migration(s). Ok to proceed?" (when you are upgrading from an earlier version, it applies only the new ones, so the number is smaller). Type `y` and press Enter. You should see a table with the migration files and a green check mark.
 
 ### 6. Start everything
 
@@ -304,6 +304,18 @@ Sites you published earlier keep working as they are. To give them the new SEO t
 **Local.** Apply the new migration (Part 1, step 5). It applies only `0004_forms_sessions.sql`, so the prompt says 1 migration. Your accounts and sites stay, but you sign in once more. Then run `pnpm dev`.
 
 No new secrets, buckets or settings are needed.
+
+## Upgrading from Plan 5
+
+Plan 6 adds one migration, `0005_deploy_document.sql`. It adds a column to the `deploys` table that stores the exact content each publish was built from. Run it **before** deploying the API, in the same order as in the sections above:
+
+```
+pnpm --filter api exec wrangler d1 migrations apply DB --remote --env production
+```
+
+It asks "About to apply 1 migration(s). Ok to proceed?". Type `y`. Then deploy the API and the other parts as usual. Locally, apply it with the Part 1, step 5 command.
+
+Sites published before this migration have no stored content, so a bulk republish skips them (they are listed under `skipped`) until their owner publishes them once more.
 
 ---
 

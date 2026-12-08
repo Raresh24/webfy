@@ -52,27 +52,38 @@ admin.post("/invites", requireAdmin, async (c) => {
   return c.json({ codes }, 201);
 });
 
-/** Re-render every published non-demo site, one page at a time; the caller loops on `next`. */
+/**
+ * Re-render every published non-demo site from its active deploy's stored snapshot (never the
+ * draft), one page at a time; the caller loops on `next`. Sites published before migration 0005
+ * have no snapshot and are listed in `skipped`.
+ */
 admin.post("/republish", requireAdmin, async (c) => {
   const { cursor, limit } = republishSchema.parse(await c.req.json().catch(() => ({})));
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.slug, s.document FROM sites s JOIN users u ON u.id = s.owner_id
-       WHERE u.is_demo = 0 AND s.active_deploy_id IS NOT NULL AND s.id > ?
+    `SELECT s.id, s.slug, d.document FROM sites s
+       JOIN users u ON u.id = s.owner_id
+       JOIN deploys d ON d.id = s.active_deploy_id
+       WHERE u.is_demo = 0 AND s.id > ?
        ORDER BY s.id LIMIT ?`,
   )
     .bind(cursor ?? "", limit)
-    .all<{ id: string; slug: string; document: string }>();
+    .all<{ id: string; slug: string; document: string | null }>();
   let republished = 0;
   const failed: { id: string; error: string }[] = [];
-  for (const site of results) {
+  const skipped: string[] = [];
+  for (const row of results) {
+    if (row.document === null) {
+      skipped.push(row.id);
+      continue;
+    }
     try {
-      await publishSite(c.env, site, { isDemo: false });
+      await publishSite(c.env, { id: row.id, slug: row.slug, document: row.document }, { isDemo: false });
       republished++;
     } catch (e) {
-      failed.push({ id: site.id, error: e instanceof HttpError ? e.code : "publish_failed" });
-      if (!(e instanceof HttpError)) console.error("republish failed", site.id, e);
+      failed.push({ id: row.id, error: e instanceof HttpError ? e.code : "publish_failed" });
+      if (!(e instanceof HttpError)) console.error("republish failed", row.id, e);
     }
   }
   const next = results.length === limit ? results[results.length - 1]!.id : null;
-  return c.json({ republished, failed, next });
+  return c.json({ republished, failed, skipped, next });
 });

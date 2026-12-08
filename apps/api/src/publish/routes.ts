@@ -106,8 +106,9 @@ export async function publishSite(
   try {
     await db.batch([
       db
-        .prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes) VALUES (?, ?, ?, ?, ?)")
-        .bind(deployId, site.id, createdAt, files.length, bytes),
+        .prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes, document) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(deployId, site.id, createdAt, files.length, bytes, site.document),
+      // Callers of publishSite must have checked that they may publish this site.
       db.prepare("UPDATE sites SET active_deploy_id = ? WHERE id = ?").bind(deployId, site.id),
       ...(opts.logUserId
         ? [db.prepare("INSERT INTO publish_log (user_id, at) VALUES (?, ?)").bind(opts.logUserId, now)]
