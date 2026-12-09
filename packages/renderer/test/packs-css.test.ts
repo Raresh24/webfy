@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
@@ -42,6 +42,10 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
     const radii = [...css.matchAll(/border-radius\s*:\s*([^;}]+)/g)].map((m) => m[1]!.trim());
     expect(radii.length).toBeGreaterThan(0);
     for (const r of radii) expect(r, "border-radius").toBe("0");
+  },
+  "accessible-calm": (css) => {
+    expect(css).toMatch(/\.wf-btn[^{}]*\{[^}]*min-height:3rem/);
+    expect(css).toContain("text-decoration:underline");
   },
 };
 
