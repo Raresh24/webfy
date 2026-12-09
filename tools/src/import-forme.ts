@@ -6,6 +6,13 @@ export const PILOT_IDS = [
   "accessible-calm",
   "risograph-duotone",
   "editorial-magazine",
+  "soft-neumorphism",
+  "claymorphism",
+  "memphis-pop",
+  "dopamine-playful",
+  "comic-halftone",
+  "paper-collage",
+  "botanical-earth",
 ] as const;
 
 export type FormeFallback = "sans" | "serif" | "mono" | "display";

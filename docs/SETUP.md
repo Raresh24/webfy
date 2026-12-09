@@ -377,7 +377,7 @@ The style packs take their design tokens from the [Forme](https://github.com/Rar
 
 1. Clone it: `git clone --depth 1 https://github.com/Raresh24/forme-atlas /tmp/forme-atlas`.
 2. Regenerate the tokens: `pnpm --filter @webfy/tools import-forme -- --forme /tmp/forme-atlas`. This rewrites `packages/renderer/src/packs/forme.generated.ts` and records the commit.
-3. Render the showcase (a site that uses every section and variant, once per pack): `pnpm --filter @webfy/tools showcase -- --out tools/showcase/out`.
+3. Render the showcase (a site that uses every section and variant, once per pack): `pnpm --filter @webfy/tools showcase -- --out tools/showcase/out`. To render and shoot a single pack, add `--only <id>` (repeatable, or a comma list; `classic` is also an id) to both the showcase command and the `shoot.py` command in step 4.
 4. Take the screenshots. One time, make a Python venv with Playwright 1.63.0 and its browser: `python3 -m venv ~/pwvenv && ~/pwvenv/bin/pip install playwright==1.63.0 && ~/pwvenv/bin/playwright install chromium`. Then run `~/pwvenv/bin/python -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas`. Put `PLAYWRIGHT_BROWSERS_PATH=<folder>` in front only when the browsers live somewhere other than Playwright's default folder (for example `/opt/pw-browsers` on a shared machine). The `compare-<id>.png` files put the Forme cover next to the Webfy page; `<id>-404.png` and `<id>-sent.png` show the not-found and form-sent pages.
 5. Review the diff and the screenshots by eye (there is no pixel test), copy the shots you want into `docs/images/styles/`, run `pnpm test && pnpm typecheck`, and open a pull request.
 

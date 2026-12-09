@@ -6,6 +6,11 @@ import { fontBytes } from "../src/data";
 
 const read = (file: string) => new Uint8Array(readFileSync(new URL(`../files/${file}`, import.meta.url)));
 
+// Families whose package ships no latin-ext subset.
+const LATIN_ONLY = new Set(["Bowlby One", "Comic Neue", "Permanent Marker"]);
+// Families licensed under Apache-2.0 instead of the SIL OFL (licence file is APACHE-<slug>.txt).
+const APACHE = new Set(["permanent-marker", "special-elite"]);
+
 describe("@webfy/fonts", () => {
   it("has latin and latin-ext for every family and weight", () => {
     const groups = new Map<string, string[]>();
@@ -15,16 +20,21 @@ describe("@webfy/fonts", () => {
       expect(face.unicodeRange).toMatch(/^U\+0/);
       expect(face.weight).toMatch(/^(\d{3}|\d{3} \d{3,4})$/);
     }
-    expect(groups.size).toBeGreaterThanOrEqual(14);
-    for (const [key, subsets] of groups) expect([key, subsets.sort()]).toEqual([key, ["latin", "latin-ext"]]);
+    expect(groups.size).toBeGreaterThanOrEqual(26);
+    for (const [key, subsets] of groups) {
+      const latinOnly = LATIN_ONLY.has(key.split("|")[0] as string);
+      expect([key, subsets.sort()]).toEqual([key, latinOnly ? ["latin"] : ["latin", "latin-ext"]]);
+    }
   });
 
   it("ships a licence file for every family", () => {
     const slugs = new Set(FONT_FACES.map((f) => f.file.replace(/-latin(-ext)?(-\d+)?\.woff2$/, "")));
-    expect(slugs.size).toBe(14);
+    expect(slugs.size).toBe(26);
     for (const slug of slugs) {
-      const licence = readFileSync(new URL(`../files/OFL-${slug}.txt`, import.meta.url), "utf8");
-      expect(licence).toContain("SIL Open Font License");
+      const apache = APACHE.has(slug);
+      const file = apache ? `APACHE-${slug}.txt` : `OFL-${slug}.txt`;
+      const licence = readFileSync(new URL(`../files/${file}`, import.meta.url), "utf8");
+      expect(licence).toContain(apache ? "Apache License" : "SIL Open Font License");
     }
   });
 
@@ -45,6 +55,18 @@ describe("@webfy/fonts", () => {
       "Archivo Black",
       "Courier Prime",
       "Playfair Display Variable",
+      "Urbanist Variable",
+      "Fredoka Variable",
+      "Nunito Variable",
+      "Bowlby One",
+      "Work Sans Variable",
+      "Lilita One",
+      "Baloo 2 Variable",
+      "Bangers",
+      "Comic Neue",
+      "Permanent Marker",
+      "Special Elite",
+      "Young Serif",
     ]) {
       expect(families, name).toContain(name);
     }

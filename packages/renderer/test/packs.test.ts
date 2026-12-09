@@ -52,8 +52,11 @@ function accentSoftBand(id: string): { vars: Record<string, string>; surface: st
 }
 
 describe("style pack ids", () => {
-  it("are exactly the seven packs", () => {
-    expect(STYLE_PACK_IDS).toEqual(["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine"]);
+  it("are exactly the fourteen packs", () => {
+    expect(STYLE_PACK_IDS).toEqual([
+      "neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine",
+      "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth",
+    ]);
   });
 });
 

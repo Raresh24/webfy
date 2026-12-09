@@ -8,6 +8,13 @@ import { CSS as TERMINAL_TUI } from "./css/terminal-tui";
 import { CSS as ACCESSIBLE_CALM } from "./css/accessible-calm";
 import { CSS as RISOGRAPH_DUOTONE } from "./css/risograph-duotone";
 import { CSS as EDITORIAL_MAGAZINE } from "./css/editorial-magazine";
+import { CSS as SOFT_NEUMORPHISM } from "./css/soft-neumorphism";
+import { CSS as CLAYMORPHISM } from "./css/claymorphism";
+import { CSS as MEMPHIS_POP } from "./css/memphis-pop";
+import { CSS as DOPAMINE_PLAYFUL } from "./css/dopamine-playful";
+import { CSS as COMIC_HALFTONE } from "./css/comic-halftone";
+import { CSS as PAPER_COLLAGE } from "./css/paper-collage";
+import { CSS as BOTANICAL_EARTH } from "./css/botanical-earth";
 
 export type { PackTokens } from "./tokens";
 
@@ -29,6 +36,13 @@ const PACK_CSS: Record<string, string> = {
   "accessible-calm": ACCESSIBLE_CALM,
   "risograph-duotone": RISOGRAPH_DUOTONE,
   "editorial-magazine": EDITORIAL_MAGAZINE,
+  "soft-neumorphism": SOFT_NEUMORPHISM,
+  "claymorphism": CLAYMORPHISM,
+  "memphis-pop": MEMPHIS_POP,
+  "dopamine-playful": DOPAMINE_PLAYFUL,
+  "comic-halftone": COMIC_HALFTONE,
+  "paper-collage": PAPER_COLLAGE,
+  "botanical-earth": BOTANICAL_EARTH,
 };
 
 const EDITORIAL_PACKS = new Set(["editorial-magazine"]);

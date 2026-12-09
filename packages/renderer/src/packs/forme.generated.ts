@@ -244,5 +244,235 @@ export const FORME_STYLES: Readonly<Record<string, FormeStyle>> = {
       "base": 18,
       "ratio": 1.414
     }
+  },
+  "soft-neumorphism": {
+    "id": "soft-neumorphism",
+    "name": "Soft Neumorphism",
+    "description": "Elements that look moulded from the same surface: raised or pressed into it. Smart-home dials and round controls are its natural ground.",
+    "pal": [
+      "#E4E9F1",
+      "#E4E9F1",
+      "#2D3748",
+      "#3B5BDB",
+      "#C2410C",
+      "#4C5B70"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Urbanist",
+      "displayWeight": 700,
+      "body": "Urbanist",
+      "bodyWeight": 500,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "20px",
+      "border": "1px solid transparent",
+      "shadow": "8px 8px 16px #C2C9D6, -8px -8px 16px #FFFFFF",
+      "dur": "200ms",
+      "ease": "ease-in-out",
+      "base": 16,
+      "ratio": 1.25
+    }
+  },
+  "claymorphism": {
+    "id": "claymorphism",
+    "name": "Claymorphism",
+    "description": "Inflated, plasticine-like forms with inner light and soft shadows. The interface looks ready to be poked by a finger.",
+    "pal": [
+      "#FDE7E1",
+      "#FFF3EE",
+      "#3A2A35",
+      "#FF7A59",
+      "#7A8CFF",
+      "#7B6470"
+    ],
+    "extra": [
+      "#9AE6B4"
+    ],
+    "font": {
+      "display": "Fredoka",
+      "displayWeight": 600,
+      "body": "Nunito",
+      "bodyWeight": 500,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "32px",
+      "border": "none",
+      "shadow": "12px 12px 24px rgba(160,90,80,.28), -8px -8px 18px rgba(255,255,255,.85), inset -6px -6px 12px rgba(160,90,80,.18), inset 6px 6px 12px rgba(255,255,255,.9)",
+      "dur": "220ms",
+      "ease": "cubic-bezier(.3,1.6,.5,1)",
+      "base": 17,
+      "ratio": 1.25
+    }
+  },
+  "memphis-pop": {
+    "id": "memphis-pop",
+    "name": "Memphis Pop",
+    "description": "Geometric shapes, playful patterns and colliding colours. Nothing is aligned too seriously.",
+    "pal": [
+      "#FFD9E7",
+      "#FFFFFF",
+      "#1B1B3A",
+      "#E8294B",
+      "#00B8A9",
+      "#52527A"
+    ],
+    "extra": [
+      "#FFD23F",
+      "#7B4BFF"
+    ],
+    "font": {
+      "display": "Bowlby One",
+      "displayWeight": 400,
+      "body": "Work Sans",
+      "bodyWeight": 500,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "3px solid #1B1B3A",
+      "shadow": "8px 8px 0 #FFD23F",
+      "dur": "220ms",
+      "ease": "cubic-bezier(.3,1.5,.5,1)",
+      "base": 17,
+      "ratio": 1.414
+    }
+  },
+  "dopamine-playful": {
+    "id": "dopamine-playful",
+    "name": "Dopamine Playful",
+    "description": "Bright colour, round shapes, rewards and mascots. Every small action produces a small smile.",
+    "pal": [
+      "#FFEE9E",
+      "#FFFFFF",
+      "#2B1B4D",
+      "#FF3D8B",
+      "#2D9CFF",
+      "#5B4C80"
+    ],
+    "extra": [
+      "#FFC400",
+      "#7ED957"
+    ],
+    "font": {
+      "display": "Lilita One",
+      "displayWeight": 400,
+      "body": "Baloo 2",
+      "bodyWeight": 500,
+      "displayFallback": "display",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "24px",
+      "border": "3px solid #2B1B4D",
+      "shadow": "0 6px 0 #2B1B4D",
+      "dur": "260ms",
+      "ease": "cubic-bezier(.3,1.7,.5,1)",
+      "base": 18,
+      "ratio": 1.25
+    }
+  },
+  "comic-halftone": {
+    "id": "comic-halftone",
+    "name": "Comic Halftone",
+    "description": "Comic panels, halftone dots, onomatopoeia and speech bubbles. The story is read frame by frame.",
+    "pal": [
+      "#FFF3C4",
+      "#FFFFFF",
+      "#14141E",
+      "#E71D36",
+      "#2EC4B6",
+      "#4A4A5E"
+    ],
+    "extra": [
+      "#FFD400",
+      "#2D6BFF"
+    ],
+    "font": {
+      "display": "Bangers",
+      "displayWeight": 400,
+      "body": "Comic Neue",
+      "bodyWeight": 700,
+      "displayFallback": "display",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "4px solid #14141E",
+      "shadow": "6px 6px 0 #14141E",
+      "dur": "180ms",
+      "ease": "cubic-bezier(.3,1.5,.5,1)",
+      "base": 18,
+      "ratio": 1.333
+    }
+  },
+  "paper-collage": {
+    "id": "paper-collage",
+    "name": "Paper Collage",
+    "description": "Scraps of paper, tape, torn photographs and handwritten notes. It looks made with scissors and glue.",
+    "pal": [
+      "#E8DFCF",
+      "#FBF8F1",
+      "#231F1A",
+      "#E63946",
+      "#2A6F97",
+      "#5E5547"
+    ],
+    "extra": [
+      "#F2C94C"
+    ],
+    "font": {
+      "display": "Permanent Marker",
+      "displayWeight": 400,
+      "body": "Special Elite",
+      "bodyWeight": 400,
+      "displayFallback": "display",
+      "bodyFallback": "serif"
+    },
+    "dna": {
+      "radius": "2px",
+      "border": "1px solid rgba(35,31,26,.25)",
+      "shadow": "2px 4px 10px rgba(35,31,26,.28)",
+      "dur": "260ms",
+      "ease": "cubic-bezier(.3,1.3,.5,1)",
+      "base": 17,
+      "ratio": 1.333
+    }
+  },
+  "botanical-earth": {
+    "id": "botanical-earth",
+    "name": "Botanical Earth",
+    "description": "Warm earth tones, plant illustrations and natural textures. The look of a beautifully arranged herbarium.",
+    "pal": [
+      "#DDE5CF",
+      "#F4F5E8",
+      "#26291C",
+      "#3F5E2C",
+      "#B5532E",
+      "#59614A"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Young Serif",
+      "displayWeight": 400,
+      "body": "Work Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "14px",
+      "border": "1px solid rgba(43,42,30,.2)",
+      "shadow": "0 6px 18px rgba(79,111,58,.15)",
+      "dur": "320ms",
+      "ease": "cubic-bezier(.3,.7,.2,1)",
+      "base": 17,
+      "ratio": 1.25
+    }
   }
 };

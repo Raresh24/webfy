@@ -6,6 +6,10 @@
 //   @fontsource-variable/space-grotesk@5.3.1, archivo@5.3.1, sora@5.3.1, dm-sans@5.3.1, playfair-display@5.3.1
 //   @fontsource/space-mono@5.3.1 (400, 700), vt323@5.3.1 (400), ibm-plex-mono@5.3.2 (400, 700),
 //   @fontsource/atkinson-hyperlegible@5.3.1 (400, 700), archivo-black@5.3.1 (400), courier-prime@5.3.1 (400, 700)
+//   Wave A (Plan 8): @fontsource-variable/{urbanist,fredoka,nunito,work-sans,baloo-2}@5.3.1 (`*-wght-normal.woff2`),
+//   @fontsource/{bowlby-one,lilita-one,bangers,permanent-marker,special-elite,young-serif}@5.3.1 (400), comic-neue@5.3.1 (400, 700)
+//   Latin only (no latin-ext file in the package): Bowlby One, Comic Neue, Permanent Marker.
+//   Permanent Marker and Special Elite are Apache-2.0: their licence is `files/APACHE-<slug>.txt`.
 // Static files are named `<slug>-latin-<weight>.woff2` / `<slug>-latin-ext-<weight>.woff2`; each package's LICENSE is `files/OFL-<slug>.txt`.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -26,6 +30,9 @@ const fixed = (family, slug, weights, extEnd = "20C0") =>
     { family, file: `${slug}-latin-${w}.woff2`, weight: w, unicodeRange: LATIN },
     { family, file: `${slug}-latin-ext-${w}.woff2`, weight: w, unicodeRange: latinExt(extEnd) },
   ]);
+// Static family whose package has no latin-ext subset.
+const latinOnly = (family, slug, weights) =>
+  weights.map((w) => ({ family, file: `${slug}-latin-${w}.woff2`, weight: w, unicodeRange: LATIN }));
 
 const FACES = [
   ...variable("Inter Variable", "inter", "100 900"),
@@ -42,6 +49,18 @@ const FACES = [
   ...fixed("Atkinson Hyperlegible", "atkinson-hyperlegible", ["400", "700"]),
   ...fixed("Archivo Black", "archivo-black", ["400"]),
   ...fixed("Courier Prime", "courier-prime", ["400", "700"]),
+  ...variable("Urbanist Variable", "urbanist", "100 900"),
+  ...variable("Fredoka Variable", "fredoka", "300 700"),
+  ...variable("Nunito Variable", "nunito", "200 1000"),
+  ...latinOnly("Bowlby One", "bowlby-one", ["400"]),
+  ...variable("Work Sans Variable", "work-sans", "100 900"),
+  ...fixed("Lilita One", "lilita-one", ["400"]),
+  ...variable("Baloo 2 Variable", "baloo-2", "400 800"),
+  ...fixed("Bangers", "bangers", ["400"]),
+  ...latinOnly("Comic Neue", "comic-neue", ["400", "700"]),
+  ...latinOnly("Permanent Marker", "permanent-marker", ["400"]),
+  ...fixed("Special Elite", "special-elite", ["400"]),
+  ...fixed("Young Serif", "young-serif", ["400"]),
 ];
 
 const root = new URL("../", import.meta.url);

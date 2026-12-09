@@ -1,6 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createStarterSite } from "@webfy/schema";
+import { STYLE_PACK_IDS } from "@webfy/renderer";
 import ThemeForm from "../src/editor/inspector/ThemeForm";
 import { setupEditor } from "./inspectorHarness";
 
@@ -41,10 +42,10 @@ describe("ThemeForm", () => {
 });
 
 describe("ThemeForm style packs", () => {
-  it("shows Webfy classic plus seven pack cards, classic pressed by default", () => {
+  it("shows Webfy classic plus one card per style pack, classic pressed by default", () => {
     setup();
     const cards = within(screen.getByRole("group", { name: "Style" })).getAllByRole("button");
-    expect(cards).toHaveLength(8);
+    expect(cards).toHaveLength(1 + STYLE_PACK_IDS.length);
     expect(cards[0]).toHaveTextContent("Webfy classic");
     expect(cards[0]).toHaveAttribute("aria-pressed", "true");
   });
