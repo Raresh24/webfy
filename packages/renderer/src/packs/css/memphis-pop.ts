@@ -38,7 +38,7 @@ h1,h2,h3{text-transform:uppercase;line-height:1.08;letter-spacing:0;overflow-wra
 :focus-visible{outline:3px solid ${INK};outline-offset:3px}
 .wf-eyebrow{display:inline-block;padding:.2em .7em;border:${LINE};background:${YEL};color:${INK};font-family:var(--font-heading);font-size:.9375rem;line-height:1.2;text-transform:uppercase;transform:rotate(-2deg);box-shadow:${SH_INK_SM}}
 
-.wf-btn{min-height:3rem;padding:.7rem 1.5rem;border:${LINE};border-radius:999px;font-family:var(--font-heading);font-weight:400;font-size:1.0625rem;letter-spacing:.01em;text-transform:uppercase;box-shadow:${SH_INK};transition:${SPRING}}
+.wf-btn{min-height:3rem;padding:.7rem 1.5rem;border:${LINE};border-radius:0;font-family:var(--font-heading);font-weight:400;font-size:1.0625rem;letter-spacing:.01em;text-transform:uppercase;box-shadow:${SH_INK};transition:${SPRING}}
 .wf-btn:hover{transform:translate(-2px,-2px) rotate(-1deg);box-shadow:8px 8px 0 ${INK}}
 .wf-btn:active{transform:translate(5px,5px);box-shadow:1px 1px 0 ${INK}}
 .wf-btn--primary,.wf-btn--primary:hover{background:${RED};color:var(--color-on-accent-fill)}
@@ -60,10 +60,10 @@ html{scroll-padding-top:4.5rem}
 .wf-navbar__inner{min-height:4rem}
 .wf-navbar__brand{font-size:1.375rem;font-weight:400;text-transform:uppercase;letter-spacing:0}
 .wf-navbar__links{gap:.75rem}
-.wf-navbar__links a,.wf-navbar--centered .wf-navbar__links a{padding:.25rem .9rem;margin:0;border:${LINE};border-radius:999px;background:var(--color-surface);color:${INK};font-size:.9375rem;font-weight:700;line-height:1.4;box-shadow:${SH_INK_SM};transform:rotate(-2deg);transition:${SPRING}}
+.wf-navbar__links a,.wf-navbar--centered .wf-navbar__links a{padding:.25rem .9rem;margin:0;border:${LINE};border-radius:0;background:var(--color-surface);color:${INK};font-size:.9375rem;font-weight:700;line-height:1.4;box-shadow:${SH_INK_SM};transform:rotate(-2deg);transition:${SPRING}}
 .wf-navbar__links li:nth-child(even) a{transform:rotate(2deg)}
 .wf-navbar__links a:hover,.wf-navbar__links a[aria-current="page"]{background:${TEAL};color:var(--color-on-accent-2);text-decoration:none;transform:rotate(0) scale(1.06)}
-.wf-navbar__toggle{min-height:2.75rem;border:${LINE};border-radius:999px;background:var(--color-surface);color:${INK};font-family:var(--font-heading);font-weight:400;text-transform:uppercase;box-shadow:${SH_INK_SM};transition:${SPRING}}
+.wf-navbar__toggle{min-height:2.75rem;border:${LINE};border-radius:0;background:var(--color-surface);color:${INK};font-family:var(--font-heading);font-weight:400;text-transform:uppercase;box-shadow:${SH_INK_SM};transition:${SPRING}}
 .wf-navbar__toggle:active{transform:translate(3px,3px);box-shadow:none}
 .wf-navbar__menu[open] .wf-navbar__toggle{background:${RED};color:var(--color-on-accent-fill)}
 .wf-navbar__icon,.wf-navbar__icon::before,.wf-navbar__icon::after{height:3px}
@@ -159,7 +159,7 @@ ${H2.map((s) => s + "::after").join(",")}{content:"";display:block;width:5.5rem;
 .wf-cards__item:hover{transform:rotate(0) translateY(-4px)}
 .wf-cards__title{font-size:calc(var(--heading-scale) * 1.625rem);line-height:1;overflow-wrap:anywhere}
 .wf-cards__text{margin-top:.625rem;color:inherit;font-size:.9375rem;line-height:1.6}
-.wf-cards__link{margin-top:1rem;align-self:flex-start;padding:.3rem .9rem;border:${LINE};border-radius:999px;background:var(--color-surface);color:${INK};font-family:var(--font-heading);font-size:.9375rem;text-transform:uppercase;text-decoration:none;box-shadow:${SH_INK_SM};transition:${SPRING}}
+.wf-cards__link{margin-top:1rem;align-self:flex-start;padding:.3rem .9rem;border:${LINE};border-radius:0;background:var(--color-surface);color:${INK};font-family:var(--font-heading);font-size:.9375rem;text-transform:uppercase;text-decoration:none;box-shadow:${SH_INK_SM};transition:${SPRING}}
 .wf-cards__link:hover{transform:rotate(-3deg) scale(1.06);background:${YEL}}
 .wf-cards__link:active{transform:translate(3px,3px);box-shadow:none}
 .wf-cards__img,.wf-cards--boxed .wf-cards__img{width:calc(100% + 2.75rem);max-width:none;margin:-1.375rem -1.375rem 1.25rem;border-radius:0;border-bottom:${LINE}}
@@ -208,7 +208,7 @@ ${H2.map((s) => s + "::after").join(",")}{content:"";display:block;width:5.5rem;
 .wf-cta--split .wf-cta__inner{width:calc(100% - 2 * clamp(1.25rem,5vw,3rem));border:${LINE};border-radius:0;background:${PUR};color:var(--color-surface);box-shadow:${SH_Y};transform:rotate(-1deg)}
 .wf-cta--split .wf-btn--secondary,.wf-cta--split .wf-btn--secondary:hover{background:${TEAL};color:var(--color-on-accent-2)}
 
-.wf-video__frame{border:${LINE};border-radius:0;background:var(--color-surface);box-shadow:${SH_INK_SM},${SH_Y}}
+.wf-video__frame{border:${LINE};border-radius:0;background:var(--color-surface)}
 .wf-video__frame{box-shadow:8px 8px 0 ${INK}}
 .wf-video__frame:not(:has(.wf-video__poster)){background-image:radial-gradient(color-mix(in srgb,${INK} 20%,transparent) 2px,transparent 2.5px);background-size:20px 20px}
 .wf-video__play{width:4.5rem;height:4.5rem;border:${LINE};border-radius:50%;background:${RED};color:var(--color-on-accent-fill);box-shadow:${SH_INK_SM};transition:${SPRING}}
@@ -236,7 +236,7 @@ ${H2.map((s) => s + "::after").join(",")}{content:"";display:block;width:5.5rem;
 
 /* The 404 and form-sent CSS comes after the pack, hence main.wf-404. */
 main.wf-404 h1{text-transform:uppercase;line-height:1.08;text-shadow:4px 4px 0 ${RED}}
-main.wf-404 a{padding:.75rem 1.5rem;border:${LINE};border-radius:999px;background:${RED};color:var(--color-on-accent-fill);font-family:var(--font-heading);text-transform:uppercase;text-decoration:none;box-shadow:${SH_INK}}
+main.wf-404 a{padding:.75rem 1.5rem;border:${LINE};border-radius:0;background:${RED};color:var(--color-on-accent-fill);font-family:var(--font-heading);text-transform:uppercase;text-decoration:none;box-shadow:${SH_INK}}
 
 @media (max-width:767px){
 .wf-btn,.wf-cards__item,.wf-cards--grid .wf-cards__item,.wf-cards--boxed .wf-cards__item,.wf-testimonials--grid .wf-testimonials__item,.wf-gallery__link,.wf-form--split .wf-form__form,.wf-hero__img,.wf-hero__art,.wf-text-image__img,.wf-text-image__art,.wf-cta--split .wf-cta__inner{box-shadow:5px 5px 0 ${YEL}}
