@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
@@ -52,6 +52,15 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "risograph-duotone": (css) => {
     expect(css).toContain("mix-blend-mode:multiply");
     expect(css).toContain("feTurbulence");
+  },
+  "soft-neumorphism": (css) => {
+    expect(css).toContain("var(--shadow)");
+    expect(css).toContain("inset");
+    expect(css).toMatch(/\.wf-btn[^{}]*:active[^{}]*\{/);
+    // Mandatory focus ring: at least 2px.
+    expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline:[^;}]*\b([2-9]|\d{2,})px/);
+    // Inputs keep a boundary that does not rely on the shadow.
+    expect(css).toMatch(/\.wf-form__input\{[^}]*(border|box-shadow):[^;}]*var\(--color-muted\)/);
   },
   "editorial-magazine": (css) => {
     expect(css).toContain(".wf-hero--editorial");
