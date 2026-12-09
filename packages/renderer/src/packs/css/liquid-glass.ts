@@ -59,20 +59,20 @@ const LIFT = [".wf-hero--centered .wf-hero__inner", ".wf-cards__item", ".wf-test
 
 // The four orbs. Positions and sizes follow the demo's .orbs i boxes, as soft radial gradients.
 const orb = (color: string, r: string, x: string, y: string) =>
-  `radial-gradient(circle ${r} at ${x} ${y},color-mix(in srgb,${color} 90%,transparent),color-mix(in srgb,${color} 35%,transparent) 45%,transparent)`;
+  `radial-gradient(circle ${r} at ${x} ${y},${color},color-mix(in srgb,${color} 55%,transparent) 40%,color-mix(in srgb,${color} 15%,transparent) 75%,transparent)`;
 const ORBS_TOP = [
-  orb("var(--color-accent-fill)", "30vmax", "6vmax", "4vmax"),
-  orb("var(--color-accent-2)", "26vmax", "calc(100% - 14vmax)", "26vmax"),
+  orb("var(--color-accent-fill)", "32vmax", "6vmax", "4vmax"),
+  orb("var(--color-accent-2)", "28vmax", "calc(100% - 14vmax)", "26vmax"),
   "radial-gradient(900px 600px at 80% 10%,color-mix(in srgb,var(--color-x2) 32%,transparent),transparent 60%)",
 ].join(",");
 const ORBS_BOTTOM = [
-  orb("var(--color-x1)", "20vmax", "42vmax", "calc(100% - 3vmax)"),
-  orb("var(--color-x2)", "16vmax", "calc(100% - 33vmax)", "calc(100% - 7vmax)"),
+  orb("var(--color-x1)", "24vmax", "42vmax", "calc(100% - 3vmax)"),
+  orb("var(--color-x2)", "19vmax", "calc(100% - 33vmax)", "calc(100% - 7vmax)"),
 ].join(",");
 
 export const CSS = `
 body{font-size:1.0625rem;line-height:1.6}
-body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.72;animation:wf-lg-drift 24s ease-in-out infinite alternate}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.85;animation:wf-lg-drift 24s ease-in-out infinite alternate}
 body::before{background:${ORBS_TOP}}
 body::after{background:${ORBS_BOTTOM};animation-duration:30s;animation-direction:alternate-reverse}
 @keyframes wf-lg-drift{to{transform:translate(4vmax,3vmax) scale(1.08)}}
@@ -145,7 +145,8 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-4px)
 .wf-hero--centered .wf-hero__inner{max-width:55rem;padding-block:clamp(2.25rem,5vw,3.5rem)}
 .wf-hero--centered .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.875rem, 1rem + 6vw, 5.75rem));line-height:1.02}
 .wf-hero--centered .wf-hero__subtitle{max-width:35rem}
-.wf-hero--fullbleed{align-items:center;min-height:min(80vh,44rem);background:radial-gradient(ellipse 60% 70% at 80% 30%,color-mix(in srgb,var(--color-accent-2) 30%,transparent),transparent 70%),radial-gradient(ellipse 50% 60% at 15% 80%,color-mix(in srgb,var(--color-x2) 35%,transparent),transparent 70%);color:var(--color-text)}
+/* Without an image the fixed orbs are the backdrop, so the section itself stays clear (no seam under the navbar). */
+.wf-hero--fullbleed{align-items:center;min-height:min(80vh,44rem);background:transparent;color:var(--color-text)}
 .wf-hero--fullbleed.wf-hero--with-image{background:var(--color-bg);color:var(--color-text)}
 .wf-hero--fullbleed .wf-hero__content{max-width:46rem;padding:${PAD}}
 .wf-hero--fullbleed .wf-hero__subtitle{color:${MUTED}}
@@ -278,7 +279,7 @@ main.wf-404 a:hover{transform:translateY(-3px);filter:brightness(1.08)}
 
 /* Glass. Only where the browser can blur the backdrop; elsewhere the opaque surface above stays. */
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
-${PANELS}{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),color-mix(in srgb,var(--color-bg) 35%,transparent);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+${PANELS}{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),color-mix(in srgb,var(--color-bg) 22%,transparent);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__content{background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.08)),color-mix(in srgb,var(--color-bg) 50%,transparent)}
 .wf-navbar__panel{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)),color-mix(in srgb,var(--color-bg) 78%,transparent);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
 .wf-gallery__nav{background:${FILL};-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
