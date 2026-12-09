@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createStarterSite, SiteDocumentSchema, type Theme } from "@webfy/schema";
 import { fontBytes } from "@webfy/fonts/data";
 import { contrast, ensureContrast, mix } from "../src/packs/color";
+import { STYLE_CSS } from "../src/style";
 import { STYLE_PACKS, STYLE_PACK_IDS, fontFacesFor, packOf, renderSite, themeCss } from "../src/index";
 
 const theme: Theme = { palette: "neutral", fontPair: "inter", radius: "md", spacing: "normal" };
@@ -18,7 +19,51 @@ describe("color helpers", () => {
   });
 });
 
+/**
+ * The colours an `.wf-bg-accent-soft` band shows in a pack: the tokens after every custom-property override of
+ * the rules whose selector list holds `.wf-bg-accent-soft` (base stylesheet first, then the pack), and the band's
+ * surface from their `background`. Handles `--color-x:var(--color-y)`, `background:var(--color-y) …`, and a
+ * gradient of `color-mix(in srgb,var(--color-y) N%,transparent)` (resolved at its strongest point, over the page bg).
+ */
+function accentSoftBand(id: string): { vars: Record<string, string>; surface: string } {
+  const vars = { ...(STYLE_PACKS[id]!.tokens.vars as Record<string, string>) };
+  let surface = vars["--color-accent-soft"]!;
+  const css = `${STYLE_CSS}\n${STYLE_PACKS[id]!.css}`;
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors!.split(",").some((s) => s.trim() === ".wf-bg-accent-soft")) continue;
+    for (const decl of body!.split(";")) {
+      const at = decl.indexOf(":");
+      if (at < 0) continue;
+      const prop = decl.slice(0, at).trim();
+      const value = decl.slice(at + 1).trim();
+      const ref = /^var\((--color-[a-z0-9-]+)\)/.exec(value);
+      if (prop.startsWith("--color-")) {
+        expect(ref, `${id}: ${prop}:${value} is not a var(--color-…) reference`).not.toBeNull();
+        vars[prop] = vars[ref![1]!]!;
+      } else if (prop === "background") {
+        const glow = /color-mix\(in srgb,var\((--color-[a-z0-9-]+)\) (\d+)%,transparent\)/.exec(value);
+        if (ref) surface = vars[ref[1]!]!;
+        else if (glow) surface = mix(vars[glow[1]!]!, vars["--color-bg"]!, Number(glow[2]) / 100);
+        else throw new Error(`${id}: unresolved .wf-bg-accent-soft background ${value}`);
+      }
+    }
+  }
+  return { vars, surface };
+}
+
+describe("style pack ids", () => {
+  it("are exactly the seven packs", () => {
+    expect(STYLE_PACK_IDS).toEqual(["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine"]);
+  });
+});
+
 describe("style pack tokens", () => {
+  it.each(STYLE_PACK_IDS)("%s text, muted and accent meet WCAG AA on the accent-soft band", (id) => {
+    const { vars, surface } = accentSoftBand(id);
+    for (const fg of ["--color-text", "--color-muted", "--color-accent"]) {
+      expect(contrast(vars[fg]!, surface), `${fg} ${vars[fg]} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it.each(STYLE_PACK_IDS)("%s meets WCAG AA", (id) => {
     const v = STYLE_PACKS[id]!.tokens.vars as Record<string, string>;
     for (const bg of [v["--color-bg"]!, v["--color-surface"]!]) {

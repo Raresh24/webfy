@@ -8,6 +8,8 @@ const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
   "neo-brutalism": (css) => {
     expect(css).toContain("var(--shadow)");
+    // The sticky bar must not cover anchor targets.
+    expect(css).toMatch(/html\{scroll-padding-top:[^}]+\}/);
     expect(css).toMatch(/\.wf-btn[^{}]*:active[^{}]*\{/);
   },
   "swiss-grid": (css) => {
@@ -54,6 +56,10 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "editorial-magazine": (css) => {
     expect(css).toContain(".wf-hero--editorial");
     expect(css).toContain("::first-letter");
+    // Paragraphs may split across the text columns (an unsplittable paragraph leaves a column nearly empty).
+    expect(css).not.toContain(".wf-text__body--editorial>*{break-inside:avoid-column}");
+    expect(css).toMatch(/\.wf-text__body--editorial>p\{[^}]*orphans:3;widows:3/);
+    expect(css).toMatch(/\.wf-text__body--editorial\{[^}]*overflow-wrap:break-word/);
   },
 };
 
@@ -100,6 +106,10 @@ describe.each(PACKS_DONE)("%s pack CSS", (id) => {
       expect(depth).toBeGreaterThanOrEqual(0);
     }
     expect(depth).toBe(0);
+  });
+  it("scopes its 404 rules as main.wf-404 so they win over NOT_FOUND_CSS, which comes after the pack", () => {
+    expect(css).toContain("main.wf-404");
+    expect(css).not.toMatch(/(^|[\s,}])\.wf-404[\s{:]/);
   });
   it("meets its pack-specific checks", () => {
     PACK_CHECKS[id](css);

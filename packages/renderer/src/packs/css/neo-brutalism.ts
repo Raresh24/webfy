@@ -29,8 +29,9 @@ h1,h2,h3{text-transform:uppercase;letter-spacing:-.03em;line-height:1.04}
 .wf-prose strong{font-weight:700}
 
 .wf-bg-surface{background:var(--color-surface);border-block:${THICK}}
-.wf-bg-accent-soft{--color-muted:var(--color-text);background:var(--color-x1);border-block:${THICK}}
+.wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-x1);border-block:${THICK}}
 
+html{scroll-padding-top:4.5rem}
 .wf-navbar{position:sticky;top:0;z-index:20;background:var(--color-surface);border-bottom:${THICK}}
 .wf-navbar__inner{min-height:4rem}
 .wf-navbar__brand{font-size:1.25rem;font-weight:700;letter-spacing:-.02em;text-transform:uppercase}
@@ -45,7 +46,7 @@ h1,h2,h3{text-transform:uppercase;letter-spacing:-.03em;line-height:1.04}
 .wf-navbar__panel{display:flex;flex-direction:column;gap:1rem;min-height:calc(100dvh - 4rem);padding-top:1.5rem;padding-bottom:2rem;overflow-y:auto;background-color:var(--color-bg);background-image:radial-gradient(rgba(0,0,0,.08) 1.2px,transparent 1.3px);background-size:22px 22px;border-bottom:${THICK}}
 .wf-navbar__panel-links{display:grid;gap:1rem;margin:0}
 .wf-navbar__panel-links a{padding:.875rem 1.125rem;border:${LINE};background:var(--color-surface);font-size:1.5rem;line-height:1.1;text-transform:uppercase;box-shadow:var(--shadow)}
-.wf-navbar__panel-links li:nth-child(3n+1) a[aria-current="page"],.wf-navbar__panel-links a[aria-current="page"]{background:var(--color-x1);color:var(--color-text)}
+.wf-navbar__panel-links a[aria-current="page"]{background:var(--color-x1);color:var(--color-text)}
 .wf-navbar__panel .wf-btn{min-height:3.5rem;font-size:1.25rem}
 @media (min-width:768px){
 .wf-navbar__inner{min-height:4.25rem}
@@ -186,8 +187,9 @@ h1,h2,h3{text-transform:uppercase;letter-spacing:-.03em;line-height:1.04}
 .wf-footer--columns .wf-footer__text{color:var(--color-bg);text-transform:uppercase;letter-spacing:-.03em;line-height:1}
 .wf-footer--columns .wf-footer__links{gap:.75rem}
 
-.wf-404 h1{text-transform:uppercase;letter-spacing:-.03em;line-height:.95}
-.wf-404 a{padding:.75rem 1.375rem;border:${LINE};background:var(--color-accent-fill);color:var(--color-on-accent-fill);font-family:var(--font-heading);font-weight:700;text-transform:uppercase;text-decoration:none;box-shadow:var(--shadow)}
+/* The 404 and form-sent CSS comes after the pack, hence main.wf-404. */
+main.wf-404 h1{text-transform:uppercase;letter-spacing:-.03em;line-height:1.04}
+main.wf-404 a{padding:.75rem 1.375rem;border:${LINE};background:var(--color-accent-fill);color:var(--color-on-accent-fill);font-family:var(--font-heading);font-weight:700;text-transform:uppercase;text-decoration:none;box-shadow:var(--shadow)}
 
 @media (max-width:767px){
 .wf-btn,.wf-cards__item,.wf-cards--grid .wf-cards__item,.wf-cards--boxed .wf-cards__item,.wf-cards--numbered .wf-cards__item,.wf-testimonials--grid .wf-testimonials__item,.wf-gallery__link,.wf-form--split .wf-form__form{box-shadow:${SH_SM}}

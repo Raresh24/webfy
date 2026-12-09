@@ -95,7 +95,7 @@ ${FOCUSABLE.map((s) => `${s}:focus-visible`).join(",")}{outline:${RING};outline-
 .wf-btn:active{filter:brightness(.94)}
 
 .wf-bg-surface{background:var(--color-surface);border-block:${LINE}}
-.wf-bg-accent-soft{--color-muted:var(--color-text);background:var(--color-accent-soft);border-block:${LINE}}
+.wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft);border-block:${LINE}}
 
 .wf-section:not(${BANDS})+.wf-section:not(${BANDS}){padding-top:0}
 .wf-section:not(${BANDS})+.wf-section:not(${BANDS})::before{content:"";display:block;width:min(${COL},100% - 2 * ${GUTTER});margin:0 auto var(--space-section);border-top:${RULE}}
