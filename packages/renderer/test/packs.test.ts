@@ -103,6 +103,15 @@ describe("themeCss with a pack", () => {
     expect(css).toContain('--font-heading:"VT323"');
     expect(themeCss({ ...theme, pack: "terminal-tui", spacing: "compact" })).toContain("--space-section:clamp(2.5rem, 5vw, 4rem)");
   });
+  it.each(STYLE_PACK_IDS)("%s emits one :root rule that loads and opens nothing", (id) => {
+    const css = themeCss({ ...theme, pack: id });
+    expect(css.startsWith(":root{")).toBe(true);
+    expect(css.indexOf("}")).toBe(css.length - 1);
+    expect(css.indexOf("{")).toBe(":root".length);
+    expect(css).not.toContain("url(");
+    expect(css).not.toContain("@import");
+    expect(css).not.toContain("<");
+  });
   it("an unknown pack renders like no pack", () => {
     expect(themeCss({ ...theme, pack: "nope" })).toBe(themeCss(theme));
   });

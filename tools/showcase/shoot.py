@@ -130,6 +130,10 @@ def main():
                 shoot(browser, f"{base}/", shots / f"{sid}-desktop.png", 1280, 800)
                 shoot(browser, f"{base}/", shots / f"{sid}-mobile.png", 375, 812)
                 shoot(browser, f"{base}/about/", shots / f"{sid}-about-desktop.png", 1280, 800)
+                # The 404 and form-sent pages: their CSS comes after the pack's, so check the pack still wins.
+                shoot(browser, f"{base}/404.html", shots / f"{sid}-404.png", 1280, 800)
+                if (site / "_webfy" / "sent" / "index.html").exists():
+                    shoot(browser, f"{base}/_webfy/sent/", shots / f"{sid}-sent.png", 1280, 800)
                 top = shots / f"{sid}-top.png"
                 shoot(browser, f"{base}/", top, 1280, 800, full=False)
                 cover = forme / "audit" / "test" / sid / "cover.webp"

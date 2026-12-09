@@ -91,12 +91,18 @@ export function toFormeStyle(raw: unknown): FormeStyle {
     fail("dna.sc", "must be [number, number]");
   }
   const [base, ratio] = sc as [number, number];
+  // These strings become CSS custom-property values: nothing that ends the declaration or rule, opens markup,
+  // escapes, starts an at-rule or loads a resource.
+  const cssValue = (v: unknown, field: string): string => {
+    const s = str(v, field);
+    return /[;{}<>\\@]|url\(/i.test(s) ? fail(field, "must not contain ; { } < > \\ @ or url(") : s;
+  };
   const dna: FormeStyle["dna"] = {
-    radius: str(d.r, "dna.r"),
-    border: str(d.bd, "dna.bd"),
-    shadow: str(d.sh, "dna.sh"),
-    dur: str(d.dur, "dna.dur"),
-    ease: str(d.ease, "dna.ease"),
+    radius: cssValue(d.r, "dna.r"),
+    border: cssValue(d.bd, "dna.bd"),
+    shadow: cssValue(d.sh, "dna.sh"),
+    dur: cssValue(d.dur, "dna.dur"),
+    ease: cssValue(d.ease, "dna.ease"),
     base,
     ratio,
   };

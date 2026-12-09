@@ -71,6 +71,27 @@ describe("toFormeStyle", () => {
   });
 });
 
+describe("toFormeStyle dna values that land in CSS", () => {
+  const fields = [
+    ["r", "dna.r"],
+    ["bd", "dna.bd"],
+    ["sh", "dna.sh"],
+    ["dur", "dna.dur"],
+    ["ease", "dna.ease"],
+  ] as const;
+  const bad = [";", "{", "}", "<", ">", "\\", "@", "url("];
+  it.each(fields)("rejects CSS-breaking characters in %s", (key, field) => {
+    for (const token of bad) {
+      const raw = neo();
+      raw.dna[key] = `0 ${token} x`;
+      expect(() => toFormeStyle(raw), `${field} with ${token}`).toThrow(new RegExp(`neo-brutalism.*${field.replace(".", "\\.")}`));
+    }
+  });
+  it("still accepts the real values", () => {
+    expect(() => toFormeStyle(neo())).not.toThrow();
+  });
+});
+
 describe("PILOT_IDS", () => {
   it("lists the seven pilots in order", () => {
     expect(PILOT_IDS).toEqual([
