@@ -2,10 +2,18 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "y2k-chrome": (css) => {
+    // Metallic 180deg gradients and the pressed gel (inset).
+    expect(css).toContain("linear-gradient(180deg");
+    expect(css).toContain("inset");
+    // The empty form status is hidden at rest; Romanian comma-below needs line-height of at least 1.1.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
   "organic-fluid": (css) => {
     // The asymmetric blob radius and the SVG wave divider.
     expect(css).toContain("var(--radius)");
