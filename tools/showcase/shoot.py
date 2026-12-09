@@ -62,12 +62,44 @@ def goto_ok(page, url):
         raise RuntimeError(f"GET {url} failed: {status}")
 
 
+LOAD_IMAGES_JS = """
+async () => {
+  const imgs = Array.from(document.images);
+  imgs.forEach((i) => { i.loading = "eager"; });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const done = () => imgs.every((i) => i.complete);
+  const deadline = Date.now() + 8000;
+  while (!done() && Date.now() < deadline) await wait(100);
+  await document.fonts.ready;
+}
+"""
+
+
+def load_all_images(page):
+    # Lazy images below the fold never load in a full-page shot: scroll through
+    # the page, force eager loading, then wait (bounded) for every img to finish.
+    height = page.evaluate("document.documentElement.scrollHeight")
+    step = max(page.viewport_size["height"], 400)
+    y = 0
+    while y < height:
+        page.evaluate("y => window.scrollTo(0, y)", y)
+        page.wait_for_timeout(100)
+        y += step
+        height = page.evaluate("document.documentElement.scrollHeight")
+    page.evaluate(LOAD_IMAGES_JS)
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(300)
+
+
 def shoot(browser, url, path, width, height, full=True):
     ctx = browser.new_context(viewport={"width": width, "height": height})
     page = ctx.new_page()
     goto_ok(page, url)
-    page.evaluate("document.fonts.ready")
-    page.wait_for_timeout(300)
+    if full:
+        load_all_images(page)
+    else:
+        page.evaluate("document.fonts.ready")
+        page.wait_for_timeout(300)
     page.screenshot(path=str(path), full_page=full)
     ctx.close()
     print(path)
