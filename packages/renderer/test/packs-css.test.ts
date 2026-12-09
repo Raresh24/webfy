@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "neon-maximalism": (css) => {
+    // Triple-layer glow: one text-shadow declaration with at least three comma-separated layers.
+    expect(css).toMatch(/text-shadow:[^;}]*,[^;}]*,[^;}]*[;}]/);
+    expect(css).toContain("steps(");
+    expect(css).toContain("rotate(-4deg)");
+  },
   "synthwave-grid": (css) => {
     expect(css).toMatch(/perspective\(|perspective:/);
     expect(css).toContain("text-shadow");
