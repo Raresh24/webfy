@@ -42,9 +42,9 @@ describe("ThemeForm", () => {
 });
 
 describe("ThemeForm style packs", () => {
-  it("shows Webfy classic plus one card per style pack, classic pressed by default", () => {
+  it("renders Webfy classic and one card per pack", () => {
     setup();
-    const cards = within(screen.getByRole("group", { name: "Style" })).getAllByRole("button");
+    const cards = within(screen.getByRole("group", { name: "Styles" })).getAllByRole("button");
     expect(cards).toHaveLength(1 + STYLE_PACK_IDS.length);
     expect(cards[0]).toHaveTextContent("Webfy classic");
     expect(cards[0]).toHaveAttribute("aria-pressed", "true");
@@ -101,6 +101,46 @@ describe("ThemeForm style packs", () => {
       .filter((s) => s.type === "hero");
     expect(heroes.length).toBeGreaterThan(0);
     expect(heroes.every((s) => s.variant === "editorial")).toBe(true);
+  });
+});
+
+describe("ThemeForm style filter", () => {
+  const names = () =>
+    within(screen.getByRole("group", { name: "Styles" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+
+  it("filters styles by name", async () => {
+    const { user } = setup();
+    await user.type(screen.getByRole("searchbox", { name: "Filter styles" }), "neu");
+    expect(names()).toEqual(["Webfy classic", "Soft Neumorphism"]);
+  });
+
+  it("filters ignoring case and diacritics", async () => {
+    const { user } = setup();
+    await user.type(screen.getByRole("searchbox", { name: "Filter styles" }), "NE\u00da");
+    expect(names()).toEqual(["Webfy classic", "Soft Neumorphism"]);
+  });
+
+  it("shows a message when nothing matches", async () => {
+    const { user } = setup();
+    await user.type(screen.getByRole("searchbox", { name: "Filter styles" }), "zzz");
+    expect(screen.getByText("No style matches \u201czzz\u201d.")).toBeInTheDocument();
+    expect(names()).toEqual(["Webfy classic"]);
+  });
+
+  it("keeps the selection after filtering", async () => {
+    const doc = createStarterSite("Cafe");
+    doc.theme.pack = "swiss-grid";
+    const { user, ed, keys } = setupEditor((e) => <ThemeForm doc={e.doc} apply={e.apply} />, doc);
+    const filter = screen.getByRole("searchbox", { name: "Filter styles" });
+    await user.type(filter, "glass");
+    await user.click(screen.getByRole("button", { name: "Liquid Glass" }));
+    expect(keys).toHaveLength(1);
+    expect(ed().doc.theme.pack).toBe("liquid-glass");
+    await user.clear(filter);
+    expect(screen.getByRole("button", { name: "Liquid Glass" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Swiss Grid" })).toHaveAttribute("aria-pressed", "false");
   });
 });
 
