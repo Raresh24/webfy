@@ -78,6 +78,8 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
     expect(css).toContain("clip-path");
     expect(css).toContain("rotate(");
     expect(css).toContain("feTurbulence");
+    // clip-path cuts an outside outline, so clipped controls drop the clip while focused.
+    expect(css).toMatch(/\.wf-navbar__links a:focus-visible[^{}]*\{[^}]*clip-path:none/);
   },
   "dopamine-playful": (css) => {
     expect(css).toMatch(/\.wf-btn:hover\{[^}]*translateY\(-3px\)/);

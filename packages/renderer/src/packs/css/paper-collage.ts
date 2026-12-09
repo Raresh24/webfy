@@ -82,6 +82,8 @@ html{scroll-padding-top:5rem}
 .wf-navbar__links li:nth-child(even) a{transform:rotate(-2deg)}
 .wf-navbar__links a:hover,.wf-navbar__links a[aria-current="page"]{background:${YEL};color:${INK};text-decoration:none;transform:rotate(0) translateY(-2px)}
 .wf-navbar__toggle{min-height:2.75rem;padding-inline:1rem;border:0;border-radius:0;background:${PAPER};color:${INK};font-family:var(--font-heading);font-size:1.125rem;font-weight:400;clip-path:polygon(0 4%,100% 0,98% 96%,2% 100%);transform:rotate(1.5deg);transition:${POP}}
+.wf-navbar__links a:focus-visible,.wf-navbar__toggle:focus-visible,.wf-video__play:focus-visible{clip-path:none;outline:3px solid ${INK};outline-offset:2px}
+.wf-video__play:focus-visible{outline-color:${PAPER}}
 .wf-navbar__toggle:active{transform:rotate(0) scale(.96)}
 .wf-navbar__menu[open] .wf-navbar__toggle{background:${YEL}}
 .wf-navbar__icon,.wf-navbar__icon::before,.wf-navbar__icon::after{height:3px}
