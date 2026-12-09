@@ -23,7 +23,7 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Style packs
 
-Besides the five palettes, a site can use one of seven style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab; "Webfy classic" keeps the palettes.
+Besides the five palettes, a site can use one of seven style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab; "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
 
 | | |
 | --- | --- |

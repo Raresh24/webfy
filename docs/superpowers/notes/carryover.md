@@ -146,4 +146,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Contrast fixes change some inks used for text.** Risograph's pink title becomes magenta-violet (#A53C9A); Neo-Brutalism and Swiss Grid accents are slightly darker for links. Fills keep the raw Forme inks.
 - **Forme's interactive demo widgets (JS) are not ported**, by design. Some decorative details need markup hooks that sections do not have, for example a highlighted word in a headline.
 - **Swiss Grid and Accessible Calm ignore some variants on purpose.** Swiss Grid renders "centered" variants flush-left, and Accessible Calm holds everything to one 680 px column, as those styles' rules say.
+- **`color-mix()` has no fallback.** Safari before 16.2 drops the declarations that use it, in Liquid Glass, Terminal / TUI, Accessible Calm and Editorial Magazine.
+- **Liquid Glass over the brightest orbs.** Text over the brightest orbs can drop to about 3:1, and the orb drift may cost frame rate on low-end phones.
+- **Editorial layout only for existing sections.** A Hero or Text added after choosing Editorial Magazine gets the default variant, not `editorial`.
 - **Existing sites change only when their owner picks a pack and publishes.** After a pack stylesheet changes, run **Republish all sites**.
