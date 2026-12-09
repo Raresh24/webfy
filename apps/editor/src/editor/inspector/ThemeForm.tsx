@@ -1,8 +1,8 @@
 import { useId } from "react";
 import { Palette as PaletteIcon } from "lucide-react";
-import { FONT_PAIRS, PALETTES } from "@webfy/renderer";
+import { FONT_PAIRS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS, packOf } from "@webfy/renderer";
 import { type SiteDocument, type Theme } from "@webfy/schema";
-import { updateTheme } from "../ops";
+import { setPack, updateTheme } from "../ops";
 import type { Editor } from "../useEditor";
 import { Choice, LabelRow } from "./controls";
 
@@ -39,11 +39,16 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export default function ThemeForm({ doc, apply }: Props) {
   const paletteId = useId();
   const fontsId = useId();
+  const styleId = useId();
   const { theme } = doc;
 
   const setTheme = <K extends keyof Theme>(key: K, value: Theme[K]) => {
     if (theme[key] !== value) apply((d) => updateTheme(d, { [key]: value } as Partial<Theme>));
   };
+
+  const pack = packOf(theme);
+  const classic = PALETTES[theme.palette as PaletteKey] ?? PALETTES.neutral;
+  const pickPack = (id: string | null) => apply((d) => setPack(d, id));
 
   return (
     <div className="insp-body">
@@ -59,71 +64,136 @@ export default function ThemeForm({ doc, apply }: Props) {
 
       <section className="insp-block" aria-label="Look">
         <div className="insp-field">
-          <span id={paletteId} className="insp-label">
-            Palette
+          <span id={styleId} className="insp-label">
+            Style
           </span>
-          <div className="insp-palettes" role="group" aria-labelledby={paletteId}>
-            {PALETTE_KEYS.map((key) => {
-              const p = PALETTES[key];
+          <div className="insp-palettes insp-styles" role="group" aria-labelledby={styleId}>
+            <button
+              type="button"
+              className="insp-palette insp-style"
+              aria-pressed={pack === null}
+              title="Your own palette, fonts and corners"
+              onClick={() => pickPack(null)}
+            >
+              <span
+                className="insp-palette__page"
+                aria-hidden="true"
+                style={{ background: classic.bg }}
+              >
+                <span className="insp-palette__text" style={{ background: classic.text }} />
+                <span
+                  className="insp-palette__text insp-palette__text--short"
+                  style={{ background: classic.muted }}
+                />
+                <span className="insp-palette__button" style={{ background: classic.accent }} />
+                <span className="insp-palette__band" style={{ background: classic.surface }} />
+              </span>
+              <span className="insp-palette__name">Webfy classic</span>
+            </button>
+            {STYLE_PACK_IDS.map((id) => {
+              const p = STYLE_PACKS[id]!;
+              const v = p.tokens.vars;
               return (
                 <button
-                  key={key}
+                  key={id}
                   type="button"
-                  className="insp-palette"
-                  aria-pressed={theme.palette === key}
-                  onClick={() => setTheme("palette", key)}
+                  className="insp-palette insp-style"
+                  aria-pressed={pack?.id === id}
+                  title={p.description}
+                  onClick={() => pickPack(id)}
                 >
-                  {/* A miniature page in the palette's colours: background, a surface band, text and an accent button. */}
-                  <span className="insp-palette__page" aria-hidden="true" style={{ background: p.bg }}>
-                    <span className="insp-palette__text" style={{ background: p.text }} />
-                    <span className="insp-palette__text insp-palette__text--short" style={{ background: p.muted }} />
-                    <span className="insp-palette__button" style={{ background: p.accent }} />
-                    <span className="insp-palette__band" style={{ background: p.surface }} />
+                  <span className="insp-palette__page" aria-hidden="true" style={{ background: v["--color-bg"] }}>
+                    <span className="insp-palette__text" style={{ background: v["--color-text"] }} />
+                    <span
+                      className="insp-palette__text insp-palette__text--short"
+                      style={{ background: v["--color-muted"] }}
+                    />
+                    <span className="insp-palette__button" style={{ background: v["--color-accent-fill"] }} />
+                    <span className="insp-palette__band" style={{ background: v["--color-surface"] }} />
                   </span>
-                  <span className="insp-palette__name">{titleCase(key)}</span>
+                  <span className="insp-palette__name">{p.name}</span>
                 </button>
               );
             })}
           </div>
+          {pack === null && <p className="insp-hint">Your own palette, fonts and corners</p>}
+          {pack?.editorial && <p className="insp-hint">Headers and text blocks switched to the editorial layout.</p>}
         </div>
 
-        <div className="insp-field">
-          <span id={fontsId} className="insp-label">
-            Fonts
-          </span>
-          <div className="insp-fonts" role="group" aria-labelledby={fontsId}>
-            {FONT_KEYS.map((key) => {
-              const f = FONT_PAIRS[key];
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className="insp-font"
-                  aria-pressed={theme.fontPair === key}
-                  onClick={() => setTheme("fontPair", key)}
-                >
-                  <span
-                    className="insp-font__sample"
-                    aria-hidden="true"
-                    style={{ fontFamily: f.heading, fontWeight: f.headingWeight, letterSpacing: f.headingTracking }}
+        {pack ? (
+          <p className="insp-hint">
+            Colours, fonts and corners come from the {pack.name} style. Choose Webfy classic to customise them.
+          </p>
+        ) : (
+          <>
+          <div className="insp-field">
+            <span id={paletteId} className="insp-label">
+              Palette
+            </span>
+            <div className="insp-palettes" role="group" aria-labelledby={paletteId}>
+              {PALETTE_KEYS.map((key) => {
+                const p = PALETTES[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className="insp-palette"
+                    aria-pressed={theme.palette === key}
+                    onClick={() => setTheme("palette", key)}
                   >
-                    Aa
-                  </span>
-                  <span className="insp-font__name">{FONT_NAMES[key].name}</span>
-                  <span className="insp-font__desc">{FONT_NAMES[key].desc}</span>
-                </button>
-              );
-            })}
+                    {/* A miniature page in the palette's colours: background, a surface band, text and an accent button. */}
+                    <span className="insp-palette__page" aria-hidden="true" style={{ background: p.bg }}>
+                      <span className="insp-palette__text" style={{ background: p.text }} />
+                      <span className="insp-palette__text insp-palette__text--short" style={{ background: p.muted }} />
+                      <span className="insp-palette__button" style={{ background: p.accent }} />
+                      <span className="insp-palette__band" style={{ background: p.surface }} />
+                    </span>
+                    <span className="insp-palette__name">{titleCase(key)}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        <Choice
-          label="Corners"
-          options={RADIUS}
-          value={theme.radius}
-          onChange={(v) => setTheme("radius", v)}
-          render={(v) => <span className="insp-corner" aria-hidden="true" style={{ borderTopLeftRadius: RADIUS_PX[v] }} />}
-        />
+          <div className="insp-field">
+            <span id={fontsId} className="insp-label">
+              Fonts
+            </span>
+            <div className="insp-fonts" role="group" aria-labelledby={fontsId}>
+              {FONT_KEYS.map((key) => {
+                const f = FONT_PAIRS[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className="insp-font"
+                    aria-pressed={theme.fontPair === key}
+                    onClick={() => setTheme("fontPair", key)}
+                  >
+                    <span
+                      className="insp-font__sample"
+                      aria-hidden="true"
+                      style={{ fontFamily: f.heading, fontWeight: f.headingWeight, letterSpacing: f.headingTracking }}
+                    >
+                      Aa
+                    </span>
+                    <span className="insp-font__name">{FONT_NAMES[key].name}</span>
+                    <span className="insp-font__desc">{FONT_NAMES[key].desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Choice
+            label="Corners"
+            options={RADIUS}
+            value={theme.radius}
+            onChange={(v) => setTheme("radius", v)}
+            render={(v) => <span className="insp-corner" aria-hidden="true" style={{ borderTopLeftRadius: RADIUS_PX[v] }} />}
+          />
+          </>
+        )}
         <Choice label="Spacing" options={SPACING} value={theme.spacing} onChange={(v) => setTheme("spacing", v)} />
       </section>
     </div>

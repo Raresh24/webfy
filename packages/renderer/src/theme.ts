@@ -1,4 +1,5 @@
 import type { Theme } from "@webfy/schema";
+import { packOf } from "./packs/index";
 
 export interface Palette {
   scheme: "light" | "dark";
@@ -135,6 +136,12 @@ export function fontPairOf(name: string): FontPair {
 
 /** CSS custom properties for a theme. Unknown palettes/font pairs fall back to `neutral`/`inter`. */
 export function themeCss(theme: Theme): string {
+  const pack = packOf(theme);
+  if (pack) {
+    const sp = SPACING[theme.spacing] ?? SPACING.normal;
+    const entries = [...Object.entries(pack.tokens.vars), ["--space-section", sp.section], ["--space-gap", sp.gap]];
+    return `:root{color-scheme:${pack.tokens.scheme};${entries.map(([k, v]) => `${k}:${v};`).join("")}}`;
+  }
   const p: Palette = pick(PALETTES, theme.palette, "neutral");
   const f: FontPair = fontPairOf(theme.fontPair);
   const r = RADII[theme.radius] ?? RADII.md;

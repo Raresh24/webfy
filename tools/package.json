@@ -7,7 +7,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check-prod": "tsx src/check-prod-cli.ts",
-    "smoke": "tsx src/smoke-cli.ts"
+    "smoke": "tsx src/smoke-cli.ts",
+    "import-forme": "tsx src/import-forme-cli.ts",
+    "showcase": "tsx src/render-showcase-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -15,5 +17,10 @@
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.0"
+  },
+  "dependencies": {
+    "@webfy/fonts": "workspace:*",
+    "@webfy/renderer": "workspace:*",
+    "@webfy/schema": "workspace:*"
   }
 }

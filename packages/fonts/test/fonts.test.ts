@@ -7,18 +7,46 @@ import { fontBytes } from "../src/data";
 const read = (file: string) => new Uint8Array(readFileSync(new URL(`../files/${file}`, import.meta.url)));
 
 describe("@webfy/fonts", () => {
-  it("has a latin and a latin-ext face for each family", () => {
-    expect(FONT_FACES.map((f) => f.file).sort()).toEqual([
-      "inter-latin-ext.woff2",
-      "inter-latin.woff2",
-      "jetbrains-mono-latin-ext.woff2",
-      "jetbrains-mono-latin.woff2",
-      "source-serif-4-latin-ext.woff2",
-      "source-serif-4-latin.woff2",
-    ]);
+  it("has latin and latin-ext for every family and weight", () => {
+    const groups = new Map<string, string[]>();
     for (const face of FONT_FACES) {
-      expect(face.weight).toMatch(/^\d{3} \d{3}$/);
+      const key = `${face.family}|${face.weight}`;
+      groups.set(key, [...(groups.get(key) ?? []), /-latin-ext(-\d+)?\.woff2$/.test(face.file) ? "latin-ext" : "latin"]);
       expect(face.unicodeRange).toMatch(/^U\+0/);
+      expect(face.weight).toMatch(/^(\d{3}|\d{3} \d{3,4})$/);
+    }
+    expect(groups.size).toBeGreaterThanOrEqual(14);
+    for (const [key, subsets] of groups) expect([key, subsets.sort()]).toEqual([key, ["latin", "latin-ext"]]);
+  });
+
+  it("ships a licence file for every family", () => {
+    const slugs = new Set(FONT_FACES.map((f) => f.file.replace(/-latin(-ext)?(-\d+)?\.woff2$/, "")));
+    expect(slugs.size).toBe(14);
+    for (const slug of slugs) {
+      const licence = readFileSync(new URL(`../files/OFL-${slug}.txt`, import.meta.url), "utf8");
+      expect(licence).toContain("SIL Open Font License");
+    }
+  });
+
+  it("includes the pilot families", () => {
+    const families = new Set(FONT_FACES.map((f) => f.family));
+    for (const name of [
+      "Inter Variable",
+      "Source Serif 4 Variable",
+      "JetBrains Mono Variable",
+      "Space Grotesk Variable",
+      "Space Mono",
+      "Archivo Variable",
+      "Sora Variable",
+      "DM Sans Variable",
+      "VT323",
+      "IBM Plex Mono",
+      "Atkinson Hyperlegible",
+      "Archivo Black",
+      "Courier Prime",
+      "Playfair Display Variable",
+    ]) {
+      expect(families, name).toContain(name);
     }
   });
 

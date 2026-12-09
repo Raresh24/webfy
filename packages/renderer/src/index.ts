@@ -1,5 +1,6 @@
 export { escapeHtml, escapeAttr, safeUrl } from "./escape";
 export { themeCss, fontPairOf, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { STYLE_PACKS, STYLE_PACK_IDS, packOf, type StylePack } from "./packs/index";
 export { fontFaceCss, fontAssetPath, fontFacesFor, type FontFace } from "./fonts";
 export { BASE_CSS } from "./css";
 export {

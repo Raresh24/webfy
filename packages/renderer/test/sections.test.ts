@@ -253,6 +253,31 @@ describe("section roots and preview hooks", () => {
     }
   });
 
+  it("hero editorial renders masthead, deck and a caption only with an image", () => {
+    const withImg = renderSection(
+      sec("hero", "editorial", { eyebrow: "E", title: "T", subtitle: "S", image: { src: "https://img.example/a.jpg", alt: "A <b> shop" } }),
+      ctx,
+    );
+    for (const c of ["wf-hero--editorial", "wf-hero--with-image", "wf-hero__masthead", "wf-hero__deck", "wf-hero__figure"]) expect(withImg).toContain(c);
+    expect(withImg).toContain('<figcaption class="wf-hero__caption">A &lt;b&gt; shop</figcaption>');
+    const noImg = renderSection(sec("hero", "editorial", { title: "T" }), ctx);
+    expect(noImg).toContain("wf-hero__masthead");
+    expect(noImg).not.toContain("figcaption");
+    expect(noImg).not.toContain("wf-hero--with-image");
+    const noAlt = renderSection(sec("hero", "editorial", { title: "T", image: { src: "https://img.example/a.jpg", alt: "" } }), ctx);
+    expect(noAlt).toContain("<figure");
+    expect(noAlt).not.toContain("figcaption");
+  });
+  it("text editorial marks the body", () => {
+    expect(renderSection(sec("text", "editorial", { body: "Hi" }), ctx)).toContain("wf-text__body--editorial");
+    expect(renderSection(sec("text", "single", { body: "Hi" }), ctx)).not.toContain("wf-text__body--editorial");
+  });
+  it("preview editorial variants keep the field hooks", () => {
+    const hero = renderSection(sec("hero", "editorial", { eyebrow: "E", title: "T", subtitle: "S" }), previewCtx());
+    for (const p of ["eyebrow", "title", "subtitle"]) expect(hero).toContain(`data-wf-field="${p}"`);
+    expect(renderSection(sec("text", "editorial", { heading: "H", body: "b" }), previewCtx())).toContain('data-wf-field="heading"');
+  });
+
   it("preview hero marks title and primary.label", () => {
     const html = renderSection(sec("hero", "split", { title: "T", primary: { label: "Go", href: "/" } }), previewCtx());
     expect(html).toContain('data-wf-field="title"');

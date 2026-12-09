@@ -1,4 +1,4 @@
-import { SECTION_TYPES, type SectionBackground, type SectionType } from "@webfy/renderer";
+import { SECTION_TYPES, STYLE_PACKS, type SectionBackground, type SectionType } from "@webfy/renderer";
 import { PAGE_SLUG_RE, RESERVED_PAGE_SLUGS, type Page, type Section, type SiteDocument, type Theme } from "@webfy/schema";
 
 type Props = Record<string, unknown>;
@@ -234,6 +234,39 @@ export function removePage(doc: SiteDocument, pageId: string): SiteDocument {
 
 export function updateTheme(doc: SiteDocument, patch: Partial<Theme>): SiteDocument {
   return { ...doc, theme: { ...doc.theme, ...patch } };
+}
+
+/**
+ * Select a style pack (null = Webfy classic: removes `theme.pack`). Picking a pack with an editorial layout
+ * switches every hero and text section to the `editorial` variant; going back leaves variants as they are.
+ * Returns the same object when nothing changes.
+ */
+export function setPack(doc: SiteDocument, pack: string | null): SiteDocument {
+  let next = doc;
+  if (pack === null) {
+    if ("pack" in doc.theme) {
+      const { pack: _p, ...theme } = doc.theme;
+      next = { ...doc, theme };
+    }
+  } else if (doc.theme.pack !== pack) {
+    next = { ...doc, theme: { ...doc.theme, pack } };
+  }
+  if (pack !== null && STYLE_PACKS[pack]?.editorial) {
+    let changed = false;
+    const pages = next.pages.map((page) => {
+      let pageChanged = false;
+      const sections = page.sections.map((s) => {
+        if ((s.type !== "hero" && s.type !== "text") || s.variant === "editorial") return s;
+        pageChanged = true;
+        return { ...s, variant: "editorial" };
+      });
+      if (!pageChanged) return page;
+      changed = true;
+      return { ...page, sections };
+    });
+    if (changed) next = { ...next, pages };
+  }
+  return next;
 }
 
 export function renameSite(doc: SiteDocument, name: string): SiteDocument {

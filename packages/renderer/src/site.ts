@@ -1,5 +1,5 @@
 import { SiteDocumentSchema, type SiteDocument } from "@webfy/schema";
-import { BASE_CSS } from "./css";
+import { BASE_CSS, HERO_EDITORIAL_CSS, TEXT_EDITORIAL_CSS } from "./css";
 import { fontAssetPath, fontFaceCss, fontFacesFor, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
 import { faviconAsset, faviconTag, headTags, robotsTxt, sitemapXml } from "./seo";
@@ -7,6 +7,7 @@ import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
+import { packOf } from "./packs/index";
 import { themeCss } from "./theme";
 
 export interface RenderedFile {
@@ -26,10 +27,12 @@ export function renderSiteCss(
 ): string {
   const used = new Set<string>();
   let usesBackground = false;
+  const editorial = new Set<string>();
   for (const page of doc.pages) {
     for (const s of page.sections) {
       if (isSectionType(s.type)) {
         used.add(s.type);
+        if (s.variant === "editorial") editorial.add(s.type);
         if (sectionBackground(s.style) !== "default") usesBackground = true;
       }
     }
@@ -37,16 +40,21 @@ export function renderSiteCss(
   if (opts.allSections) {
     for (const type of Object.keys(SECTION_TYPES)) used.add(type);
     usesBackground = true;
+    editorial.add("hero").add("text");
   }
+  const pack = packOf(doc.theme);
   const fontUrl = opts.fontUrl ?? ((face: FontFace) => "/" + fontAssetPath(face));
   return [
-    fontFaceCss(doc.theme.fontPair, fontUrl),
+    fontFaceCss(doc.theme, fontUrl),
     themeCss(doc.theme),
     BASE_CSS,
     ...Object.values(SECTION_TYPES)
       .filter((def) => used.has(def.type))
       .map((def) => def.css),
+    editorial.has("hero") ? HERO_EDITORIAL_CSS : "",
+    editorial.has("text") ? TEXT_EDITORIAL_CSS : "",
     usesBackground ? STYLE_CSS : "",
+    pack?.css ?? "",
     NOT_FOUND_CSS,
     opts.isDemo ? DEMO_BADGE_CSS : "",
   ]
@@ -103,7 +111,7 @@ export function renderSite(
   }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
-  for (const face of fontFacesFor(doc.theme.fontPair)) {
+  for (const face of fontFacesFor(doc.theme)) {
     files.push({ path: fontAssetPath(face), contentType: "font/woff2", body: opts.fontBytes(face.file) });
   }
   return files;

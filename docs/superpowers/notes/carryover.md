@@ -129,3 +129,24 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Public Suffix List.** Consider adding `SITES_DOMAIN` to the Public Suffix List once there are outside users, so browsers isolate sites from each other.
 - **The smoke test does not log in.** There is no test account in production, so login and publishing are not covered after a deploy.
 - **Republish skips old sites.** Sites published before migration `0005` have no stored snapshot and are skipped until they are published once more.
+
+### Done in Plan 7 (style packs from the Forme atlas)
+- Seven style packs (Neo-Brutalism, Swiss Grid, Liquid Glass, Terminal / TUI, Accessible Calm, Risograph Duotone, Editorial Magazine), each with a stylesheet, its own fonts and a contrast-checked token set. Tokens are vendored from the Forme atlas at a pinned commit.
+- `tools`: `import-forme` (regenerates `forme.generated.ts`), `showcase` (a site with every section and variant, once per pack) and `tools/showcase/shoot.py` (screenshots and Forme-vs-Webfy comparisons).
+- The editor's Theme tab has a Style picker (Webfy classic plus the seven packs); the editorial pack switches heroes and text sections to the `editorial` variant.
+- The smoke test picks Neo-Brutalism and Editorial Magazine and checks the preview. README has a Style packs gallery; SETUP explains how to update and add packs.
+
+### From Plan 7 (open)
+- **33 more Forme styles.** About 19-21 of them are feasible with levels 1-2 (tokens and CSS). Bento, Anti-design, Isometric, Scrollytelling and Kinetic need level 3 (new markup or scripts). Conversational UI, Command palette, Data dashboard, RPG quest, Spatial, Immersive 3D and Spotlight cursor are interface patterns, not site styles.
+- **Every new section type must be styled in every pack.** A section added later looks unstyled in a pack until its rules are written; the showcase shows this.
+- **Pack fidelity is checked by eye.** There is no pixel test and no CI check for the pack screenshots; review `compare-<id>.png` after a change.
+- **Safari check** of `backdrop-filter` (Liquid Glass) and `mix-blend-mode` (Risograph Duotone) is not done.
+- **Italics are synthesised.** Pack font faces are upright only, so italics (editorial pull quotes and captions, Liquid Glass) are oblique faces made by the browser. True italics need the font pipeline (`packages/fonts/scripts/generate.mjs`).
+- **Page language.** Published pages are `<html lang="en">`, so `hyphens:auto` (editorial columns) hyphenates with English rules. The page language should follow the site language.
+- **Contrast fixes change some inks used for text.** Risograph's pink title becomes magenta-violet (#A53C9A); Neo-Brutalism and Swiss Grid accents are slightly darker for links. Fills keep the raw Forme inks.
+- **Forme's interactive demo widgets (JS) are not ported**, by design. Some decorative details need markup hooks that sections do not have, for example a highlighted word in a headline.
+- **Swiss Grid and Accessible Calm ignore some variants on purpose.** Swiss Grid renders "centered" variants flush-left, and Accessible Calm holds everything to one 680 px column, as those styles' rules say.
+- **`color-mix()` has no fallback.** Safari before 16.2 drops the declarations that use it, in Liquid Glass, Terminal / TUI, Accessible Calm and Editorial Magazine.
+- **Liquid Glass over the brightest orbs.** Text over the brightest orbs can drop to about 3:1, and the orb drift may cost frame rate on low-end phones.
+- **Editorial layout only for existing sections.** A Hero or Text added after choosing Editorial Magazine gets the default variant, not `editorial`.
+- **Existing sites change only when their owner picks a pack and publishes.** After a pack stylesheet changes, run **Republish all sites**.
