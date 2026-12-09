@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
@@ -13,6 +13,29 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "swiss-grid": (css) => {
     expect(css).toContain("counter-increment");
     expect(css).toContain("repeating-linear-gradient");
+  },
+  "liquid-glass": (css) => {
+    expect(css).toContain("var(--color-x1)");
+    // Split on @supports: the text before the first one, and after each block closes, has no backdrop-filter;
+    // every block that holds one is guarded by a backdrop-filter feature query.
+    const parts = css.split("@supports");
+    expect(parts[0]).not.toContain("backdrop-filter");
+    for (const part of parts.slice(1)) {
+      let depth = 0;
+      let end = -1;
+      for (let i = 0; i < part.length; i += 1) {
+        if (part[i] === "{") depth += 1;
+        if (part[i] === "}" && --depth === 0) {
+          end = i;
+          break;
+        }
+      }
+      expect(end).toBeGreaterThan(-1);
+      const block = part.slice(0, end + 1);
+      if (block.includes("backdrop-filter")) expect(block.trimStart()).toMatch(/^\(backdrop-filter/);
+      expect(part.slice(end + 1)).not.toContain("backdrop-filter");
+    }
+    expect(parts.length).toBeGreaterThan(1);
   },
 };
 
