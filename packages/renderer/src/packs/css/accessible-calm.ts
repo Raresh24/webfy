@@ -148,7 +148,7 @@ ${FOCUSABLE.map((s) => `${s}:focus-visible`).join(",")}{outline:${RING};outline-
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary{border-color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
-.wf-hero--editorial .wf-hero__masthead{border-top:${LINE}}
+.wf-hero--editorial .wf-hero__masthead{border-top:${RULE}}
 .wf-hero--editorial .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.25rem, 1.85rem + 1.4vw, 2.75rem));line-height:1.2}
 .wf-hero--editorial .wf-hero__img{border:${LINE};border-radius:var(--radius)}
 .wf-hero__caption{color:var(--color-muted);font-size:1rem}
@@ -284,6 +284,7 @@ ${BOXES.join(",")}{padding:1rem 1.25rem 1.125rem;border:${LINE};border-radius:va
 .wf-form__input:focus-visible{border-color:var(--color-text);background:var(--color-surface)}
 .wf-form__form .wf-btn{min-height:${TARGET}}
 .wf-form__status{font-weight:700}
+.wf-form__status:empty{min-height:0}
 .wf-form__status:not(:empty){padding:.875rem 1.125rem;border:2px solid var(--color-accent-fill);border-radius:var(--radius);background:var(--color-surface)}
 .wf-form--split .wf-form__form{padding:1.25rem}
 @media (min-width:768px){
