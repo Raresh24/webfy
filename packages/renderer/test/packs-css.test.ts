@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "dark-futuristic": (css) => {
+    expect(css).toContain("clip-path:polygon(");
+    expect(css).toContain("steps(");
+  },
   "neon-maximalism": (css) => {
     // Triple-layer glow: one text-shadow declaration with at least three comma-separated layers.
     expect(css).toMatch(/text-shadow:[^;}]*,[^;}]*,[^;}]*[;}]/);
