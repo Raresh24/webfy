@@ -701,5 +701,237 @@ export const FORME_STYLES: Readonly<Record<string, FormeStyle>> = {
       "base": 16,
       "ratio": 1.25
     }
+  },
+  "aurora-gradient": {
+    "id": "aurora-gradient",
+    "name": "Aurora Gradient",
+    "description": "Diffuse fields of colour drifting slowly behind airy content. The mood is calm, optimistic and clear.",
+    "pal": [
+      "#FBF9FF",
+      "#FFFFFF",
+      "#1B1537",
+      "#6D4AFF",
+      "#FF4FA8",
+      "#5E5A7A"
+    ],
+    "extra": [
+      "#36E2C9",
+      "#FFB86B"
+    ],
+    "font": {
+      "display": "Outfit",
+      "displayWeight": 600,
+      "body": "Manrope",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "20px",
+      "border": "1px solid rgba(27,21,55,.10)",
+      "shadow": "0 10px 40px rgba(109,74,255,.14)",
+      "dur": "500ms",
+      "ease": "cubic-bezier(.4,0,.2,1)",
+      "base": 16,
+      "ratio": 1.333
+    }
+  },
+  "grainy-gradient": {
+    "id": "grainy-gradient",
+    "name": "Grainy Gradient",
+    "description": "Warm gradients with film grain and an elegant serif. Digital, yet with the feel of a photograph on paper.",
+    "pal": [
+      "#FBF3EA",
+      "#FFFFFF",
+      "#2A1A14",
+      "#E8553D",
+      "#7A5CFA",
+      "#6F5C52"
+    ],
+    "extra": [
+      "#FFB36B",
+      "#F6D1C1"
+    ],
+    "font": {
+      "display": "Instrument Serif",
+      "displayWeight": 400,
+      "body": "Instrument Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "24px",
+      "border": "none",
+      "shadow": "0 20px 50px rgba(232,85,61,.18)",
+      "dur": "420ms",
+      "ease": "cubic-bezier(.3,.7,.2,1)",
+      "base": 17,
+      "ratio": 1.414
+    }
+  },
+  "organic-fluid": {
+    "id": "organic-fluid",
+    "name": "Organic Fluid",
+    "description": "Flowing forms: blobs, wavy edges and transitions that melt into each other. Nothing has a straight corner.",
+    "pal": [
+      "#E8F6FA",
+      "#FFFFFF",
+      "#0D2B3A",
+      "#0891B2",
+      "#FF7A59",
+      "#4A6575"
+    ],
+    "extra": [
+      "#B5E8F2"
+    ],
+    "font": {
+      "display": "Fraunces",
+      "displayWeight": 600,
+      "body": "DM Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "60% 40% 55% 45% / 50% 60% 40% 50%",
+      "border": "none",
+      "shadow": "0 20px 40px rgba(8,145,178,.18)",
+      "dur": "700ms",
+      "ease": "cubic-bezier(.5,0,.2,1)",
+      "base": 17,
+      "ratio": 1.333
+    }
+  },
+  "y2k-chrome": {
+    "id": "y2k-chrome",
+    "name": "Y2K Chrome",
+    "description": "Early-millennium optimism: glossy chrome, bubbles, sparkles and glass buttons. The future as imagined in 2001.",
+    "pal": [
+      "#E9F0FF",
+      "#F8FBFF",
+      "#101B3D",
+      "#2F5BFF",
+      "#FF4FD8",
+      "#55608A"
+    ],
+    "extra": [
+      "#9EF0FF",
+      "#C0C8E0"
+    ],
+    "font": {
+      "display": "Michroma",
+      "displayWeight": 400,
+      "body": "Exo 2",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "999px",
+      "border": "1px solid rgba(16,27,61,.35)",
+      "shadow": "inset 0 2px 0 rgba(255,255,255,.9), 0 8px 18px rgba(47,91,255,.35)",
+      "dur": "260ms",
+      "ease": "cubic-bezier(.3,1.6,.5,1)",
+      "base": 16,
+      "ratio": 1.333
+    }
+  },
+  "retro-desktop": {
+    "id": "retro-desktop",
+    "name": "Retro Desktop",
+    "description": "A miniature desktop in the browser: draggable windows, icons, a taskbar. Navigation becomes a game of arranging things.",
+    "pal": [
+      "#C9C9C9",
+      "#FFFFFF",
+      "#111111",
+      "#000080",
+      "#B22222",
+      "#4A4A4A"
+    ],
+    "extra": [
+      "#2F6F73",
+      "#808080",
+      "#FFFF99"
+    ],
+    "font": {
+      "display": "Silkscreen",
+      "displayWeight": 400,
+      "body": "Courier Prime",
+      "bodyWeight": 400,
+      "displayFallback": "mono",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "2px outset #FFFFFF",
+      "shadow": "2px 2px 0 #000000",
+      "dur": "0ms",
+      "ease": "steps(1, end)",
+      "base": 15,
+      "ratio": 1.2
+    }
+  },
+  "skeuo-hardware": {
+    "id": "skeuo-hardware",
+    "name": "Skeuomorphic Hardware",
+    "description": "Buttons, knobs, LEDs and faders like a real device. The interface invites touch and experimentation.",
+    "pal": [
+      "#2B2B2E",
+      "#3A3A3F",
+      "#EDEDED",
+      "#FF5A1F",
+      "#3DDC84",
+      "#A8A8B0"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Big Shoulders Display",
+      "displayWeight": 700,
+      "body": "DM Mono",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "12px",
+      "border": "1px solid #1A1A1D",
+      "shadow": "inset 0 1px 0 rgba(255,255,255,.12), 0 6px 14px rgba(0,0,0,.5)",
+      "dur": "160ms",
+      "ease": "cubic-bezier(.3,0,.2,1)",
+      "base": 15,
+      "ratio": 1.25
+    }
+  },
+  "wabi-sabi-minimal": {
+    "id": "wabi-sabi-minimal",
+    "name": "Wabi-Sabi Minimal",
+    "description": "Deliberately empty space, warm imperfection and a slow rhythm. Calm comes from what is missing.",
+    "pal": [
+      "#EFEBE4",
+      "#F7F4EE",
+      "#2B2824",
+      "#8C4A2F",
+      "#5B6B5A",
+      "#6E675E"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Cormorant Garamond",
+      "displayWeight": 500,
+      "body": "Karla",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "2px",
+      "border": "1px solid rgba(43,40,36,.18)",
+      "shadow": "none",
+      "dur": "900ms",
+      "ease": "cubic-bezier(.25,.1,.25,1)",
+      "base": 17,
+      "ratio": 1.333
+    }
   }
 };
