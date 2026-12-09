@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "noir-cinematic": (css) => {
+    expect(css).toContain("feTurbulence");
+    expect(css).toContain("radial-gradient");
+  },
   "dark-futuristic": (css) => {
     expect(css).toContain("clip-path:polygon(");
     expect(css).toContain("steps(");
