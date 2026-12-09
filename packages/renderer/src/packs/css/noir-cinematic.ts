@@ -75,7 +75,7 @@ h1,h2,h3{${H};line-height:.92;overflow-wrap:anywhere}
 /* Scene index and timecode: a small label in the top-left corner of every band. */
 .wf-section{position:relative;counter-increment:wf-scene}
 .wf-section:not(.wf-hero):not(.wf-navbar):not(.wf-footer){padding-top:calc(var(--space-section) + 1.75rem)}
-.wf-section:not(.wf-hero):not(.wf-navbar):not(.wf-footer)::before{content:"SC " counter(wf-scene,decimal-leading-zero) "  \\2022  00:" counter(wf-scene,decimal-leading-zero) ":00";position:absolute;z-index:1;top:.6rem;left:max(1.5rem,calc(50% - 34.5rem + 1.5rem));${MONO};font-size:.6875rem;letter-spacing:.2em;white-space:nowrap;color:var(--color-muted);pointer-events:none}
+.wf-section:not(.wf-hero):not(.wf-navbar):not(.wf-footer)::before{content:"SC " counter(wf-scene,decimal-leading-zero) "  \\2022  00:" counter(wf-scene,decimal-leading-zero) ":00";position:absolute;z-index:1;top:.6rem;left:max(1.5rem,calc(50% - 34.5rem + .5rem));${MONO};font-size:.6875rem;letter-spacing:.2em;white-space:nowrap;color:var(--color-muted);pointer-events:none}
 .wf-section:not(.wf-hero):not(.wf-navbar):not(.wf-footer)::after{content:"";position:absolute;z-index:1;top:.6rem;right:max(1.5rem,calc(50% - 34.5rem + 1.5rem));width:.5rem;height:.5rem;border-radius:50%;background:${RED};pointer-events:none}
 
 /* Buttons: hairline outline, mono caps, fills red on hover over 300ms (the demo's .btn). */
@@ -169,11 +169,11 @@ ${FRAMES.join(",")}{background:${BLK};overflow:hidden;position:relative}
 /* Panels: the demo's .tl (hairline frame on a slightly lifted black). */
 ${PANELS.join(",")}{border:1px solid ${LINE};border-radius:0;background:var(--color-surface);padding:1.25rem;transition:${MOVE}}
 .wf-cards--boxed .wf-cards__item:hover,.wf-testimonials--grid .wf-testimonials__item:hover{border-color:${INK(45)}}
-.wf-cards--boxed .wf-cards__item{padding:0 0 1.25rem}
+.wf-cards--boxed .wf-cards__item{padding:1.25rem 0}
 .wf-cards--boxed .wf-cards__item>*:not(.wf-cards__img){padding-inline:1.25rem}
 .wf-cards__img{aspect-ratio:2.39;border-radius:0;${GRAY};transition:${MOVE}}
 .wf-cards__item:hover .wf-cards__img{${COLOR}}
-.wf-cards--boxed .wf-cards__img{margin-bottom:1rem}
+.wf-cards--boxed .wf-cards__img{margin:-1.25rem 0 1rem}
 .wf-cards__title{${H};font-size:1.75rem;letter-spacing:.1em;line-height:1;color:var(--color-text)}
 .wf-cards__text{color:var(--color-muted);font-size:.9375rem}
 .wf-cards__link{${MONO};color:var(--color-accent);font-size:.75rem;letter-spacing:.22em;text-transform:uppercase;text-decoration:none}

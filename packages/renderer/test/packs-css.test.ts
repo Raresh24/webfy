@@ -9,6 +9,9 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "noir-cinematic": (css) => {
     expect(css).toContain("feTurbulence");
     expect(css).toContain("radial-gradient");
+    // Boxed cards pad the item top/bottom so text-only cards do not touch the frame; the image bleeds up.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem 0}");
+    expect(css).toContain(".wf-cards--boxed .wf-cards__img{margin:-1.25rem 0 1rem}");
   },
   "dark-futuristic": (css) => {
     expect(css).toContain("clip-path:polygon(");
