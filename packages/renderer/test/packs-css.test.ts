@@ -9,6 +9,12 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "pixel-art": (css) => {
     expect(css).toContain("image-rendering:pixelated");
     expect(css).toContain("steps(");
+    // Boxed cards keep padding on all sides; the image bleeds with matching negative margins.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem}");
+    expect(css).toContain("margin:-1.25rem -1.25rem .875rem");
+    expect(css).not.toContain("padding:0 0 1.25rem");
+    // The empty form status is hidden at rest.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
     // Square corners only: every border-radius value is 0.
     for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) expect(m[1]!.trim(), m[0]).toBe("0");
   },

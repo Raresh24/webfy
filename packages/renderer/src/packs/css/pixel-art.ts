@@ -140,7 +140,7 @@ html{scroll-padding-top:5rem}
 /* Section titles: small yellow caps, an 8px pixel bar under each. */
 ${SECTION_HEADINGS.join(",")}{font-size:calc(var(--heading-scale) * clamp(1rem, .7rem + 1.5vw, 1.5rem));line-height:1.5;color:var(--color-accent);overflow-wrap:anywhere}
 ${SECTION_HEADINGS.join("::after,")}::after{content:"";display:block;width:6rem;height:8px;margin-top:.875rem;background:repeating-linear-gradient(90deg,${YEL} 0 8px,transparent 8px 12px)}
-.wf-cta__heading::after{margin-inline:auto}
+.wf-cta--centered .wf-cta__heading::after{margin-inline:auto}
 .wf-text__body--editorial>p:first-child::first-letter{font-family:var(--font-heading);color:var(--color-accent);text-shadow:3px 3px 0 rgba(0,0,0,.95);font-size:2.75rem;line-height:1}
 .wf-text__body,.wf-text-image__body{line-height:1.8;font-size:1.0625rem}
 .wf-cards__intro,.wf-gallery__intro,.wf-video__text,.wf-form__intro,.wf-cta__text{color:var(--color-muted)}
@@ -153,9 +153,8 @@ ${FRAMES.join(",")}{${PX};padding:8px;overflow:hidden}
 
 /* Panels: the demo's .px; hover lights the border cyan, in steps. */
 ${PANELS.join(",")}{${PX};padding:1.25rem;transition:${MOVE}}
-.wf-cards--boxed .wf-cards__item{padding:0 0 1.25rem}
-.wf-cards--boxed .wf-cards__item>*:not(.wf-cards__img){padding-inline:1.25rem}
-.wf-cards--boxed .wf-cards__img{border-bottom:${BORDER};margin-bottom:.5rem}
+.wf-cards--boxed .wf-cards__item{padding:1.25rem}
+.wf-cards--boxed .wf-cards__img{width:calc(100% + 2.5rem);max-width:none;margin:-1.25rem -1.25rem .875rem;border-bottom:${BORDER}}
 .wf-cards--boxed .wf-cards__item:hover,.wf-testimonials--grid .wf-testimonials__item:hover{border-color:${CYAN}}
 .wf-cards__title{${H};font-size:.8125rem;line-height:1.6;color:var(--color-accent)}
 .wf-cards__text{color:var(--color-text);font-size:1rem}
@@ -209,6 +208,7 @@ ${PANELS.join(",")}{${PX};padding:1.25rem;transition:${MOVE}}
 .wf-form__input:focus-visible{border-color:${CYAN};outline:4px solid ${CYAN};outline-offset:0}
 .wf-form__input::placeholder{color:var(--color-muted)}
 .wf-form__status{color:var(--color-text);background:${BLACK};border:${BORDER};box-shadow:4px 4px 0 ${CYAN};padding:.75rem 1rem}
+.wf-form__status:empty{display:none}
 .wf-form__status::before{content:"\\25B6\\00a0";content:"\\25B6\\00a0"/"";color:var(--color-accent)}
 
 /* Footer: the HUD bar again, at the bottom. */
