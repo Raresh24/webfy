@@ -137,7 +137,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - The smoke test picks Neo-Brutalism and Editorial Magazine and checks the preview. README has a Style packs gallery; SETUP explains how to update and add packs.
 
 ### From Plan 7 (open)
-- **33 more Forme styles.** About 19-21 of them are feasible with levels 1-2 (tokens and CSS). Bento, Anti-design, Isometric, Scrollytelling and Kinetic need level 3 (new markup or scripts). Conversational UI, Command palette, Data dashboard, RPG quest, Spatial, Immersive 3D and Spotlight cursor are interface patterns, not site styles.
+- **33 more Forme styles.** Taken up in Plan 8 (21 packs in three waves; wave A is done, see "Done in Plan 8A"). The styles left out, with reasons, are under "From Plan 8 (open)".
 - **Every new section type must be styled in every pack.** A section added later looks unstyled in a pack until its rules are written; the showcase shows this.
 - **Pack fidelity is checked by eye.** There is no pixel test and no CI check for the pack screenshots; review `compare-<id>.png` after a change.
 - **Safari check** of `backdrop-filter` (Liquid Glass) and `mix-blend-mode` (Risograph Duotone) is not done.
@@ -150,3 +150,34 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Liquid Glass over the brightest orbs.** Text over the brightest orbs can drop to about 3:1, and the orb drift may cost frame rate on low-end phones.
 - **Editorial layout only for existing sections.** A Hero or Text added after choosing Editorial Magazine gets the default variant, not `editorial`.
 - **Existing sites change only when their owner picks a pack and publishes.** After a pack stylesheet changes, run **Republish all sites**.
+
+### Done in Plan 8A (seven more Forme style packs)
+- Seven packs: Soft Neumorphism, Claymorphism, Memphis Pop, Dopamine Playful, Comic Halftone, Paper Collage, Botanical Earth (14 in total). Each has a stylesheet, fonts and a contrast-checked token set; the 12 new font families are self-hosted.
+- The Style picker has a filter field ("Filter styles"; name and description, case- and diacritic-insensitive) and a scrollable list; "Webfy classic" always stays first.
+- `--only <id>` for the showcase and `shoot.py` renders and shoots a single pack.
+- Romanian letters (ĂăȘșȚț) are covered in every family by stand-in faces (see "From Plan 8 (open)"); `packages/fonts/test` fails when a family lacks them.
+- Accent-soft band ruling: each new pack sets `.wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text)}` instead of changing `packTokens`, so the Plan 7 packs render as before.
+- Permanent Marker and Special Elite are Apache-2.0 (licence files `APACHE-<slug>.txt`); the other new families are SIL OFL.
+
+### From Plan 8 (open)
+- **Latin-only families.** Bowlby One, Comic Neue and Permanent Marker have no `latin-ext` build in Fontsource; they are listed in `LATIN_ONLY` (`packages/fonts/test/fonts.test.ts`). Lilita One, Fredoka and Special Elite have a latin-ext build that lacks some Romanian letters (Special Elite only ș ț). Stand-in faces under the same family name fill the gaps (published only for sites that use the pack):
+  - Bowlby One: Archivo Black; Special Elite (ș ț only): Courier Prime; Fredoka: Nunito (variable); Lilita One: Baloo 2 800; Comic Neue: Comic Relief; Permanent Marker: Caveat Brush.
+  - The stand-ins look close, not identical (for example Caveat Brush against Permanent Marker caps in mixed-case titles). The latin-ext stand-in files are the full Fontsource subsets, 12-31 KB each.
+- **Deviations from the Forme demos** (the demo wins over the scope table unless noted; interactive widgets, confetti and JS are never ported):
+  - Soft Neumorphism: hairline 1px outlines on buttons and inputs for non-shadow distinguishability (not in the demo); the inset dark shade is a `color-mix` approximation of the demo hex; thermostat dial, toggles and rings not ported.
+  - Claymorphism: primary button text is the dark on-accent ink, not white; hero is left-aligned in the split variant (demo is centred); blob shapes follow Webfy's placement; flip cards, slider and confetti not ported.
+  - Memphis Pop: hero title is white on the purple plate (5.5:1, the demo's navy is 3.1:1) and is one plate (the demo has two tilted word plates, which need markup); buttons and nav links are square like the demo, other pills stay round; shape generator not ported.
+  - Dopamine Playful: no 3px borders or ink shadow on cards and buttons (the demo has none; borders only on inputs and focus rings); per-letter hero title (JS) and the quiz are not ported.
+  - Comic Halftone: section headings use ink on teal, not the demo's white with stroke (white on teal is about 2:1); focus is an ink outline with a yellow ring; halftone is kept off white body panels; BOOM/POW text, sfx and shout/think bubbles not ported.
+  - Paper Collage: shadows on torn (`clip-path`) pieces are `drop-shadow` filters on the parent list, so a torn button outside the hero or CTA wrappers has none; clipped controls drop the clip on focus to show the ring; fibre texture is stronger streaks than the demo's dot grain; the hero uses the showcase art; drag board, shuffle, stickers and notebook tabs not ported.
+  - Botanical Earth: the hero plant is approximated with shape tiles and the paper is subtle SVG noise, not a photo; the animated plant and sliders are not ported.
+- **Comic Halftone raw-red title (Design decision 4).** The hero title and the 404 `h1` use the raw red (`--color-accent-fill`) as text, with a 2px ink stroke and an ink offset shadow, at 48-80 px display size only: 3.17:1 on the yellow panel and 4.08:1 on cream (large text needs 3:1). Do not reuse that red for smaller text.
+- **Comic Halftone editorial drop cap** is a tiny red box and nearly unreadable (parked from review).
+- **Carousel focus ring.** The gallery carousel's focus ring can be clipped by its `overflow-x`; check all packs.
+- **Out of scope (not offered as packs), with reasons:**
+  - Bento grid: needs a tile layout of mixed-size cells, while Webfy sections are full-width bands (level 3, a new section type).
+  - Anti-design chaos: its signature is broken layout and overlapping, rotated blocks across sections; CSS on `wf-*` cannot do it without making content unreadable.
+  - Isometric world: needs isometric 3D scenes (SVG or JS illustrations), not a restyle.
+  - Scrollytelling: needs scroll-driven steps and sticky narrative scenes (JS, a new section type).
+  - Kinetic typography: its point is animated, split text (per-letter spans and JS timelines).
+  - Conversational UI, Command palette SaaS, Data-dense dashboard, RPG quest UI, Spatial UI, Immersive 3D, Spotlight cursor: interface patterns that need their own markup or JS, not looks for a marketing site.

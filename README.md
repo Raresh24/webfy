@@ -23,14 +23,19 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Style packs
 
-Besides the five palettes, a site can use one of seven style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab; "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
+Besides the five palettes, a site can use one of fourteen style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
 
 | | |
 | --- | --- |
 | ![Neo-Brutalism style pack](docs/images/styles/neo-brutalism.png)<br>**Neo-Brutalism**: from Forme's Neo-Brutalism style. | ![Swiss Grid style pack](docs/images/styles/swiss-grid.png)<br>**Swiss Grid**: from Forme's Swiss Grid style. |
 | ![Liquid Glass style pack](docs/images/styles/liquid-glass.png)<br>**Liquid Glass**: from Forme's Liquid Glass style. | ![Terminal / TUI style pack](docs/images/styles/terminal-tui.png)<br>**Terminal / TUI**: from Forme's Terminal / TUI style. |
 | ![Accessible Calm style pack](docs/images/styles/accessible-calm.png)<br>**Accessible Calm**: from Forme's Accessible Calm style. | ![Risograph Duotone style pack](docs/images/styles/risograph-duotone.png)<br>**Risograph Duotone**: from Forme's Risograph Duotone style. |
-| ![Editorial Magazine style pack](docs/images/styles/editorial-magazine.png)<br>**Editorial Magazine**: from Forme's Editorial Magazine style. |  |
+| ![Editorial Magazine style pack](docs/images/styles/editorial-magazine.png)<br>**Editorial Magazine**: from Forme's Editorial Magazine style. | ![Soft Neumorphism style pack](docs/images/styles/soft-neumorphism.png)<br>**Soft Neumorphism**: from Forme's Soft Neumorphism style. |
+| ![Claymorphism style pack](docs/images/styles/claymorphism.png)<br>**Claymorphism**: from Forme's Claymorphism style. | ![Memphis Pop style pack](docs/images/styles/memphis-pop.png)<br>**Memphis Pop**: from Forme's Memphis Pop style. |
+| ![Dopamine Playful style pack](docs/images/styles/dopamine-playful.png)<br>**Dopamine Playful**: from Forme's Dopamine Playful style. | ![Comic Halftone style pack](docs/images/styles/comic-halftone.png)<br>**Comic Halftone**: from Forme's Comic Halftone style. |
+| ![Paper Collage style pack](docs/images/styles/paper-collage.png)<br>**Paper Collage**: from Forme's Paper Collage style. | ![Botanical Earth style pack](docs/images/styles/botanical-earth.png)<br>**Botanical Earth**: from Forme's Botanical Earth style. |
+
+Other Forme styles are not offered as packs; they are listed with the reason in [carryover](docs/superpowers/notes/carryover.md).
 
 ## Architecture
 
