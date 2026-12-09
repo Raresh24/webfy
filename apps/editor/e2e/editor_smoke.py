@@ -407,6 +407,40 @@ def run(base, fake):
             body_bg = preview.element_handle().content_frame().evaluate("getComputedStyle(document.body).backgroundColor")
             check("7. the preview turns dark", body_bg == "rgb(15, 21, 39)", body_bg)
 
+            # 7b. style packs: pick one, check its fonts and shadow in the preview, go back to classic
+            inner = lambda: preview.element_handle().content_frame()
+            page.get_by_role("button", name=re.compile(r"^Home\b")).click()  # the Contact page has no hero
+            frame.locator('[data-wf-section="s-hero"]').wait_for()
+            inspector.get_by_role("tab", name="Theme").click()
+            inspector.get_by_role("group", name="Style").wait_for()
+            title_style = "() => { const t = document.querySelector('.wf-hero__title'); const s = getComputedStyle(t); return [s.fontFamily, s.boxShadow]; }"
+            classic_font = inner().evaluate(title_style)[0]
+            styles = inspector.get_by_role("group", name="Style")
+            check("7b. the Style picker starts on Webfy classic", styles.get_by_role("button", name="Webfy classic").get_attribute("aria-pressed") == "true")
+            styles.get_by_role("button", name="Neo-Brutalism").click()
+            check("7b. the pack is saved", wait_until(page, lambda: fake.doc["theme"].get("pack") == "neo-brutalism"), str(fake.doc["theme"]))
+            check("7b. Neo-Brutalism sets the hero title font", wait_until(page, lambda: inner().evaluate(title_style)[0].startswith('"Space Grotesk Variable"')),
+                  inner().evaluate(title_style)[0])
+            # The title itself has no shadow in this pack; its offset shadow is on the hero's buttons.
+            btn_shadow = "() => getComputedStyle(document.querySelector('.wf-hero .wf-btn')).boxShadow"
+            check("7b. Neo-Brutalism gives the hero button a hard shadow", inner().evaluate(btn_shadow) != "none", inner().evaluate(btn_shadow))
+            styles.get_by_role("button", name="Webfy classic").click()
+            check("7b. Webfy classic brings the earlier font back", wait_until(page, lambda: inner().evaluate(title_style)[0] == classic_font),
+                  f"{inner().evaluate(title_style)[0]} vs {classic_font}")
+            check("7b. the earlier palette is kept", wait_until(page, lambda: fake.doc["theme"]["palette"] == "midnight" and not fake.doc["theme"].get("pack")), str(fake.doc["theme"]))
+            styles.get_by_role("button", name="Editorial Magazine").click()
+            check("7b. Editorial Magazine gives the hero its editorial class",
+                  wait_until(page, lambda: inner().evaluate("() => document.querySelector('.wf-hero--editorial') !== null")))
+            styles.get_by_role("button", name="Webfy classic").click()
+            check("7b. back on classic, the hero keeps the editorial variant", wait_until(page, lambda: not fake.doc["theme"].get("pack") and fake.hero()["variant"] == "editorial"),
+                  str(fake.hero()["variant"]))
+            # Two undos return to classic with the original hero, so the rest of the flow (and the README screenshot) is unchanged.
+            page.get_by_role("button", name="Undo").click()
+            page.get_by_role("button", name="Undo").click()
+            check("7b. undo restores the classic hero", wait_until(page, lambda: not fake.doc["theme"].get("pack") and fake.hero()["variant"] == "split"),
+                  f'{fake.doc["theme"]} {fake.hero()["variant"]}')
+            check("7b. the editorial class is gone", wait_until(page, lambda: inner().evaluate("() => document.querySelector('.wf-hero--editorial') === null")))
+
             # 8. switch to phone
             page.get_by_role("button", name="Phone").click()
             page.wait_for_function("document.querySelector('iframe[title=\"Site preview\"]').contentWindow.innerWidth === 375")

@@ -371,6 +371,20 @@ The **Deploy to production** workflow applies this migration for you, before the
 
 ---
 
+## Updating style packs from Forme
+
+The style packs take their design tokens from the [Forme](https://github.com/Raresh24/forme-atlas) atlas. To pull in a newer version:
+
+1. Clone it: `git clone --depth 1 https://github.com/Raresh24/forme-atlas /tmp/forme-atlas`.
+2. Regenerate the tokens: `pnpm --filter @webfy/tools import-forme -- --forme /tmp/forme-atlas`. This rewrites `packages/renderer/src/packs/forme.generated.ts` and records the commit.
+3. Render the showcase (a site that uses every section and variant, once per pack): `pnpm --filter @webfy/tools showcase -- --out tools/showcase/out`.
+4. Take the screenshots, with a Python venv that has Playwright 1.63.0 (see `tools/showcase/README.md`): `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers <venv>/bin/python -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas`. The `compare-<id>.png` files put the Forme cover next to the Webfy page.
+5. Review the diff and the screenshots by eye (there is no pixel test), copy the shots you want into `docs/images/styles/`, run `pnpm test && pnpm typecheck`, and open a pull request.
+
+To add a pack: add its id to `PILOT_IDS` in `tools/src/import-forme.ts` and run `import-forme`; add its fonts with `packages/fonts/scripts/generate.mjs` (see the comment at the top of that file); write its stylesheet in `packages/renderer/src/packs/css/<id>.ts` and register it in `packs/index.ts`; add its id to the list in `packages/renderer/test/packs-css.test.ts`; then run the showcase and compare. Merging does not change existing sites: a site only changes when its owner picks a pack and publishes. After a pack stylesheet change, run **Republish all sites**.
+
+---
+
 ## Troubleshooting
 
 **`command not found: node` or `pnpm`.** Close Terminal and open it again after installing. Then redo steps 1 and 2 of Part 1.

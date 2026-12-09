@@ -21,6 +21,17 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 - **Publishing and rollback.** Publish writes an immutable deploy to R2 and flips one pointer. Every earlier version stays listed and can be restored. Pruning never touches the live deploy.
 - **Demo mode.** Visitors can try the editor without an account. A demo is one site with tighter limits and is deleted after 24 hours, behind a bot check and a rate limit.
 
+## Style packs
+
+Besides the five palettes, a site can use one of seven style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab; "Webfy classic" keeps the palettes.
+
+| | |
+| --- | --- |
+| ![Neo-Brutalism style pack](docs/images/styles/neo-brutalism.png)<br>**Neo-Brutalism**: from Forme's Neo-Brutalism style. | ![Swiss Grid style pack](docs/images/styles/swiss-grid.png)<br>**Swiss Grid**: from Forme's Swiss Grid style. |
+| ![Liquid Glass style pack](docs/images/styles/liquid-glass.png)<br>**Liquid Glass**: from Forme's Liquid Glass style. | ![Terminal / TUI style pack](docs/images/styles/terminal-tui.png)<br>**Terminal / TUI**: from Forme's Terminal / TUI style. |
+| ![Accessible Calm style pack](docs/images/styles/accessible-calm.png)<br>**Accessible Calm**: from Forme's Accessible Calm style. | ![Risograph Duotone style pack](docs/images/styles/risograph-duotone.png)<br>**Risograph Duotone**: from Forme's Risograph Duotone style. |
+| ![Editorial Magazine style pack](docs/images/styles/editorial-magazine.png)<br>**Editorial Magazine**: from Forme's Editorial Magazine style. |  |
+
 ## Architecture
 
 ```mermaid
@@ -61,7 +72,7 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 ## Tests
 
-`pnpm test` runs 912 tests, all passing: schema 36, fonts 3, renderer 373, sites worker 46, editor 287, API 144, tools 23. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 48 checks) creates a site from a template, edits, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 1000 tests, all passing: schema 36, fonts 5, renderer 442, sites worker 46, editor 294, API 144, tools 33. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 
