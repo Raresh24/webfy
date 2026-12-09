@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Palette as PaletteIcon } from "lucide-react";
-import { FONT_PAIRS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS } from "@webfy/renderer";
+import { FONT_PAIRS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS, packOf } from "@webfy/renderer";
 import { type SiteDocument, type Theme } from "@webfy/schema";
 import { setPack, updateTheme } from "../ops";
 import type { Editor } from "../useEditor";
@@ -46,7 +46,7 @@ export default function ThemeForm({ doc, apply }: Props) {
     if (theme[key] !== value) apply((d) => updateTheme(d, { [key]: value } as Partial<Theme>));
   };
 
-  const pack = theme.pack ? (STYLE_PACKS[theme.pack] ?? null) : null;
+  const pack = packOf(theme);
   const classic = PALETTES[theme.palette as PaletteKey] ?? PALETTES.neutral;
   const pickPack = (id: string | null) => apply((d) => setPack(d, id));
 

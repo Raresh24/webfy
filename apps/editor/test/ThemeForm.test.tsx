@@ -1,5 +1,6 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { createStarterSite } from "@webfy/schema";
 import ThemeForm from "../src/editor/inspector/ThemeForm";
 import { setupEditor } from "./inspectorHarness";
 
@@ -46,6 +47,16 @@ describe("ThemeForm style packs", () => {
     expect(cards).toHaveLength(8);
     expect(cards[0]).toHaveTextContent("Webfy classic");
     expect(cards[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("a pack id that names an Object.prototype key counts as no pack: classic pressed, classic controls shown", () => {
+    const doc = createStarterSite("Cafe");
+    doc.theme.pack = "constructor";
+    setupEditor((ed) => <ThemeForm doc={ed.doc} apply={ed.apply} />, doc);
+    expect(screen.getByRole("button", { name: /Webfy classic/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("group", { name: "Palette" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Fonts" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Corners" })).toBeInTheDocument();
   });
 
   it("picking Swiss Grid applies once, hides palette/fonts/corners and explains why; one undo step", async () => {
