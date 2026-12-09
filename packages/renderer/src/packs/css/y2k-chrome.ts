@@ -64,10 +64,10 @@ export const CSS = `
 body{font-size:1.0625rem;line-height:1.6;overflow-x:clip;background:linear-gradient(180deg,${MIX("var(--color-x1)", 38, "var(--color-bg)")},var(--color-bg) 40%,${MIX(PINK, 9, "var(--color-bg)")}) fixed}
 /* Bubbles: glass spheres with a white highlight, fixed behind the content. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;background:
-radial-gradient(circle at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 38, "transparent")} 8% 62%,${MIX(BLUE, 30, "transparent")} 100%) 6% 18% / clamp(5rem,12vmax,9rem) clamp(5rem,12vmax,9rem) no-repeat,
-radial-gradient(circle at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX(PINK, 22, "transparent")} 8% 62%,${MIX(PINK, 34, "transparent")} 100%) 94% 42% / clamp(3.5rem,8vmax,6rem) clamp(3.5rem,8vmax,6rem) no-repeat,
-radial-gradient(circle at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 38, "transparent")} 8% 62%,${MIX(BLUE, 30, "transparent")} 100%) 82% 92% / clamp(6rem,16vmax,12rem) clamp(6rem,16vmax,12rem) no-repeat,
-radial-gradient(circle at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 30, "transparent")} 8% 62%,${MIX(BLUE, 24, "transparent")} 100%) 12% 78% / clamp(3rem,7vmax,5rem) clamp(3rem,7vmax,5rem) no-repeat}
+radial-gradient(circle closest-side at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 38, "transparent")} 8% 62%,${MIX(BLUE, 30, "transparent")} 92%,transparent 100%) 6% 18% / clamp(5rem,12vmax,9rem) clamp(5rem,12vmax,9rem) no-repeat,
+radial-gradient(circle closest-side at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX(PINK, 22, "transparent")} 8% 62%,${MIX(PINK, 34, "transparent")} 92%,transparent 100%) 94% 42% / clamp(3.5rem,8vmax,6rem) clamp(3.5rem,8vmax,6rem) no-repeat,
+radial-gradient(circle closest-side at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 38, "transparent")} 8% 62%,${MIX(BLUE, 30, "transparent")} 92%,transparent 100%) 82% 92% / clamp(6rem,16vmax,12rem) clamp(6rem,16vmax,12rem) no-repeat,
+radial-gradient(circle closest-side at 34% 30%,rgba(255,255,255,.9) 0 7%,${MIX("var(--color-x1)", 30, "transparent")} 8% 62%,${MIX(BLUE, 24, "transparent")} 92%,transparent 100%) 12% 78% / clamp(3rem,7vmax,5rem) clamp(3rem,7vmax,5rem) no-repeat}
 h1,h2,h3{${H};line-height:1.15;overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
 ::selection{background:${BLUE};color:var(--color-on-accent-fill)}
@@ -146,11 +146,10 @@ ${TITLES_OFF}{${CHROME_OFF}}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary{background:${GEL_BLUE};color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--secondary{background:${GEL_SILVER};color:var(--color-text)}
 /* With an image: dark scrim, white type, no orb, light rings. */
-.wf-hero--fullbleed.wf-hero--with-image{background:var(--color-bg);color:var(--color-on-scrim)}
+.wf-hero--fullbleed.wf-hero--with-image{background:var(--color-text);color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image::before{display:none}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{color:var(--color-on-scrim);text-shadow:0 2px 0 ${MIX(INK, 80, "transparent")},0 4px 18px rgba(0,0,0,.5)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:var(--color-on-scrim)}
-.wf-hero--fullbleed.wf-hero--with-image .wf-hero__media::after{background:linear-gradient(to top,var(--color-scrim),transparent 70%),linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3))}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:active{background-color:${BLUE};color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:active{color:var(--color-text)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
