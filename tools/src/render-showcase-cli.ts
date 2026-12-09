@@ -11,8 +11,23 @@ function outDir(): string {
   return resolve(process.env.INIT_CWD ?? process.cwd(), v);
 }
 
+/** `--only a,b` (repeatable): render just these ids ("classic" or pack ids). Default: all. */
+function only(): string[] | null {
+  const ids: string[] = [];
+  process.argv.forEach((a, i) => {
+    if (a === "--only") ids.push(...(process.argv[i + 1] ?? "").split(",").filter(Boolean));
+  });
+  if (process.argv.includes("--only") && ids.length === 0) throw new Error("--only needs an id");
+  const known = ["classic", ...STYLE_PACK_IDS];
+  const bad = ids.filter((id) => !known.includes(id));
+  if (bad.length) throw new Error(`unknown id for --only: ${bad.join(", ")}`);
+  return ids.length ? ids : null;
+}
+
 const out = outDir();
+const wanted = only();
 for (const id of ["classic", ...STYLE_PACK_IDS]) {
+  if (wanted && !wanted.includes(id)) continue;
   const doc = showcaseDoc(id === "classic" ? null : id);
   const valid = validateForPublish(doc);
   if (!valid.ok) throw new Error(`${id}: ${JSON.stringify(valid.errors)}`);

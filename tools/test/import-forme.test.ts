@@ -93,7 +93,7 @@ describe("toFormeStyle dna values that land in CSS", () => {
 });
 
 describe("PILOT_IDS", () => {
-  it("lists the seven pilots in order", () => {
+  it("lists the pilots in order", () => {
     expect(PILOT_IDS).toEqual([
       "neo-brutalism",
       "swiss-grid",
@@ -102,6 +102,13 @@ describe("PILOT_IDS", () => {
       "accessible-calm",
       "risograph-duotone",
       "editorial-magazine",
+      "soft-neumorphism",
+      "claymorphism",
+      "memphis-pop",
+      "dopamine-playful",
+      "comic-halftone",
+      "paper-collage",
+      "botanical-earth",
     ]);
   });
 });

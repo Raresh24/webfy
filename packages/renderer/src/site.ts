@@ -111,8 +111,13 @@ export function renderSite(
   }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
+  // A stand-in face may share its file with another family of the theme: publish each file once.
+  const fontPaths = new Set<string>();
   for (const face of fontFacesFor(doc.theme)) {
-    files.push({ path: fontAssetPath(face), contentType: "font/woff2", body: opts.fontBytes(face.file) });
+    const path = fontAssetPath(face);
+    if (fontPaths.has(path)) continue;
+    fontPaths.add(path);
+    files.push({ path, contentType: "font/woff2", body: opts.fontBytes(face.file) });
   }
   return files;
 }

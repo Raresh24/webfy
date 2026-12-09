@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Palette as PaletteIcon } from "lucide-react";
 import { FONT_PAIRS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS, packOf } from "@webfy/renderer";
 import { type SiteDocument, type Theme } from "@webfy/schema";
@@ -34,12 +34,16 @@ const SPACING: readonly { value: Theme["spacing"]; label: string }[] = [
   { value: "relaxed", label: "Relaxed" },
 ];
 
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function ThemeForm({ doc, apply }: Props) {
   const paletteId = useId();
   const fontsId = useId();
-  const styleId = useId();
+  const filterId = useId();
+  const [query, setQuery] = useState("");
+  const gridRef = useRef<HTMLDivElement>(null);
   const { theme } = doc;
 
   const setTheme = <K extends keyof Theme>(key: K, value: Theme[K]) => {
@@ -48,6 +52,15 @@ export default function ThemeForm({ doc, apply }: Props) {
 
   const pack = packOf(theme);
   const classic = PALETTES[theme.palette as PaletteKey] ?? PALETTES.neutral;
+  useEffect(() => {
+    const el = gridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    el?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+  const needle = fold(query.trim());
+  const visibleIds = STYLE_PACK_IDS.filter((id) => {
+    const p = STYLE_PACKS[id]!;
+    return !needle || fold(`${p.name} ${p.description}`).includes(needle);
+  });
   const pickPack = (id: string | null) => apply((d) => setPack(d, id));
 
   return (
@@ -64,10 +77,25 @@ export default function ThemeForm({ doc, apply }: Props) {
 
       <section className="insp-block" aria-label="Look">
         <div className="insp-field">
-          <span id={styleId} className="insp-label">
-            Style
-          </span>
-          <div className="insp-palettes insp-styles" role="group" aria-labelledby={styleId}>
+          <span className="insp-label">Style</span>
+          <label htmlFor={filterId} className="insp-label insp-styles-filter__label">
+            Filter styles
+          </label>
+          <input
+            id={filterId}
+            type="search"
+            className="input insp-input insp-styles-filter"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search styles"
+            autoComplete="off"
+          />
+          <div
+            ref={gridRef}
+            className="insp-palettes insp-styles insp-styles-scroll"
+            role="group"
+            aria-label="Styles"
+          >
             <button
               type="button"
               className="insp-palette insp-style"
@@ -90,7 +118,7 @@ export default function ThemeForm({ doc, apply }: Props) {
               </span>
               <span className="insp-palette__name">Webfy classic</span>
             </button>
-            {STYLE_PACK_IDS.map((id) => {
+            {visibleIds.map((id) => {
               const p = STYLE_PACKS[id]!;
               const v = p.tokens.vars;
               return (
@@ -116,6 +144,13 @@ export default function ThemeForm({ doc, apply }: Props) {
               );
             })}
           </div>
+          {needle && visibleIds.length === 0 && (
+            <p className="insp-hint" role="status">
+              No style matches {"\u201c"}
+              {query.trim()}
+              {"\u201d"}.
+            </p>
+          )}
           {pack === null && <p className="insp-hint">Your own palette, fonts and corners</p>}
           {pack?.editorial && <p className="insp-hint">Headers and text blocks switched to the editorial layout.</p>}
         </div>

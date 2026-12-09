@@ -1,6 +1,6 @@
 """Screenshots of the showcase sites and side-by-side comparisons with the Forme covers.
 
-Usage: python3 -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas
+Usage: python3 -I tools/showcase/shoot.py --out tools/showcase/out --forme /tmp/forme-atlas [--only <id>[,<id>]]
 Run render-showcase-cli first (pnpm --filter @webfy/tools showcase -- --out tools/showcase/out).
 """
 import argparse
@@ -110,12 +110,19 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--forme", required=True)
     ap.add_argument("--crop-top", action="store_true", help="deprecated no-op: <id>-top.png is always written")
+    ap.add_argument("--only", action="append", default=[], help="shoot only these site ids (repeatable or comma list); default: all")
     args = ap.parse_args()
+    only = {i for chunk in args.only for i in chunk.split(",") if i}
     out = pathlib.Path(args.out).resolve()
     forme = pathlib.Path(args.forme).resolve()
     shots = out / "shots"
     shots.mkdir(parents=True, exist_ok=True)
     sites = sorted(p for p in out.iterdir() if p.is_dir() and (p / "index.html").exists())
+    if only:
+        missing = only - {p.name for p in sites}
+        if missing:
+            raise SystemExit(f"no rendered site for: {', '.join(sorted(missing))}")
+        sites = [p for p in sites if p.name in only]
     if not sites:
         raise SystemExit("no site folders in --out; run the showcase CLI first")
 

@@ -857,3 +857,20 @@
 .insp-style .insp-palette__name {
   font-size: 11px;
 }
+
+/* Style picker filter and scroll area (all packs would otherwise make the grid very tall). */
+.insp-styles-filter__label {
+  display: block;
+  margin-top: 6px;
+}
+
+.insp-styles-filter {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.insp-styles-scroll {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 2px;
+}
