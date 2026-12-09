@@ -39,6 +39,59 @@ describe("ThemeForm", () => {
   });
 });
 
+describe("ThemeForm style packs", () => {
+  it("shows Webfy classic plus seven pack cards, classic pressed by default", () => {
+    setup();
+    const cards = within(screen.getByRole("group", { name: "Style" })).getAllByRole("button");
+    expect(cards).toHaveLength(8);
+    expect(cards[0]).toHaveTextContent("Webfy classic");
+    expect(cards[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("picking Swiss Grid applies once, hides palette/fonts/corners and explains why; one undo step", async () => {
+    const { user, ed, keys } = setup();
+    await user.click(screen.getByRole("button", { name: "Swiss Grid" }));
+    expect(keys).toHaveLength(1);
+    expect(ed().doc.theme.pack).toBe("swiss-grid");
+    expect(screen.getByRole("button", { name: "Swiss Grid" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("group", { name: "Palette" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Fonts" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Corners" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Spacing" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Colours, fonts and corners come from the Swiss Grid style. Choose Webfy classic to customise them.",
+      ),
+    ).toBeInTheDocument();
+    act(() => ed().undo());
+    expect("pack" in ed().doc.theme).toBe(false);
+    expect(screen.getByRole("group", { name: "Palette" })).toBeInTheDocument();
+  });
+
+  it("Editorial switches heroes and text to editorial; undo restores; going back to classic keeps them", async () => {
+    const { user, ed, initial } = setup();
+    const variants = (d: typeof initial) => d.pages.flatMap((p) => p.sections.map((s) => s.variant));
+    const before = variants(initial);
+    await user.click(screen.getByRole("button", { name: "Editorial Magazine" }));
+    expect(screen.getByText("Headers and text blocks switched to the editorial layout.")).toBeInTheDocument();
+    const after = ed().doc.pages.flatMap((p) => p.sections);
+    expect(after.filter((s) => s.type === "hero" || s.type === "text").every((s) => s.variant === "editorial")).toBe(
+      true,
+    );
+    act(() => ed().undo());
+    expect(variants(ed().doc)).toEqual(before);
+    expect("pack" in ed().doc.theme).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Editorial Magazine" }));
+    await user.click(screen.getByRole("button", { name: "Webfy classic" }));
+    expect("pack" in ed().doc.theme).toBe(false);
+    const heroes = ed()
+      .doc.pages.flatMap((p) => p.sections)
+      .filter((s) => s.type === "hero");
+    expect(heroes.length).toBeGreaterThan(0);
+    expect(heroes.every((s) => s.variant === "editorial")).toBe(true);
+  });
+});
+
 describe("Inspector", () => {
   it("selecting a section brings the Selection tab back", async () => {
     const { default: Inspector } = await import("../src/editor/inspector/Inspector");

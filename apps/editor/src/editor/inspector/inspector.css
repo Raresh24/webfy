@@ -847,3 +847,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Style picker: Webfy classic plus the style packs, four cards per row. */
+.insp-styles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 10px;
+}
+
+.insp-style .insp-palette__name {
+  font-size: 11px;
+}

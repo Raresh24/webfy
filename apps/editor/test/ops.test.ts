@@ -11,6 +11,7 @@ import {
   removeSection,
   replaceSectionProps,
   renameSite,
+  setPack,
   setSectionBackground,
   setSectionVariant,
   slugifyPage,
@@ -230,5 +231,40 @@ describe("replaceSectionProps", () => {
     const home = doc.pages[0]!;
     replaceSectionProps(doc, home.id, home.sections[1]!.id, { title: "Fresh" });
     expect(doc).toEqual(before);
+  });
+});
+
+describe("setPack", () => {
+  it("sets theme.pack and leaves palette, fontPair and radius alone", () => {
+    const doc = starter();
+    const next = setPack(doc, "swiss-grid");
+    expect(next.theme).toEqual({ ...doc.theme, pack: "swiss-grid" });
+    valid(next);
+  });
+
+  it("null removes the key", () => {
+    const next = setPack(setPack(starter(), "swiss-grid"), null);
+    expect("pack" in next.theme).toBe(false);
+  });
+
+  it("an editorial pack switches every hero and text section, others untouched", () => {
+    const doc = starter();
+    const next = setPack(doc, "editorial-magazine");
+    const all = (d: SiteDocument) => d.pages.flatMap((p) => p.sections);
+    all(next).forEach((s, i) => {
+      const old = all(doc)[i]!;
+      if (s.type === "hero" || s.type === "text") expect(s.variant).toBe("editorial");
+      else expect(s).toBe(old);
+    });
+    valid(next);
+  });
+
+  it("returns the same doc when nothing changes", () => {
+    const doc = starter();
+    expect(setPack(doc, null)).toBe(doc);
+    const packed = setPack(doc, "swiss-grid");
+    expect(setPack(packed, packed.theme.pack!)).toBe(packed);
+    const ed = setPack(doc, "editorial-magazine");
+    expect(setPack(ed, "editorial-magazine")).toBe(ed);
   });
 });
