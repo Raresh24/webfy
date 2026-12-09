@@ -80,7 +80,7 @@ const on = (list: string[], suffix: string) => list.map((s) => s + suffix).join(
 export const CSS = `
 :root{--rd-off:3px}
 body{position:relative;font-size:1rem;line-height:1.6}
-body::before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:${INK};opacity:.16;-webkit-mask:${GRAIN};mask:${GRAIN}}
+body::before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:${INK};opacity:.1;-webkit-mask:${GRAIN};mask:${GRAIN}}
 h1,h2,h3{${H};line-height:1.02}
 :focus-visible{outline:3px solid ${BLUE};outline-offset:3px}
 ::selection{background:${PINK};color:var(--color-on-accent-fill)}
@@ -147,11 +147,16 @@ h1,h2,h3{${H};line-height:1.02}
 .wf-hero--fullbleed .wf-hero__subtitle,.wf-hero--fullbleed .wf-eyebrow{color:inherit}
 .wf-hero--fullbleed .wf-eyebrow{border-color:currentColor}
 .wf-hero--fullbleed .wf-btn{box-shadow:${OFF} ${OFF} 0 ${INK}}
+.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary,.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary:hover{background:${PINK};color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed .wf-btn--secondary,.wf-hero--fullbleed .wf-btn--secondary:hover{background:var(--color-surface);color:${INK}}
 .wf-hero--fullbleed.wf-hero--with-image::before{z-index:1}
 .wf-hero--editorial .wf-hero__masthead{border-top:${LINE}}
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:${LINE}}
-.wf-hero--editorial .wf-hero__img{border:${LINE};${MONO}}
+.wf-hero--editorial .wf-hero__img{border:${LINE};${GREY}}
+.wf-hero__figure{position:relative;isolation:isolate}
+.wf-hero__figure::before,.wf-hero__figure::after{content:"";position:absolute;top:0;left:0;right:0;z-index:1;aspect-ratio:16/9;pointer-events:none}
+.wf-hero__figure::before{background:${BLUE};mix-blend-mode:screen}
+.wf-hero__figure::after{background:${PINK};mix-blend-mode:multiply;opacity:.5}
 .wf-hero__caption{color:${INK};${LABEL};font-weight:400;letter-spacing:.06em}
 @media (min-width:900px){
 .wf-hero--split .wf-hero__inner{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:clamp(2rem,4vw,3.5rem)}
@@ -170,7 +175,7 @@ ${on(DUO_WRAPS, "::after")}{background:${PINK};mix-blend-mode:multiply;opacity:.
 .wf-cards__img{${MONO}}
 .wf-cards__item:has(> .wf-cards__img){isolation:isolate}
 .wf-cards__item:has(> .wf-cards__img) .wf-cards__img{${GREY}}
-.wf-cards__item:has(> .wf-cards__img)::after{content:"";position:absolute;top:0;left:0;right:0;aspect-ratio:3/2;pointer-events:none;background:${BLUE};mix-blend-mode:screen}
+.wf-cards__item:has(> .wf-cards__img)::after{content:"";position:absolute;z-index:1;top:0;left:0;right:0;aspect-ratio:3/2;pointer-events:none;background:${BLUE};mix-blend-mode:screen}
 
 ${SECTION_HEADINGS.join(",")}{color:${BLUE};font-size:calc(var(--heading-scale) * clamp(2rem, 1.2rem + 3vw, 3.5rem));line-height:1.02}
 .wf-text__heading{max-width:20ch}
