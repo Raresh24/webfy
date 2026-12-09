@@ -12,6 +12,10 @@
 //   Permanent Marker and Special Elite are Apache-2.0: their licence is `files/APACHE-<slug>.txt`.
 //   Romanian stand-ins (latin-ext subsets only, same version): @fontsource/comic-relief@5.3.1 (400, 700), caveat-brush@5.3.1 (400),
 //   baloo-2@5.3.1 static 800 (`baloo-2-latin-ext-800.woff2`). Other stand-ins reuse files already listed (Archivo Black, Courier Prime, Nunito).
+//   Wave B (Plan 8): @fontsource-variable/{orbitron,exo-2,cinzel,josefin-sans,pixelify-sans}@5.3.1 (`*-wght-normal.woff2`),
+//   @fontsource/{monoton,bebas-neue,share-tech-mono,press-start-2p}@5.3.1 (400), rajdhani@5.3.1 (700), chakra-petch@5.3.1 (600), barlow-condensed@5.3.1 (600)
+//   Latin only (no latin-ext file in the package): Orbitron, Share Tech Mono.
+//   Wave B Romanian stand-ins reuse files already listed: Exo 2 (for Orbitron), Chakra Petch 600 (Rajdhani Ț ț), Pixelify Sans (Press Start 2P Ș ș), JetBrains Mono (Share Tech Mono).
 // Static files are named `<slug>-latin-<weight>.woff2` / `<slug>-latin-ext-<weight>.woff2`; each package's LICENSE is `files/OFL-<slug>.txt`.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -69,6 +73,19 @@ const FACES = [
   ...latinOnly("Permanent Marker", "permanent-marker", ["400"]),
   ...fixed("Special Elite", "special-elite", ["400"]),
   ...fixed("Young Serif", "young-serif", ["400"]),
+  // Wave B
+  { family: "Orbitron Variable", file: "orbitron-latin.woff2", weight: "400 900", unicodeRange: LATIN },
+  ...variable("Exo 2 Variable", "exo-2", "100 900"),
+  ...fixed("Monoton", "monoton", ["400"]),
+  ...fixed("Rajdhani", "rajdhani", ["700"]),
+  ...fixed("Chakra Petch", "chakra-petch", ["600"]),
+  ...fixed("Bebas Neue", "bebas-neue", ["400"]),
+  ...variable("Cinzel Variable", "cinzel", "400 900"),
+  ...variable("Josefin Sans Variable", "josefin-sans", "100 700"),
+  ...fixed("Barlow Condensed", "barlow-condensed", ["600"]),
+  ...latinOnly("Share Tech Mono", "share-tech-mono", ["400"]),
+  ...fixed("Press Start 2P", "press-start-2p", ["400"]),
+  ...variable("Pixelify Sans Variable", "pixelify-sans", "400 700"),
   // Romanian stand-ins. Weights equal the backed faces' (a family's faces must share one weight set to be matched together).
   standIn("Bowlby One", "archivo-black-latin-ext-400.woff2", "400"),
   standIn("Special Elite", "courier-prime-latin-ext-400.woff2", "400", "U+0218-021B"), // its own face has Ă ă and the cedilla forms
@@ -77,6 +94,10 @@ const FACES = [
   standIn("Comic Neue", "comic-relief-latin-ext-400.woff2", "400"),
   standIn("Comic Neue", "comic-relief-latin-ext-700.woff2", "700"),
   standIn("Permanent Marker", "caveat-brush-latin-ext-400.woff2", "400"),
+  standIn("Orbitron Variable", "exo-2-latin-ext.woff2", "400 900"),
+  standIn("Rajdhani", "chakra-petch-latin-ext-600.woff2", "700", "U+0162-0163,U+021A-021B"), // own face has Ă ă Ș ș and the cedilla Ş ş
+  standIn("Press Start 2P", "pixelify-sans-latin-ext.woff2", "400", "U+0218-0219"), // own face lacks only Ș ș
+  standIn("Share Tech Mono", "jetbrains-mono-latin-ext.woff2", "400"),
 ];
 
 const root = new URL("../", import.meta.url);

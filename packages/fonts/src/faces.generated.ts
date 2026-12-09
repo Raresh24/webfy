@@ -409,6 +409,160 @@ export const FONT_FACES: readonly FontFace[] = [
     "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
   },
   {
+    "family": "Orbitron Variable",
+    "file": "orbitron-latin.woff2",
+    "hash": "c25a9f9d",
+    "weight": "400 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Exo 2 Variable",
+    "file": "exo-2-latin.woff2",
+    "hash": "4a259dde",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Exo 2 Variable",
+    "file": "exo-2-latin-ext.woff2",
+    "hash": "a3b66800",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Monoton",
+    "file": "monoton-latin-400.woff2",
+    "hash": "54dd0ac1",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Monoton",
+    "file": "monoton-latin-ext-400.woff2",
+    "hash": "d6f53ac7",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Rajdhani",
+    "file": "rajdhani-latin-700.woff2",
+    "hash": "5b7e4a6f",
+    "weight": "700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Rajdhani",
+    "file": "rajdhani-latin-ext-700.woff2",
+    "hash": "c6b9df58",
+    "weight": "700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Chakra Petch",
+    "file": "chakra-petch-latin-600.woff2",
+    "hash": "a5888696",
+    "weight": "600",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Chakra Petch",
+    "file": "chakra-petch-latin-ext-600.woff2",
+    "hash": "eb128c93",
+    "weight": "600",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Bebas Neue",
+    "file": "bebas-neue-latin-400.woff2",
+    "hash": "a7c90c89",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Bebas Neue",
+    "file": "bebas-neue-latin-ext-400.woff2",
+    "hash": "16c95ce4",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Cinzel Variable",
+    "file": "cinzel-latin.woff2",
+    "hash": "09941fb1",
+    "weight": "400 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Cinzel Variable",
+    "file": "cinzel-latin-ext.woff2",
+    "hash": "8fc2606f",
+    "weight": "400 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Josefin Sans Variable",
+    "file": "josefin-sans-latin.woff2",
+    "hash": "21efe155",
+    "weight": "100 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Josefin Sans Variable",
+    "file": "josefin-sans-latin-ext.woff2",
+    "hash": "e9dfe6f6",
+    "weight": "100 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Barlow Condensed",
+    "file": "barlow-condensed-latin-600.woff2",
+    "hash": "215a93c6",
+    "weight": "600",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Barlow Condensed",
+    "file": "barlow-condensed-latin-ext-600.woff2",
+    "hash": "aef7edf5",
+    "weight": "600",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Share Tech Mono",
+    "file": "share-tech-mono-latin-400.woff2",
+    "hash": "41e6b9f2",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Press Start 2P",
+    "file": "press-start-2p-latin-400.woff2",
+    "hash": "afec8699",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Press Start 2P",
+    "file": "press-start-2p-latin-ext-400.woff2",
+    "hash": "3c7df3a1",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Pixelify Sans Variable",
+    "file": "pixelify-sans-latin.woff2",
+    "hash": "4a5633a0",
+    "weight": "400 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Pixelify Sans Variable",
+    "file": "pixelify-sans-latin-ext.woff2",
+    "hash": "0afa0101",
+    "weight": "400 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
     "family": "Bowlby One",
     "file": "archivo-black-latin-ext-400.woff2",
     "hash": "a69dfe4f",
@@ -454,6 +608,34 @@ export const FONT_FACES: readonly FontFace[] = [
     "family": "Permanent Marker",
     "file": "caveat-brush-latin-ext-400.woff2",
     "hash": "55ba7093",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Orbitron Variable",
+    "file": "exo-2-latin-ext.woff2",
+    "hash": "a3b66800",
+    "weight": "400 900",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Rajdhani",
+    "file": "chakra-petch-latin-ext-600.woff2",
+    "hash": "eb128c93",
+    "weight": "700",
+    "unicodeRange": "U+0162-0163,U+021A-021B"
+  },
+  {
+    "family": "Press Start 2P",
+    "file": "pixelify-sans-latin-ext.woff2",
+    "hash": "0afa0101",
+    "weight": "400",
+    "unicodeRange": "U+0218-0219"
+  },
+  {
+    "family": "Share Tech Mono",
+    "file": "jetbrains-mono-latin-ext.woff2",
+    "hash": "79bfdab9",
     "weight": "400",
     "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
   }

@@ -7,12 +7,12 @@ import { fontBytes } from "../src/data";
 const read = (file: string) => new Uint8Array(readFileSync(new URL(`../files/${file}`, import.meta.url)));
 
 // Families whose package ships no latin-ext subset.
-const LATIN_ONLY = new Set(["Bowlby One", "Comic Neue", "Permanent Marker"]);
+const LATIN_ONLY = new Set(["Bowlby One", "Comic Neue", "Permanent Marker", "Orbitron Variable", "Share Tech Mono"]);
 // Families licensed under Apache-2.0 instead of the SIL OFL (licence file is APACHE-<slug>.txt).
 const APACHE = new Set(["permanent-marker", "special-elite"]);
 
 // Stand-in faces (same family name, other font file) supply the Romanian letters a family lacks.
-const isStandIn = (f: { unicodeRange: string }) => /^U\+(0102|015E|0218)/.test(f.unicodeRange);
+const isStandIn = (f: { unicodeRange: string }) => /^U\+(0102|015E|0162|0218)/.test(f.unicodeRange);
 
 /** Whether a CSS unicode-range list (`U+0102-0103,U+0218`) covers a code point. */
 const covers = (range: string, cp: number) =>
@@ -37,7 +37,7 @@ describe("@webfy/fonts", () => {
 
   it("registers stand-in faces after the family's own faces", () => {
     const families = new Set(FONT_FACES.filter(isStandIn).map((f) => f.family));
-    expect(families.size).toBe(6);
+    expect(families.size).toBe(10);
     for (const family of families) {
       const own = FONT_FACES.filter((f) => f.family === family);
       const firstStandIn = own.findIndex(isStandIn);
@@ -62,7 +62,7 @@ describe("@webfy/fonts", () => {
 
   it("ships a licence file for every family", () => {
     const slugs = new Set(FONT_FACES.map((f) => f.file.replace(/-latin(-ext)?(-\d+)?\.woff2$/, "")));
-    expect(slugs.size).toBe(28);
+    expect(slugs.size).toBe(40);
     for (const slug of slugs) {
       const apache = APACHE.has(slug);
       const file = apache ? `APACHE-${slug}.txt` : `OFL-${slug}.txt`;
@@ -100,6 +100,18 @@ describe("@webfy/fonts", () => {
       "Permanent Marker",
       "Special Elite",
       "Young Serif",
+      "Orbitron Variable",
+      "Exo 2 Variable",
+      "Monoton",
+      "Rajdhani",
+      "Chakra Petch",
+      "Bebas Neue",
+      "Cinzel Variable",
+      "Josefin Sans Variable",
+      "Barlow Condensed",
+      "Share Tech Mono",
+      "Press Start 2P",
+      "Pixelify Sans Variable",
     ]) {
       expect(families, name).toContain(name);
     }

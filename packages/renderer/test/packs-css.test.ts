@@ -2,10 +2,75 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "pixel-art": (css) => {
+    expect(css).toContain("image-rendering:pixelated");
+    expect(css).toContain("steps(");
+    // Boxed cards keep padding on all sides; the image bleeds with matching negative margins.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem}");
+    expect(css).toContain("margin:-1.25rem -1.25rem .875rem");
+    expect(css).not.toContain("padding:0 0 1.25rem");
+    // The empty form status is hidden at rest.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // Square corners only: every border-radius value is 0.
+    for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) expect(m[1]!.trim(), m[0]).toBe("0");
+  },
+  "blueprint-technical": (css) => {
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+    // Graph paper: 8px minor and 64px major lines drawn with linear-gradient; dashed dimension lines.
+    expect(css).toContain("linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px)");
+    expect(css).toContain("background-size:64px 64px,64px 64px,8px 8px,8px 8px");
+    expect(css).toContain("dashed");
+  },
+  "art-deco-luxe": (css) => {
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // The gallery focus ring sits outside the link (an inner ring is painted over by the zoomed image).
+    expect(css).toMatch(/\.wf-gallery__link:focus-visible\{outline-offset:2px/);
+    expect(css).not.toMatch(/outline-offset:-\d/);
+    // Fan ornaments are SVG data URIs used as masks; frames are double lines.
+    expect(css).toContain('url("data:image/svg+xml');
+    expect(css).toContain("double");
+  },
+  "noir-cinematic": (css) => {
+    expect(css).toContain("feTurbulence");
+    expect(css).toContain("radial-gradient");
+    // Boxed cards pad the item top/bottom so text-only cards do not touch the frame; the image bleeds up.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem 0}");
+    expect(css).toContain(".wf-cards--boxed .wf-cards__img{width:100%;margin:-1.25rem 0 1rem}");
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // The gallery focus ring sits outside the link (an inner ring is painted over by the zoomed image).
+    expect(css).toContain(".wf-gallery__link:focus-visible{outline-offset:2px}");
+    expect(css).not.toMatch(/outline-offset:-\d/);
+    // Romanian comma-below needs room: hero title line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "dark-futuristic": (css) => {
+    expect(css).toContain("clip-path:polygon(");
+    expect(css).toContain("steps(");
+    // Focused/pressed buttons in the fullbleed image hero keep scrim-readable colours.
+    expect(css).toMatch(/\.wf-hero--fullbleed\.wf-hero--with-image \.wf-btn:focus-visible[^{}]*\{[^}]*color:var\(--color-scrim\)/);
+    // Boxed cards: padding on the item (text-only cards clear the frame); the image bleeds with matching negative margins.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem 0}");
+    expect(css).toContain("width:100%;border-radius:0;border-bottom:1px solid");
+    expect(css).toContain("margin:-1.25rem 0 .25rem");
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "neon-maximalism": (css) => {
+    // Triple-layer glow: one text-shadow declaration with at least three comma-separated layers.
+    expect(css).toMatch(/text-shadow:[^;}]*,[^;}]*,[^;}]*[;}]/);
+    expect(css).toContain("steps(");
+    expect(css).toContain("rotate(-4deg)");
+  },
+  "synthwave-grid": (css) => {
+    expect(css).toMatch(/perspective\(|perspective:/);
+    expect(css).toContain("text-shadow");
+  },
   "botanical-earth": (css) => {
     expect(css).toContain('url("data:image/svg+xml');
     expect(css).toContain("var(--shadow)");

@@ -159,6 +159,12 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - Accent-soft band ruling: each new pack sets `.wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text)}` instead of changing `packTokens`, so the Plan 7 packs render as before.
 - Permanent Marker and Special Elite are Apache-2.0 (licence files `APACHE-<slug>.txt`); the other new families are SIL OFL.
 
+### Done in Plan 8B (seven dark and neon style packs)
+- Seven packs: Synthwave Grid, Neon Maximalism, Dark Futuristic, Noir Cinematic, Art Deco Luxe, Blueprint Technical, Pixel Art (21 in total). 12 new font families are self-hosted (SIL OFL); the bundle grew by about 612 KiB (3856 KiB upload, 2067 KiB gzip; main is 3245 KiB).
+- Four more stand-in faces (see "From Plan 8 (open)"); Orbitron and Share Tech Mono joined `LATIN_ONLY`.
+- Each pack keeps the accent-soft band ruling and has a `PACK_CHECKS` entry in `packs-css.test.ts`.
+- Base-CSS lessons from the reviews: the boxed-card item padding and the negative image margins go together (overriding one breaks text-only or image cards; a pack must also reset the base image `width`), and `.wf-hero--fullbleed.wf-hero--with-image .wf-btn` (0,3,0) beats a pack's `:focus-visible`/`:active` button colours, so the pack needs matching rules at higher specificity. Both bit several packs (Dark Futuristic, Noir, Pixel Art); the final review fixed the boxed cards in Dark Futuristic and Noir.
+
 ### From Plan 8 (open)
 - **Latin-only families.** Bowlby One, Comic Neue and Permanent Marker have no `latin-ext` build in Fontsource; they are listed in `LATIN_ONLY` (`packages/fonts/test/fonts.test.ts`). Lilita One, Fredoka and Special Elite have a latin-ext build that lacks some Romanian letters (Special Elite only ș ț). Stand-in faces under the same family name fill the gaps (published only for sites that use the pack):
   - Bowlby One: Archivo Black; Special Elite (ș ț only): Courier Prime; Fredoka: Nunito (variable); Lilita One: Baloo 2 800; Comic Neue: Comic Relief; Permanent Marker: Caveat Brush.
@@ -171,6 +177,21 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
   - Comic Halftone: section headings use ink on teal, not the demo's white with stroke (white on teal is about 2:1); focus is an ink outline with a yellow ring; halftone is kept off white body panels; BOOM/POW text, sfx and shout/think bubbles not ported.
   - Paper Collage: shadows on torn (`clip-path`) pieces are `drop-shadow` filters on the parent list, so a torn button outside the hero or CTA wrappers has none; clipped controls drop the clip on focus to show the ring; fibre texture is stronger streaks than the demo's dot grain; the hero uses the showcase art; drag board, shuffle, stickers and notebook tabs not ported.
   - Botanical Earth: the hero plant is approximated with shape tiles and the paper is subtle SVG noise, not a photo; the animated plant and sliders are not ported.
+- **Wave B stand-ins and latin-only families.** Orbitron and Share Tech Mono have no `latin-ext` build (added to `LATIN_ONLY`), so letters beyond Romanian (for example ž, ł) use the system font. Stand-ins: Orbitron: Exo 2; Share Tech Mono: JetBrains Mono; Rajdhani Ț ț: Chakra Petch 600 declared at 700 (Rajdhani is only at 700); Press Start 2P Ș ș: Pixelify Sans. They reuse existing font files (no new bytes). Press Start 2P uppercase Ș renders small, with a descender.
+- **Wave B deviations from the Forme demos** (the demo wins unless noted; JS and interactive widgets are never ported):
+  - Synthwave Grid: night toggle, track list, equalizer and sliders not ported; the title follows the hero variant (the demo centres it); the sun is dimmed (.5, .3 on mobile) and the title has a dark outline so it stays legible; the grid floor is faded; no `backdrop-filter` on the navbar.
+  - Neon Maximalism: sign builder not ported; the marquee text is decorative copy of our own (the demo's text is not in the markup); the hero is content-sized, not 88vh; the split hero title wraps to many lines.
+  - Dark Futuristic: radar, console, telemetry and clock not ported; the two-tone title is one colour; the scan bar leaves a faint band at the hero edges.
+  - Noir Cinematic: timeline scrubber and trailer toggle not ported; the hero is capped at 86vh instead of 100vh; scene labels only on ordinary sections.
+  - Art Deco Luxe: multi-step reservation widget not ported; split hero has the fans pushed out with padding; the hero with an image uses a translucent plate for the gold text.
+  - Blueprint Technical: the demo's SVG drawing (circle, dimensions) and the measuring board are not ported; hero titles wrap more with long Romanian titles.
+  - Pixel Art: canvas game, hearts and typewriter dialog not ported; the editorial hero title is smaller (Press Start 2P is very wide).
+- **Raw ink as text (Design decision 4), wave B.** Synthwave Grid uses raw cyan (12:1 on #1A0B3B) for section titles, labels and links, raw pink (5.4:1) at the end of the hero title gradient, and yellow numerals, all display-size or glowing. Neon Maximalism uses raw lime 17:1, cyan 12:1 and magenta 5.7:1 on the page background at 24 px and up (button labels 17px bold, all at least 4.5:1); inside the accent-soft band they fall back to the text colour or lime. Pixel Art uses `--color-accent-2` (cyan) as a text colour for the nav hover and current link, card links and footer links (contrast is fine, accepted); the other five packs use only `--color-accent`.
+- **Wave B parked minors.**
+  - Neon Maximalism: the magenta button label over the magenta hero blob was measured on the page background, not on the blob; the animated `blur(30px)` blob may cost paint time on low-end phones.
+  - Art Deco Luxe: the editorial hero title is off-axis (narrow block, centred text, full-width rules); the sent-page heading starts very close to the top.
+  - Blueprint Technical: the dimension line under a left-aligned split CTA heading sits off-centre.
+  - Noir Cinematic: hero and heading line-height raised to 1.1 in the final review so the Ț/Ș comma no longer reaches the next line (same for Blueprint 1.12 and Dark Futuristic 1.15); gallery captions sit below the frames (the demo overlays them).
 - **Comic Halftone raw-red title (Design decision 4).** The hero title and the 404 `h1` use the raw red (`--color-accent-fill`) as text, with a 2px ink stroke and an ink offset shadow, at 48-80 px display size only: 3.17:1 on the yellow panel and 4.08:1 on cream (large text needs 3:1). Do not reuse that red for smaller text.
 - **Carousel focus ring.** The gallery carousel's focus ring can be clipped by its `overflow-x`; check all packs.
 - **Out of scope (not offered as packs), with reasons:**

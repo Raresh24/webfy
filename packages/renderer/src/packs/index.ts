@@ -15,6 +15,13 @@ import { CSS as DOPAMINE_PLAYFUL } from "./css/dopamine-playful";
 import { CSS as COMIC_HALFTONE } from "./css/comic-halftone";
 import { CSS as PAPER_COLLAGE } from "./css/paper-collage";
 import { CSS as BOTANICAL_EARTH } from "./css/botanical-earth";
+import { CSS as SYNTHWAVE_GRID } from "./css/synthwave-grid";
+import { CSS as NEON_MAXIMALISM } from "./css/neon-maximalism";
+import { CSS as DARK_FUTURISTIC } from "./css/dark-futuristic";
+import { CSS as NOIR_CINEMATIC } from "./css/noir-cinematic";
+import { CSS as ART_DECO_LUXE } from "./css/art-deco-luxe";
+import { CSS as BLUEPRINT_TECHNICAL } from "./css/blueprint-technical";
+import { CSS as PIXEL_ART } from "./css/pixel-art";
 
 export type { PackTokens } from "./tokens";
 
@@ -43,6 +50,13 @@ const PACK_CSS: Record<string, string> = {
   "comic-halftone": COMIC_HALFTONE,
   "paper-collage": PAPER_COLLAGE,
   "botanical-earth": BOTANICAL_EARTH,
+  "synthwave-grid": SYNTHWAVE_GRID,
+  "neon-maximalism": NEON_MAXIMALISM,
+  "dark-futuristic": DARK_FUTURISTIC,
+  "noir-cinematic": NOIR_CINEMATIC,
+  "art-deco-luxe": ART_DECO_LUXE,
+  "blueprint-technical": BLUEPRINT_TECHNICAL,
+  "pixel-art": PIXEL_ART,
 };
 
 const EDITORIAL_PACKS = new Set(["editorial-magazine"]);

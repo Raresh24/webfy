@@ -23,7 +23,7 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Style packs
 
-Besides the five palettes, a site can use one of fourteen style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
+Besides the five palettes, a site can use one of twenty-one style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
 
 | | |
 | --- | --- |
@@ -34,6 +34,10 @@ Besides the five palettes, a site can use one of fourteen style packs that resty
 | ![Claymorphism style pack](docs/images/styles/claymorphism.png)<br>**Claymorphism**: from Forme's Claymorphism style. | ![Memphis Pop style pack](docs/images/styles/memphis-pop.png)<br>**Memphis Pop**: from Forme's Memphis Pop style. |
 | ![Dopamine Playful style pack](docs/images/styles/dopamine-playful.png)<br>**Dopamine Playful**: from Forme's Dopamine Playful style. | ![Comic Halftone style pack](docs/images/styles/comic-halftone.png)<br>**Comic Halftone**: from Forme's Comic Halftone style. |
 | ![Paper Collage style pack](docs/images/styles/paper-collage.png)<br>**Paper Collage**: from Forme's Paper Collage style. | ![Botanical Earth style pack](docs/images/styles/botanical-earth.png)<br>**Botanical Earth**: from Forme's Botanical Earth style. |
+| ![Synthwave Grid style pack](docs/images/styles/synthwave-grid.png)<br>**Synthwave Grid**: from Forme's Synthwave Grid style. | ![Neon Maximalism style pack](docs/images/styles/neon-maximalism.png)<br>**Neon Maximalism**: from Forme's Neon Maximalism style. |
+| ![Dark Futuristic style pack](docs/images/styles/dark-futuristic.png)<br>**Dark Futuristic**: from Forme's Dark Futuristic style. | ![Noir Cinematic style pack](docs/images/styles/noir-cinematic.png)<br>**Noir Cinematic**: from Forme's Noir Cinematic style. |
+| ![Art Deco Luxe style pack](docs/images/styles/art-deco-luxe.png)<br>**Art Deco Luxe**: from Forme's Art Deco Luxe style. | ![Blueprint Technical style pack](docs/images/styles/blueprint-technical.png)<br>**Blueprint Technical**: from Forme's Blueprint Technical style. |
+| ![Pixel Art style pack](docs/images/styles/pixel-art.png)<br>**Pixel Art**: from Forme's Pixel Art style. | |
 
 Other Forme styles are not offered as packs; they are listed with the reason in [carryover](docs/superpowers/notes/carryover.md).
 
@@ -77,7 +81,7 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 ## Tests
 
-`pnpm test` runs 1000 tests, all passing: schema 36, fonts 5, renderer 442, sites worker 46, editor 294, API 144, tools 33. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 1176 tests, all passing: schema 36, fonts 7, renderer 605, sites worker 46, editor 299, API 144, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 

@@ -474,5 +474,232 @@ export const FORME_STYLES: Readonly<Record<string, FormeStyle>> = {
       "base": 17,
       "ratio": 1.25
     }
+  },
+  "synthwave-grid": {
+    "id": "synthwave-grid",
+    "name": "Synthwave Grid",
+    "description": "A perspective sunset, a neon grid and night purple. The 1980s aesthetic reimagined for the web.",
+    "pal": [
+      "#1A0B3B",
+      "#2A1459",
+      "#F6EEFF",
+      "#FF2E97",
+      "#00E5FF",
+      "#B9A3E8"
+    ],
+    "extra": [
+      "#FFD166"
+    ],
+    "font": {
+      "display": "Orbitron",
+      "displayWeight": 700,
+      "body": "Exo 2",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "4px",
+      "border": "2px solid #FF2E97",
+      "shadow": "0 0 18px rgba(255,46,151,.6)",
+      "dur": "300ms",
+      "ease": "cubic-bezier(.4,0,.2,1)",
+      "base": 16,
+      "ratio": 1.333
+    }
+  },
+  "neon-maximalism": {
+    "id": "neon-maximalism",
+    "name": "Neon Maximalism",
+    "description": "More is more: layers, neon, flickering text and overlapping marquees. A club at night, in the browser.",
+    "pal": [
+      "#0A0A0A",
+      "#151515",
+      "#FFFFFF",
+      "#C6FF00",
+      "#FF2D95",
+      "#B0B0B0"
+    ],
+    "extra": [
+      "#00E5FF",
+      "#7B2CFF"
+    ],
+    "font": {
+      "display": "Monoton",
+      "displayWeight": 400,
+      "body": "Rajdhani",
+      "bodyWeight": 700,
+      "displayFallback": "display",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "2px solid #C6FF00",
+      "shadow": "0 0 12px #C6FF00, 0 0 36px rgba(198,255,0,.5)",
+      "dur": "180ms",
+      "ease": "steps(3, end)",
+      "base": 18,
+      "ratio": 1.5
+    }
+  },
+  "dark-futuristic": {
+    "id": "dark-futuristic",
+    "name": "Dark Futuristic",
+    "description": "A command-centre interface: angular panels, telemetry and neon signals on deep black. It feels like mission control.",
+    "pal": [
+      "#04070A",
+      "#0B1318",
+      "#D6FFF5",
+      "#00F0B5",
+      "#FF3B6B",
+      "#7FA6A0"
+    ],
+    "extra": [
+      "#00B4FF"
+    ],
+    "font": {
+      "display": "Chakra Petch",
+      "displayWeight": 600,
+      "body": "JetBrains Mono",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "1px solid rgba(0,240,181,.45)",
+      "shadow": "0 0 24px rgba(0,240,181,.18)",
+      "dur": "180ms",
+      "ease": "steps(6, end)",
+      "base": 15,
+      "ratio": 1.25
+    }
+  },
+  "noir-cinematic": {
+    "id": "noir-cinematic",
+    "name": "Noir Cinematic",
+    "description": "A widescreen with black bars, dramatic light and subtitles. Every section is a scene with its own timing.",
+    "pal": [
+      "#0A0A0B",
+      "#141416",
+      "#ECE7DD",
+      "#C1121F",
+      "#8D99AE",
+      "#A09A8E"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Bebas Neue",
+      "displayWeight": 400,
+      "body": "Courier Prime",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "1px solid rgba(236,231,221,.14)",
+      "shadow": "0 0 120px rgba(0,0,0,.8) inset",
+      "dur": "700ms",
+      "ease": "cubic-bezier(.4,0,.2,1)",
+      "base": 17,
+      "ratio": 1.414
+    }
+  },
+  "art-deco-luxe": {
+    "id": "art-deco-luxe",
+    "name": "Art Deco Luxe",
+    "description": "Symmetry, gold on night green and geometric fan ornaments. Elegance that promises a long evening.",
+    "pal": [
+      "#101820",
+      "#1A2A33",
+      "#F3E9D2",
+      "#C9A24B",
+      "#2E8B7A",
+      "#B3A98F"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Cinzel",
+      "displayWeight": 700,
+      "body": "Josefin Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "1px solid #C9A24B",
+      "shadow": "0 0 0 4px #101820, 0 0 0 5px #C9A24B",
+      "dur": "400ms",
+      "ease": "cubic-bezier(.4,0,.2,1)",
+      "base": 17,
+      "ratio": 1.333
+    }
+  },
+  "blueprint-technical": {
+    "id": "blueprint-technical",
+    "name": "Technical Blueprint",
+    "description": "Cyanotype blue, hairlines, dimensions and annotations. The interface looks like the drawing of a machine being designed.",
+    "pal": [
+      "#0A3A73",
+      "#0E4A8F",
+      "#E8F1FF",
+      "#FFD84D",
+      "#7FD6FF",
+      "#A9C4E8"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Barlow Condensed",
+      "displayWeight": 600,
+      "body": "Share Tech Mono",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "1px solid rgba(232,241,255,.6)",
+      "shadow": "none",
+      "dur": "240ms",
+      "ease": "linear",
+      "base": 16,
+      "ratio": 1.25
+    }
+  },
+  "pixel-art": {
+    "id": "pixel-art",
+    "name": "Pixel Art",
+    "description": "Visible pixels, a limited palette and a retro-game interface. Every element sits on a strict pixel grid.",
+    "pal": [
+      "#1A1C2C",
+      "#29366F",
+      "#F4F4F4",
+      "#FFCD75",
+      "#73EFF7",
+      "#94B0C2"
+    ],
+    "extra": [
+      "#B13E53",
+      "#38B764"
+    ],
+    "font": {
+      "display": "Press Start 2P",
+      "displayWeight": 400,
+      "body": "Pixelify Sans",
+      "bodyWeight": 400,
+      "displayFallback": "mono",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "4px solid #F4F4F4",
+      "shadow": "4px 4px 0 #000000",
+      "dur": "120ms",
+      "ease": "steps(4, end)",
+      "base": 16,
+      "ratio": 1.25
+    }
   }
 };

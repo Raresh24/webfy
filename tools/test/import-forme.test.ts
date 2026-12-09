@@ -109,6 +109,13 @@ describe("PILOT_IDS", () => {
       "comic-halftone",
       "paper-collage",
       "botanical-earth",
+      "synthwave-grid",
+      "neon-maximalism",
+      "dark-futuristic",
+      "noir-cinematic",
+      "art-deco-luxe",
+      "blueprint-technical",
+      "pixel-art",
     ]);
   });
 });
