@@ -9,6 +9,8 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "dark-futuristic": (css) => {
     expect(css).toContain("clip-path:polygon(");
     expect(css).toContain("steps(");
+    // Focused/pressed buttons in the fullbleed image hero keep scrim-readable colours.
+    expect(css).toMatch(/\.wf-hero--fullbleed\.wf-hero--with-image \.wf-btn:focus-visible[^{}]*\{[^}]*color:var\(--color-scrim\)/);
   },
   "neon-maximalism": (css) => {
     // Triple-layer glow: one text-shadow declaration with at least three comma-separated layers.
