@@ -112,6 +112,7 @@ html{scroll-padding-top:4.5rem}
 .wf-hero--centered .wf-hero__subtitle{margin-inline:auto}
 .wf-hero--centered .wf-hero__media{margin-top:var(--space-gap)}
 .wf-hero--fullbleed{border-block:${LINE}}
+.wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
 .wf-hero--fullbleed:not(.wf-hero--with-image){background:var(--color-bg)}
 .wf-hero--fullbleed .wf-hero__img{border:0;box-shadow:none}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{box-shadow:6px 6px 0 ${INK}}

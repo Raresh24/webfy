@@ -61,6 +61,7 @@ h1,h2,h3{font-weight:400;text-transform:uppercase;letter-spacing:.04em;line-heig
 html{scroll-padding-top:5rem}
 .wf-navbar{position:sticky;top:0;z-index:20;background:${INK};color:var(--color-bg);border-bottom:5px solid ${RED}}
 .wf-navbar :focus-visible{outline-color:${YEL}}
+.wf-navbar__panel :focus-visible{outline-color:var(--color-text)}
 .wf-navbar__inner{min-height:3.75rem}
 .wf-navbar__brand{color:${YEL};font-size:1.75rem;font-weight:400;letter-spacing:.06em;text-transform:uppercase;transform:rotate(-1.5deg);transform-origin:left}
 .wf-navbar__links{gap:.5rem}
@@ -112,6 +113,7 @@ html{scroll-padding-top:5rem}
 .wf-hero--fullbleed{border-block:${LINE}}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{color:var(--color-on-scrim);text-shadow:4px 4px 0 ${RED}}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:${INK}}
+.wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__img{border:0;box-shadow:none}
 .wf-hero--fullbleed:not(.wf-hero--with-image){background:${TEAL};background-image:${RAYS};color:${INK}}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-hero__content{padding:clamp(1.25rem,3.5vw,1.75rem);border:${LINE};background:${YEL};background-image:${DOT(RED, 45, "10px")};box-shadow:${SH}}
@@ -137,7 +139,7 @@ ${H2.join(",")}{display:inline-block;max-width:100%;padding:.05em .4em .1em;bord
 .wf-text__heading{margin-bottom:1.5rem}
 .wf-cta__heading{font-size:calc(var(--heading-scale) * clamp(2.25rem, 1.2rem + 4vw, 4.25rem));line-height:1;letter-spacing:.04em;text-shadow:3px 3px 0 ${INK};${STROKE};color:var(--color-surface)}
 .wf-text__body{line-height:1.6}
-.wf-text__body--editorial>p:first-child::first-letter{padding:0 .12em;margin-right:.1em;border:${LINE3};background:${RED};color:var(--color-on-accent-fill);font-family:var(--font-heading);font-size:1.1em;text-transform:uppercase}
+.wf-text__body--editorial>p:first-child::first-letter{padding:0 .12em;margin-right:.1em;border:${LINE3};background:${RED};color:var(--color-on-accent-fill);font-family:var(--font-heading);text-transform:uppercase}
 @media (min-width:900px){
 .wf-text__body--editorial{column-rule:${LINE3}}
 }

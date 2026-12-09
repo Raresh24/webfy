@@ -73,10 +73,13 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "memphis-pop": (css) => {
     expect(css.split('url("data:image/svg+xml').length - 1).toBeGreaterThanOrEqual(2);
     expect(css).toContain("rotate(");
+    expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
   },
   "comic-halftone": (css) => {
     expect(css).toContain("radial-gradient");
     expect(css).toContain("rotate(");
+    expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
+    expect(css).toContain(".wf-navbar__panel :focus-visible{outline-color:var(--color-text)}");
   },
   "paper-collage": (css) => {
     expect(css).toContain("clip-path");
@@ -88,6 +91,7 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "dopamine-playful": (css) => {
     expect(css).toMatch(/\.wf-btn:hover\{[^}]*translateY\(-3px\)/);
     expect(css).toMatch(/\.wf-btn:active\{[^}]*box-shadow:none/);
+    expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
   },
   "editorial-magazine": (css) => {
     expect(css).toContain(".wf-hero--editorial");

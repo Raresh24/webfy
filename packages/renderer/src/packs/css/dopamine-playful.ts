@@ -117,6 +117,7 @@ html{scroll-padding-top:5rem}
 .wf-hero--fullbleed .wf-hero__img{border-radius:0;box-shadow:none}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{display:inline-block;max-width:100%;padding:.05em .3em .1em;border-radius:var(--radius);background:${SURF};color:${INK};box-shadow:${LEDGE} ${PINK}}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{display:inline-block;padding:.4rem 1rem;border-radius:999px;background:${SURF};color:${INK}}
+.wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
 .wf-hero--editorial .wf-hero__masthead{border-top:3px solid ${INK}}
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:3px solid ${YEL}}
 .wf-hero--editorial .wf-hero__img{box-shadow:${LEDGE} ${BLUE}}

@@ -172,7 +172,6 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
   - Paper Collage: shadows on torn (`clip-path`) pieces are `drop-shadow` filters on the parent list, so a torn button outside the hero or CTA wrappers has none; clipped controls drop the clip on focus to show the ring; fibre texture is stronger streaks than the demo's dot grain; the hero uses the showcase art; drag board, shuffle, stickers and notebook tabs not ported.
   - Botanical Earth: the hero plant is approximated with shape tiles and the paper is subtle SVG noise, not a photo; the animated plant and sliders are not ported.
 - **Comic Halftone raw-red title (Design decision 4).** The hero title and the 404 `h1` use the raw red (`--color-accent-fill`) as text, with a 2px ink stroke and an ink offset shadow, at 48-80 px display size only: 3.17:1 on the yellow panel and 4.08:1 on cream (large text needs 3:1). Do not reuse that red for smaller text.
-- **Comic Halftone editorial drop cap** is a tiny red box and nearly unreadable (parked from review).
 - **Carousel focus ring.** The gallery carousel's focus ring can be clipped by its `overflow-x`; check all packs.
 - **Out of scope (not offered as packs), with reasons:**
   - Bento grid: needs a tile layout of mixed-size cells, while Webfy sections are full-width bands (level 3, a new section type).
