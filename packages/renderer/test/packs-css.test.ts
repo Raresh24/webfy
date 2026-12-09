@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
@@ -69,6 +69,10 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   "memphis-pop": (css) => {
     expect(css.split('url("data:image/svg+xml').length - 1).toBeGreaterThanOrEqual(2);
     expect(css).toContain("rotate(");
+  },
+  "dopamine-playful": (css) => {
+    expect(css).toMatch(/\.wf-btn:hover\{[^}]*translateY\(-3px\)/);
+    expect(css).toMatch(/\.wf-btn:active\{[^}]*box-shadow:none/);
   },
   "editorial-magazine": (css) => {
     expect(css).toContain(".wf-hero--editorial");
