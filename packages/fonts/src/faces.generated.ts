@@ -407,5 +407,54 @@ export const FONT_FACES: readonly FontFace[] = [
     "hash": "9e6eb8e5",
     "weight": "400",
     "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Bowlby One",
+    "file": "archivo-black-latin-ext-400.woff2",
+    "hash": "a69dfe4f",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Special Elite",
+    "file": "courier-prime-latin-ext-400.woff2",
+    "hash": "efbea074",
+    "weight": "400",
+    "unicodeRange": "U+0218-021B"
+  },
+  {
+    "family": "Fredoka Variable",
+    "file": "nunito-latin-ext.woff2",
+    "hash": "2c8d7928",
+    "weight": "300 700",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Lilita One",
+    "file": "baloo-2-latin-ext-800.woff2",
+    "hash": "d73eb61f",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Comic Neue",
+    "file": "comic-relief-latin-ext-400.woff2",
+    "hash": "18c8bfbb",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Comic Neue",
+    "file": "comic-relief-latin-ext-700.woff2",
+    "hash": "2e89ea7d",
+    "weight": "700",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Permanent Marker",
+    "file": "caveat-brush-latin-ext-400.woff2",
+    "hash": "55ba7093",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
   }
 ];
