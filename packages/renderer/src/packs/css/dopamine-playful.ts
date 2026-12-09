@@ -110,7 +110,10 @@ html{scroll-padding-top:5rem}
 .wf-hero--centered .wf-hero__subtitle{margin-inline:auto}
 .wf-hero--centered .wf-hero__media{margin-top:var(--space-gap)}
 .wf-hero--centered .wf-hero__art{max-width:22rem;margin-inline:auto}
-.wf-hero--fullbleed:not(.wf-hero--with-image){background:var(--color-bg)}
+.wf-hero--fullbleed:not(.wf-hero--with-image){background:var(--color-bg);color:${INK}}
+.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-eyebrow{color:${INK}}
+.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-hero__subtitle{color:var(--color-muted)}
+.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary,.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary:hover{background:${PINK};color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed .wf-hero__img{border-radius:0;box-shadow:none}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{display:inline-block;max-width:100%;padding:.05em .3em .1em;border-radius:var(--radius);background:${SURF};color:${INK};box-shadow:${LEDGE} ${PINK}}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{display:inline-block;padding:.4rem 1rem;border-radius:999px;background:${SURF};color:${INK}}
