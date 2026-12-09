@@ -63,7 +63,7 @@ body::before{content:"";position:fixed;inset:0;z-index:58;pointer-events:none;ba
 body::after{content:"";position:fixed;inset:-5%;z-index:59;pointer-events:none;background:var(--color-text);opacity:.06;-webkit-mask:${GRAIN};mask:${GRAIN};animation:wf-nc-grain .6s steps(3) infinite}
 html{overflow-x:clip}
 ::selection{background:${RED};color:var(--color-on-accent-fill)}
-h1,h2,h3{${H};line-height:.92;overflow-wrap:anywhere}
+h1,h2,h3{${H};line-height:1.1;overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
 .wf-bg-surface{background:var(--color-surface)}
 .wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft)}
@@ -104,7 +104,7 @@ html{scroll-padding-top:5rem}
 .wf-hero::before{content:"";position:absolute;z-index:-1;inset:-10%;pointer-events:none;background:conic-gradient(from 200deg at 72% -10%,transparent 0 40%,${INK(14)} 48%,transparent 56%);filter:blur(10px);animation:wf-nc-sweep 9s ease-in-out infinite alternate}
 .wf-hero:not(.wf-hero--editorial)::after{content:"";position:absolute;z-index:3;inset:0;pointer-events:none;background:linear-gradient(${BLK},${BLK}) top/100% ${BAR} no-repeat,linear-gradient(${BLK},${BLK}) bottom/100% ${BAR} no-repeat}
 .wf-hero__inner{position:relative;z-index:2;width:100%}
-.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(3.25rem, .5rem + 10.5vw, 11rem));line-height:.92;letter-spacing:.06em;color:var(--color-text);text-wrap:balance;overflow-wrap:anywhere}
+.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(3.25rem, .5rem + 10.5vw, 11rem));line-height:1.1;letter-spacing:.06em;color:var(--color-text);text-wrap:balance;overflow-wrap:anywhere}
 .wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.75rem, .5rem + 5.2vw, 6rem))}
 .wf-hero .wf-eyebrow{margin-bottom:1rem}
 .wf-hero__subtitle{${MONO};max-width:44ch;color:var(--color-muted);font-size:1rem;line-height:1.6;margin-block:1.4rem 1.8rem}
@@ -173,7 +173,7 @@ ${PANELS.join(",")}{border:1px solid ${LINE};border-radius:0;background:var(--co
 .wf-cards--boxed .wf-cards__item>*:not(.wf-cards__img){padding-inline:1.25rem}
 .wf-cards__img{aspect-ratio:2.39;border-radius:0;${GRAY};transition:${MOVE}}
 .wf-cards__item:hover .wf-cards__img{${COLOR}}
-.wf-cards--boxed .wf-cards__img{margin:-1.25rem 0 1rem}
+.wf-cards--boxed .wf-cards__img{width:100%;margin:-1.25rem 0 1rem}
 .wf-cards__title{${H};font-size:1.75rem;letter-spacing:.1em;line-height:1;color:var(--color-text)}
 .wf-cards__text{color:var(--color-muted);font-size:.9375rem}
 .wf-cards__link{${MONO};color:var(--color-accent);font-size:.75rem;letter-spacing:.22em;text-transform:uppercase;text-decoration:none}
@@ -200,7 +200,7 @@ ${PANELS.join(",")}{border:1px solid ${LINE};border-radius:0;background:var(--co
 .wf-gallery--carousel .wf-gallery__list{gap:4px}
 .wf-gallery__link{position:relative;display:block;overflow:hidden;background:${BLK};border:0;border-radius:0}
 .wf-gallery__link::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.65));pointer-events:none}
-.wf-gallery__link:focus-visible{outline-offset:-3px}
+.wf-gallery__link:focus-visible{outline-offset:2px}
 .wf-gallery__img{border-radius:0;${GRAY};transition:transform .8s,filter .5s}
 .wf-gallery--grid .wf-gallery__img,.wf-gallery--carousel .wf-gallery__img{aspect-ratio:2.39}
 .wf-gallery__link:hover .wf-gallery__img,.wf-gallery__link:focus-visible .wf-gallery__img{transform:scale(1.06);${COLOR}}
@@ -236,6 +236,7 @@ ${PANELS.join(",")}{border:1px solid ${LINE};border-radius:0;background:var(--co
 .wf-form__input:hover{border-color:var(--color-text)}
 .wf-form__input:focus-visible{border-color:var(--color-accent);outline:2px solid var(--color-accent);outline-offset:0}
 .wf-form__input::placeholder{color:var(--color-muted)}
+.wf-form__status:empty{display:none}
 .wf-form__status{${MONO};color:var(--color-text);letter-spacing:.05em;padding:.6rem .9rem;border:1px solid ${RED};text-shadow:0 2px 6px ${BLK}}
 
 /* Footer: end credits. */

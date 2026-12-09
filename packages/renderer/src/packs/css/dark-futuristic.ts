@@ -99,7 +99,7 @@ html{scroll-padding-top:5rem}
 /* Hero: the demo's "Operations Command" headline over a teal vignette; a scan bar sweeps it. */
 .wf-hero{position:relative;isolation:isolate;overflow:clip;background:transparent}
 .wf-hero::after{content:"";position:absolute;z-index:-1;left:0;right:0;top:-6rem;height:6rem;pointer-events:none;background:linear-gradient(transparent,${mix(TEAL, 9)} 90%,${mix(TEAL, 35)} 100%);animation:wf-df-scan 6s steps(40) infinite}
-.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.875rem, .6rem + 4.6vw, 4.25rem));line-height:1.02;letter-spacing:.08em;text-shadow:0 0 22px ${mix(TEAL, 30)};text-wrap:balance;overflow-wrap:anywhere}
+.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.875rem, .6rem + 4.6vw, 4.25rem));line-height:1.15;letter-spacing:.08em;text-shadow:0 0 22px ${mix(TEAL, 30)};text-wrap:balance;overflow-wrap:anywhere}
 .wf-hero__subtitle{color:var(--color-muted);font-size:1rem;line-height:1.65}
 .wf-hero__actions{gap:.75rem}
 .wf-hero__content{position:relative;padding-left:1rem;border-left:2px solid ${TEAL}}
@@ -149,9 +149,9 @@ ${SECTION_HEADINGS.join("::after,")}::after{content:"";display:block;width:4.5re
 /* Panels: the demo's .panel. */
 ${PANELS.join(",")}{${PANEL};padding:1.25rem 1.25rem 1.5rem}
 .wf-cards--boxed .wf-cards__item:hover,.wf-testimonials--grid .wf-testimonials__item:hover{border-color:${TEAL};box-shadow:inset 0 0 32px ${mix(TEAL, 22)}}
-.wf-cards--boxed .wf-cards__item{padding:0 0 1.25rem}
+.wf-cards--boxed .wf-cards__item{padding:1.25rem 0}
 .wf-cards--boxed .wf-cards__body,.wf-cards--boxed .wf-cards__item>*:not(.wf-cards__img){padding-inline:1.25rem}
-.wf-cards--boxed .wf-cards__img{border-radius:0;border-bottom:1px solid ${LINE};margin-bottom:.25rem}
+.wf-cards--boxed .wf-cards__img{width:100%;border-radius:0;border-bottom:1px solid ${LINE};margin:-1.25rem 0 .25rem}
 .wf-cards__title{${H};font-size:1rem;letter-spacing:.1em;color:var(--color-accent)}
 .wf-cards__text{color:var(--color-text);font-size:.9375rem}
 .wf-cards__link{color:var(--color-accent);font-family:var(--font-heading);font-size:.75rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}
@@ -201,6 +201,7 @@ ${PANELS.join(",")}{${PANEL};padding:1.25rem 1.25rem 1.5rem}
 .wf-form__input:hover{border-color:${TEAL}}
 .wf-form__input:focus-visible{border-color:${BLUE};outline:2px solid ${BLUE};outline-offset:0;box-shadow:0 0 16px ${mix(BLUE, 45)}}
 .wf-form__input::placeholder{color:var(--color-muted)}
+.wf-form__status:empty{display:none}
 .wf-form__status{color:var(--color-accent);font-family:var(--font-body);letter-spacing:.06em;padding:.5rem .75rem;border:1px dashed ${TEAL}}
 .wf-form__status::before{${LED};margin-right:.5rem}
 

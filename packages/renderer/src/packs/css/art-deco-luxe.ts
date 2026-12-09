@@ -199,7 +199,7 @@ ${PANELS.join(",")}{position:relative;border:${RULE};border-radius:0;background:
 
 /* Gallery: framed plates. */
 .wf-gallery__link{display:block;position:relative;overflow:hidden;border:${RULE};border-radius:0;padding:.375rem;background:var(--color-bg)}
-.wf-gallery__link:focus-visible{outline-offset:-4px;outline-color:var(--color-accent)}
+.wf-gallery__link:focus-visible{outline-offset:2px;outline-color:var(--color-accent)}
 .wf-gallery__img{border-radius:0;transition:transform .8s var(--ease),opacity .4s}
 .wf-gallery__link:hover .wf-gallery__img,.wf-gallery__link:focus-visible .wf-gallery__img{transform:scale(1.04)}
 .wf-gallery__caption{color:var(--color-muted);font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;text-align:center;padding-top:.5rem}
@@ -238,6 +238,7 @@ ${PANELS.join(",")}{position:relative;border:${RULE};border-radius:0;background:
 .wf-form__input:hover{box-shadow:0 0 0 1px ${GOLD}}
 .wf-form__input:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;box-shadow:0 0 0 1px ${GOLD}}
 .wf-form__input::placeholder{color:var(--color-muted)}
+.wf-form__status:empty{display:none}
 .wf-form__status{color:var(--color-text);letter-spacing:.06em;text-align:center;padding:.65rem .9rem;border:${RULE};background:var(--color-bg)}
 
 /* Footer: gold rule on top, centred, tracked caps links. */

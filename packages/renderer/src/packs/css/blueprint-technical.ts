@@ -87,7 +87,7 @@ html{scroll-padding-top:5rem}
 
 /* Hero: oversized condensed title; the media is a drawing sheet with a title tag. */
 .wf-hero{position:relative;isolation:isolate;overflow:clip;background:transparent}
-.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.25rem, .5rem + 7.5vw, 6rem));line-height:.95;letter-spacing:.04em;text-wrap:balance;overflow-wrap:anywhere}
+.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.25rem, .5rem + 7.5vw, 6rem));line-height:1.12;letter-spacing:.04em;text-wrap:balance;overflow-wrap:anywhere}
 .wf-hero__subtitle{color:var(--color-muted);font-size:1rem;line-height:1.55;max-width:40ch}
 .wf-hero__actions{gap:.75rem}
 .wf-hero__media{z-index:1}
