@@ -48,7 +48,7 @@ body{background:var(--color-bg);color:var(--color-text)}
 body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.1) 2px 3px)}
 ::selection{background:${PINK};color:var(--color-on-accent-fill)}
 h1,h2,h3{${H};overflow-wrap:anywhere}
-:focus-visible{outline:2px solid ${CYAN};outline-offset:3px;box-shadow:0 0 12px ${CYAN}}
+:focus-visible{outline:2px solid ${CYAN};outline-offset:3px;box-shadow:0 0 0 3px var(--color-bg),0 0 12px ${CYAN}}
 .wf-bg-surface{background:var(--color-surface)}
 .wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft)}
 .wf-eyebrow{${H};font-size:.8125rem;letter-spacing:.16em;color:var(--color-accent);text-shadow:0 0 10px color-mix(in srgb,var(--color-accent-fill) 70%,transparent)}
@@ -74,10 +74,10 @@ h1,h2,h3{${H};overflow-wrap:anywhere}
 
 /* Hero: sky, striped sun, horizon line and perspective grid floor. */
 .wf-hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(var(--color-bg),color-mix(in srgb,var(--color-accent-soft) 85%,var(--color-bg)) 64%,${PINK} 64.4%)}
-.wf-hero::before{content:"";position:absolute;z-index:-2;left:50%;top:40%;width:min(54vmin,440px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:linear-gradient(var(--color-x1),${PINK});box-shadow:0 0 80px color-mix(in srgb,var(--color-accent-fill) 67%,transparent);-webkit-mask:${SUN_MASK};mask:${SUN_MASK};opacity:.9}
+.wf-hero::before{content:"";position:absolute;z-index:-2;left:50%;top:40%;width:min(54vmin,440px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:linear-gradient(var(--color-x1),${PINK});box-shadow:0 0 80px color-mix(in srgb,var(--color-accent-fill) 67%,transparent);-webkit-mask:${SUN_MASK};mask:${SUN_MASK};opacity:.5}
 .wf-hero::after{content:"";position:absolute;z-index:-1;left:-50%;right:-50%;top:64%;height:220%;border-top:2px solid ${CYAN};transform:perspective(340px) rotateX(62deg);transform-origin:top;background-color:var(--color-surface);background-image:linear-gradient(${CYAN} 2px,transparent 2px),linear-gradient(90deg,${CYAN} 2px,transparent 2px),linear-gradient(var(--color-surface),color-mix(in srgb,var(--color-bg) 70%,rgba(0,0,0,.5)));background-size:60px 60px,60px 60px,100% 100%;box-shadow:0 -8px 18px color-mix(in srgb,var(--color-accent-2) 60%,transparent);animation:wf-sw-run 6s linear infinite;-webkit-mask:linear-gradient(rgba(0,0,0,.7) 0 8%,rgba(0,0,0,.4) 40%,rgba(0,0,0,.2));mask:linear-gradient(rgba(0,0,0,.7) 0 8%,rgba(0,0,0,.4) 40%,rgba(0,0,0,.2))}
 @keyframes wf-sw-run{to{background-position:0 60px,0 60px,0 0}}
-.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.25rem, 1rem + 4.6vw, 4.75rem));line-height:1.05;letter-spacing:.05em;color:transparent;background:linear-gradient(var(--color-text),color-mix(in srgb,var(--color-text) 60%,${PINK}) 35%,${PINK} 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 6px rgba(0,0,0,.7)) drop-shadow(0 0 18px color-mix(in srgb,var(--color-accent-fill) 53%,transparent));text-wrap:balance}
+.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.25rem, 1rem + 4.6vw, 4.75rem));line-height:1.05;letter-spacing:.05em;color:var(--color-text);background:linear-gradient(var(--color-text),color-mix(in srgb,var(--color-text) 60%,${PINK}) 35%,${PINK} 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 3px rgba(0,0,0,.95)) drop-shadow(0 2px 8px rgba(0,0,0,.9)) drop-shadow(0 0 18px color-mix(in srgb,var(--color-accent-fill) 53%,transparent));text-wrap:balance}
 .wf-hero__subtitle{color:var(--color-text);text-shadow:0 0 6px rgba(0,0,0,.95),0 1px 12px rgba(0,0,0,.9)}
 .wf-hero .wf-eyebrow{text-shadow:0 1px 8px rgba(0,0,0,.9)}
 .wf-hero__content{position:relative;z-index:1}
@@ -184,6 +184,6 @@ main.wf-404 a:hover{background:${PINK};color:var(--color-on-accent-fill)}
 @media (max-width:767px){
 .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.75rem, .8rem + 7vw, 2.75rem));letter-spacing:.03em}
 .wf-btn{letter-spacing:.1em;padding-inline:1.1rem}
-.wf-hero::before{top:30%;opacity:.4}
+.wf-hero::before{top:30%;opacity:.3}
 }
 `;
