@@ -22,6 +22,9 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
     // The empty form status is hidden at rest; Romanian comma-below needs line-height >= 1.1.
     expect(css).toContain(".wf-form__status:empty{display:none}");
     for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+    // The base editorial title (.98) and CTA heading (1.08) must be beaten by a rule of at least equal specificity.
+    expect(css).toMatch(/\.wf-hero--editorial \.wf-hero__title\{[^}]*?line-height:1\.[1-9]/);
+    expect(css).toMatch(/\.wf-cta \.wf-cta__heading\{[^}]*?line-height:1\.[1-9]/);
   },
   "retro-desktop": (css) => {
     // Bevel borders, stepped motion, square corners only.

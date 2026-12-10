@@ -98,6 +98,8 @@ ${BAND_A}{top:calc(100% - 1px);transform:scaleY(-1)}
 .wf-hero--centered .wf-hero__inner{position:relative}
 .wf-hero--centered .wf-hero__inner::before{left:50%;top:0;width:min(88vw,38rem);aspect-ratio:1;margin-left:calc(min(88vw,38rem) / -2);margin-top:-1rem}
 .wf-hero--centered .wf-hero__subtitle{color:var(--color-text)}
+.wf-hero--centered .wf-btn--secondary{color:var(--color-text);border-color:var(--color-text)}
+.wf-hero--centered .wf-btn--secondary:hover,.wf-hero--centered .wf-btn--secondary:focus-visible,.wf-hero--centered .wf-btn--secondary:active{background:var(--color-text);color:var(--color-bg);border-color:var(--color-text)}
 @keyframes wf-of-drift{0%{border-radius:var(--radius);transform:none}100%{border-radius:var(--b2);transform:translate(3%,-3%) rotate(18deg)}}
 .wf-hero__shape--a{background:color-mix(in srgb,var(--color-x1) 60%,var(--color-surface))}
 .wf-hero__shape--a::before{background:var(--color-accent-fill)}
@@ -189,7 +191,7 @@ ${BAND_A}{top:calc(100% - 1px);transform:scaleY(-1)}
 .wf-cta--banner::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:${WAVE_H};pointer-events:none;background:var(--color-accent);${WAVE_MASK}}
 .wf-cta--banner .wf-btn--primary,.wf-cta--banner .wf-btn--primary:hover,.wf-cta--banner .wf-btn--primary:focus-visible,.wf-cta--banner .wf-btn--primary:active{background:var(--color-on-accent);color:var(--color-accent)}
 .wf-cta--banner .wf-btn--secondary,.wf-cta--banner .wf-btn--secondary:hover,.wf-cta--banner .wf-btn--secondary:focus-visible,.wf-cta--banner .wf-btn--secondary:active{background:transparent;border-color:var(--color-on-accent);color:var(--color-on-accent)}
-.wf-cta--banner .wf-btn--secondary:hover,.wf-cta--banner .wf-btn--secondary:focus-visible{background:rgba(255,255,255,.2)}
+.wf-cta--banner .wf-btn--secondary:hover,.wf-cta--banner .wf-btn--secondary:focus-visible{background:rgba(0,0,0,.18)}
 .wf-cta--banner :focus-visible{outline-color:var(--color-on-accent)}
 .wf-cta--split .wf-cta__inner{border:0;border-radius:${BLOB_S};box-shadow:var(--shadow)}
 .wf-cta__text{opacity:1}

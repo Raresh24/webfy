@@ -126,6 +126,7 @@ ${BTN(":active")}{transform:translateY(2px);box-shadow:${HI},${STEM_DOWN}}
 .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.75rem,1.6rem + 5.2vw,6rem));line-height:1.1;color:${INK};text-shadow:0 2px 0 rgba(0,0,0,.9)}
 .wf-hero__subtitle{color:${MUTED};max-width:38ch;font-size:1rem}
 .wf-hero--centered .wf-hero__subtitle{margin-inline:auto}
+.wf-hero--editorial .wf-hero__title{line-height:1.1}
 .wf-hero__actions{gap:1rem;margin-top:1.75rem}
 .wf-hero__img{border:1px solid ${EDGE};border-radius:14px;box-shadow:${UNIT_SHADOW}}
 .wf-hero--fullbleed .wf-hero__img{border:0;border-radius:0;box-shadow:none}
@@ -150,6 +151,7 @@ ${BTN(":active")}{transform:translateY(2px);box-shadow:${HI},${STEM_DOWN}}
 
 /* Sections. */
 ${SECTION_HEADINGS}{font-size:calc(var(--heading-scale) * clamp(1.75rem,1.2rem + 2vw,2.75rem));color:${INK}}
+.wf-cta .wf-cta__heading{line-height:1.1}
 .wf-cards__intro,.wf-gallery__intro,.wf-video__text,.wf-form__intro,.wf-cta__text{color:${MUTED}}
 .wf-text__body,.wf-text-image__body{font-size:1rem;line-height:1.7}
 .wf-text__body--editorial>p:first-child::first-letter{font-family:var(--font-heading);font-weight:700;color:var(--color-accent);font-size:3.6em;line-height:.85}

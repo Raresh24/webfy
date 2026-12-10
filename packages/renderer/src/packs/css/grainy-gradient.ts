@@ -21,7 +21,9 @@ const BTN_SHADOW = "0 10px 30px color-mix(in srgb,var(--color-accent-fill) 32%,t
 const SPRING = "cubic-bezier(.3,1.4,.5,1)";
 const MOVE = `transform .25s ${SPRING},background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)`;
 const H = "font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.01em";
-const MUTED = "var(--color-muted)";
+// Muted copy is pulled toward the ink so it keeps AA over the washes and the grain.
+const MUTED = "color-mix(in srgb,var(--color-muted) 70%,var(--color-text))";
+const LINK = "color-mix(in srgb,var(--color-accent) 80%,var(--color-text))";
 // The demo's gradient trio: g1 = accent (darkened for AA with white type), g2 = accent-2, g3 = x1.
 const G1 = "color-mix(in srgb,var(--color-accent-fill) 84%,var(--gg-ink))";
 const G2 = "color-mix(in srgb,var(--color-accent-2) 92%,var(--gg-ink))";
@@ -66,14 +68,14 @@ export const CSS = `
 body{font-size:1.0625rem;line-height:1.6;overflow-x:clip}
 /* Warm washes behind everything: peach top left, violet haze right, blush at the bottom. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 60vmax 40vmax at 8% 0%,color-mix(in srgb,var(--color-x1) 24%,transparent),transparent 70%),radial-gradient(ellipse 50vmax 40vmax at 100% 22%,color-mix(in srgb,var(--color-accent-2) 11%,transparent),transparent 70%),radial-gradient(ellipse 60vmax 36vmax at 60% 100%,color-mix(in srgb,var(--color-x2) 70%,transparent),transparent 70%)}
-/* Film grain over the whole page: an SVG turbulence as a mask over the ink; 12%, never intercepts the pointer. */
-body::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.12;background:var(--color-text);-webkit-mask:${NOISE};mask:${NOISE}}
+/* Film grain behind the content (z-index -1, so buttons and links stay at their token contrast): an SVG turbulence as a mask over the ink; 6%, never intercepts the pointer. */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.06;background:var(--color-text);-webkit-mask:${NOISE};mask:${NOISE}}
 h1,h2,h3{${H};line-height:1.1;overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--color-text);outline-offset:3px}
 ::selection{background:var(--color-accent-fill);color:var(--color-on-accent-fill)}
 .wf-bg-surface{background:rgba(255,255,255,.55)}
 .wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft)}
-.wf-prose a{color:var(--color-accent);text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
+.wf-prose a{color:${LINK};text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
 .wf-prose a:hover{color:var(--color-text)}
 .wf-prose strong{font-weight:700;color:var(--color-text)}
 
@@ -159,7 +161,6 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-8px)
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title,.wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:var(--color-on-scrim);text-shadow:0 2px 30px rgba(0,0,0,.35)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-eyebrow{color:var(--color-on-scrim);background:rgba(0,0,0,.3)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-eyebrow::before{background:var(--color-on-scrim)}
-.wf-hero--fullbleed.wf-hero--with-image .wf-hero__media::after{background:linear-gradient(to top,var(--color-scrim),transparent 70%),linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28))}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:active{background:var(--color-surface);color:var(--gg-ink)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:active{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.65);color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
@@ -197,7 +198,7 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-8px)
 .wf-cards--boxed .wf-cards__item:not(:has(.wf-cards__img)) .wf-cards__text{opacity:.95}
 .wf-cards__img,.wf-cards--grid .wf-cards__img{aspect-ratio:4/3;margin:0 0 1.25rem;border-radius:${R_IN};background:var(--color-bg)}
 .wf-cards--boxed .wf-cards__img{width:calc(100% + 3.25rem);max-width:none;margin:-1.625rem -1.625rem 1.25rem;border-radius:var(--radius) var(--radius) 0 0}
-.wf-cards__link{align-self:flex-start;color:var(--color-accent);font-weight:500;text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
+.wf-cards__link{align-self:flex-start;color:${LINK};font-weight:500;text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
 .wf-cards__link::after{content:" \\2192"}
 .wf-cards__link:hover{color:var(--color-text)}
 .wf-cards--numbered .wf-cards__item::before{position:static;width:2.75rem;height:2.75rem;margin-bottom:1.25rem;background:var(--color-accent-fill);color:var(--color-on-accent-fill);font-family:var(--font-heading);font-size:1.5rem;box-shadow:${BTN_SHADOW}}

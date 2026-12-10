@@ -26,7 +26,9 @@ const GRAD_SIZE = "background-size:200% 100%;background-position:0 0";
 const GRAD_HOVER = "background-position:100% 0";
 const MOVE = "transform var(--dur) var(--ease),background-position .6s var(--ease),background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)";
 const H = "font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.03em";
-const MUTED = "var(--color-muted)";
+// Muted copy is pulled toward the ink so it keeps AA over the washes and the grain.
+const MUTED = "color-mix(in srgb,var(--color-muted) 70%,var(--color-text))";
+const LINK = "color-mix(in srgb,var(--color-accent) 80%,var(--color-text))";
 // Soft aurora text plate for copy that sits straight on the colour fields.
 const NOISE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E")`;
 
@@ -45,7 +47,7 @@ const LIFT = [".wf-cards__item", ".wf-testimonials__item"].join(",");
 export const CSS = `
 body{font-size:1.0625rem;line-height:1.6;overflow-x:clip}
 /* The aurora: three radial colour fields (demo .au i, 60x44vmax at the top left, 52x40vmax right, 50x36vmax bottom). */
-body::before{content:"";position:fixed;inset:-12vmax;z-index:-1;pointer-events:none;opacity:.62;filter:blur(60px);background:radial-gradient(ellipse 60vmax 44vmax at 18vmax 18vmax,var(--color-accent-fill) 0,transparent 72%),radial-gradient(ellipse 52vmax 40vmax at calc(100% - 16vmax) 26vmax,var(--color-accent-2) 0,transparent 72%),radial-gradient(ellipse 50vmax 36vmax at 52% calc(100% - 4vmax),var(--color-x1) 0,transparent 72%);animation:wf-au-drift 26s ease-in-out infinite alternate}
+body::before{content:"";position:fixed;inset:-12vmax;z-index:-1;pointer-events:none;opacity:.26;filter:blur(60px);background:radial-gradient(ellipse 60vmax 44vmax at 18vmax 18vmax,var(--color-accent-fill) 0,transparent 72%),radial-gradient(ellipse 52vmax 40vmax at calc(100% - 16vmax) 26vmax,var(--color-accent-2) 0,transparent 72%),radial-gradient(ellipse 50vmax 36vmax at 52% calc(100% - 4vmax),var(--color-x1) 0,transparent 72%);animation:wf-au-drift 26s ease-in-out infinite alternate}
 @keyframes wf-au-drift{to{transform:translate(5vmax,4vmax) scale(1.1) rotate(8deg)}}
 /* 4% noise over the page: an SVG turbulence used as a mask over the text colour. */
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;background:var(--color-text);-webkit-mask:${NOISE};mask:${NOISE}}
@@ -54,7 +56,7 @@ h1,h2,h3{${H};line-height:1.1;overflow-wrap:anywhere}
 ::selection{background:var(--color-accent-fill);color:var(--color-on-accent-fill)}
 .wf-bg-surface{background:rgba(255,255,255,.5)}
 .wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft)}
-.wf-prose a{color:var(--color-accent);text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
+.wf-prose a{color:${LINK};text-decoration:underline;text-underline-offset:.22em;transition:${MOVE}}
 .wf-prose a:hover{color:var(--color-text)}
 .wf-prose strong{font-weight:700;color:var(--color-text)}
 
@@ -117,11 +119,10 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-4px)
 .wf-hero--fullbleed .wf-eyebrow{color:var(--color-text)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary{background-image:${GRAD};color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--secondary{color:var(--color-text)}
-/* With an image: dark scrim, light type, light rings. */
-.wf-hero--fullbleed.wf-hero--with-image{background:var(--color-bg);color:var(--color-on-scrim)}
+/* With an image: the base dark scrim stays (never weaken it), light type, light rings. */
+.wf-hero--fullbleed.wf-hero--with-image{background:var(--color-text);color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__title{color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:var(--color-on-scrim)}
-.wf-hero--fullbleed.wf-hero--with-image .wf-hero__media::after{background:linear-gradient(to top,var(--color-scrim),transparent 70%),linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35))}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--primary:active{color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:hover,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:focus-visible,.wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary:active{background:var(--color-surface);color:var(--color-text)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
@@ -156,7 +157,7 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-4px)
 .wf-cards__text{color:${MUTED}}
 .wf-cards__img,.wf-cards--grid .wf-cards__img{aspect-ratio:4/3;margin:0 0 1.25rem;border-radius:${R_IN};background:var(--color-bg)}
 .wf-cards--boxed .wf-cards__img{width:calc(100% + 3.25rem);max-width:none;margin:-1.625rem -1.625rem 1.25rem;border-radius:var(--radius) var(--radius) 0 0}
-.wf-cards__link{align-self:flex-start;color:var(--color-accent);font-weight:600;text-decoration:none;transition:${MOVE}}
+.wf-cards__link{align-self:flex-start;color:${LINK};font-weight:600;text-decoration:none;transition:${MOVE}}
 .wf-cards__link::after{content:" \\2192"}
 .wf-cards__link:hover{color:var(--color-text)}
 .wf-cards--numbered .wf-cards__item::before{position:static;width:2.75rem;height:2.75rem;margin-bottom:1.25rem;background-image:${GRAD};${GRAD_SIZE};background-color:var(--color-accent-fill);color:var(--color-on-accent-fill);font-size:1.0625rem;box-shadow:${BTN_SHADOW}}
@@ -203,8 +204,8 @@ ${LIFT.split(",").map((s) => `${s}:hover`).join(",")}{transform:translateY(-4px)
 .wf-cta--banner .wf-cta__heading{color:var(--color-on-accent-fill)}
 .wf-cta--banner .wf-cta__text{color:inherit;font-weight:500}
 .wf-cta--banner .wf-btn--primary,.wf-cta--banner .wf-btn--primary:hover,.wf-cta--banner .wf-btn--primary:focus-visible{background:var(--color-surface);background-image:none;color:var(--color-text);box-shadow:0 8px 24px rgba(0,0,0,.2)}
-.wf-cta--banner .wf-btn--secondary{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.6);color:var(--color-on-accent-fill);box-shadow:none}
-.wf-cta--banner .wf-btn--secondary:hover,.wf-cta--banner .wf-btn--secondary:focus-visible{background:rgba(255,255,255,.3);color:var(--color-on-accent-fill)}
+.wf-cta--banner .wf-btn--secondary{background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.7);color:var(--color-on-accent-fill);box-shadow:none}
+.wf-cta--banner .wf-btn--secondary:hover,.wf-cta--banner .wf-btn--secondary:focus-visible{background:rgba(0,0,0,.32);color:var(--color-on-accent-fill)}
 .wf-cta--banner .wf-btn:focus-visible{outline-color:var(--color-on-accent-fill)}
 .wf-cta--split .wf-cta__inner,.wf-cta--centered .wf-cta__inner{padding:clamp(1.75rem,4vw,3rem) clamp(1.25rem,4vw,2.5rem)}
 
