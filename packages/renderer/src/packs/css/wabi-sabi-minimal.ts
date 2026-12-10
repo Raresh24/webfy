@@ -44,7 +44,7 @@ const IMG = ".wf-hero--fullbleed.wf-hero--with-image";
 
 export const CSS = `
 body{font-size:1.0625rem;line-height:1.8;overflow-x:clip}
-body::before{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;background:${INK};opacity:.07;-webkit-mask:url("${GRAIN_SVG}");mask:url("${GRAIN_SVG}")}
+body::before{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;background:${INK};opacity:.05;-webkit-mask:url("${GRAIN_SVG}");mask:url("${GRAIN_SVG}")}
 h1,h2,h3{font-weight:400;letter-spacing:-.01em;line-height:1.1;overflow-wrap:anywhere}
 :focus-visible{outline:3px solid ${ACC};outline-offset:4px}
 ::selection{background:${MIX(ACC_FILL, 30, "transparent")};color:${INK}}
