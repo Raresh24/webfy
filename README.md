@@ -23,7 +23,7 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Style packs
 
-Besides the five palettes, a site can use one of twenty-one style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
+Besides the five palettes, a site can use one of twenty-eight style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
 
 | | |
 | --- | --- |
@@ -37,7 +37,10 @@ Besides the five palettes, a site can use one of twenty-one style packs that res
 | ![Synthwave Grid style pack](docs/images/styles/synthwave-grid.png)<br>**Synthwave Grid**: from Forme's Synthwave Grid style. | ![Neon Maximalism style pack](docs/images/styles/neon-maximalism.png)<br>**Neon Maximalism**: from Forme's Neon Maximalism style. |
 | ![Dark Futuristic style pack](docs/images/styles/dark-futuristic.png)<br>**Dark Futuristic**: from Forme's Dark Futuristic style. | ![Noir Cinematic style pack](docs/images/styles/noir-cinematic.png)<br>**Noir Cinematic**: from Forme's Noir Cinematic style. |
 | ![Art Deco Luxe style pack](docs/images/styles/art-deco-luxe.png)<br>**Art Deco Luxe**: from Forme's Art Deco Luxe style. | ![Blueprint Technical style pack](docs/images/styles/blueprint-technical.png)<br>**Blueprint Technical**: from Forme's Blueprint Technical style. |
-| ![Pixel Art style pack](docs/images/styles/pixel-art.png)<br>**Pixel Art**: from Forme's Pixel Art style. | |
+| ![Pixel Art style pack](docs/images/styles/pixel-art.png)<br>**Pixel Art**: from Forme's Pixel Art style. | ![Aurora Gradient style pack](docs/images/styles/aurora-gradient.png)<br>**Aurora Gradient**: from Forme's Aurora Gradient style. |
+| ![Grainy Gradient style pack](docs/images/styles/grainy-gradient.png)<br>**Grainy Gradient**: from Forme's Grainy Gradient style. | ![Organic Fluid style pack](docs/images/styles/organic-fluid.png)<br>**Organic Fluid**: from Forme's Organic Fluid style. |
+| ![Y2K Chrome style pack](docs/images/styles/y2k-chrome.png)<br>**Y2K Chrome**: from Forme's Y2K Chrome style. | ![Retro Desktop style pack](docs/images/styles/retro-desktop.png)<br>**Retro Desktop**: from Forme's Retro Desktop style. |
+| ![Skeuomorphic Hardware style pack](docs/images/styles/skeuo-hardware.png)<br>**Skeuomorphic Hardware**: from Forme's Skeuomorphic Hardware style. | ![Wabi-Sabi Minimal style pack](docs/images/styles/wabi-sabi-minimal.png)<br>**Wabi-Sabi Minimal**: from Forme's Wabi-Sabi Minimal style. |
 
 Other Forme styles are not offered as packs; they are listed with the reason in [carryover](docs/superpowers/notes/carryover.md).
 
@@ -81,7 +84,7 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 ## Tests
 
-`pnpm test` runs 1176 tests, all passing: schema 36, fonts 7, renderer 605, sites worker 46, editor 299, API 144, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 1246 tests, all passing: schema 36, fonts 7, renderer 675, sites worker 46, editor 299, API 144, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 
