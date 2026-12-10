@@ -37,7 +37,7 @@ describe("@webfy/fonts", () => {
 
   it("registers stand-in faces after the family's own faces", () => {
     const families = new Set(FONT_FACES.filter(isStandIn).map((f) => f.family));
-    expect(families.size).toBe(10);
+    expect(families.size).toBe(11);
     for (const family of families) {
       const own = FONT_FACES.filter((f) => f.family === family);
       const firstStandIn = own.findIndex(isStandIn);
@@ -62,7 +62,7 @@ describe("@webfy/fonts", () => {
 
   it("ships a licence file for every family", () => {
     const slugs = new Set(FONT_FACES.map((f) => f.file.replace(/-latin(-ext)?(-\d+)?\.woff2$/, "")));
-    expect(slugs.size).toBe(40);
+    expect(slugs.size).toBe(51);
     for (const slug of slugs) {
       const apache = APACHE.has(slug);
       const file = apache ? `APACHE-${slug}.txt` : `OFL-${slug}.txt`;
@@ -112,6 +112,17 @@ describe("@webfy/fonts", () => {
       "Share Tech Mono",
       "Press Start 2P",
       "Pixelify Sans Variable",
+      "Outfit Variable",
+      "Manrope Variable",
+      "Instrument Serif",
+      "Instrument Sans Variable",
+      "Fraunces Variable",
+      "Michroma",
+      "Silkscreen",
+      "Big Shoulders Display Variable",
+      "DM Mono",
+      "Cormorant Garamond Variable",
+      "Karla Variable",
     ]) {
       expect(families, name).toContain(name);
     }

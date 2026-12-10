@@ -22,6 +22,13 @@ import { CSS as NOIR_CINEMATIC } from "./css/noir-cinematic";
 import { CSS as ART_DECO_LUXE } from "./css/art-deco-luxe";
 import { CSS as BLUEPRINT_TECHNICAL } from "./css/blueprint-technical";
 import { CSS as PIXEL_ART } from "./css/pixel-art";
+import { CSS as AURORA_GRADIENT } from "./css/aurora-gradient";
+import { CSS as GRAINY_GRADIENT } from "./css/grainy-gradient";
+import { CSS as ORGANIC_FLUID } from "./css/organic-fluid";
+import { CSS as Y2K_CHROME } from "./css/y2k-chrome";
+import { CSS as RETRO_DESKTOP } from "./css/retro-desktop";
+import { CSS as SKEUO_HARDWARE } from "./css/skeuo-hardware";
+import { CSS as WABI_SABI_MINIMAL } from "./css/wabi-sabi-minimal";
 
 export type { PackTokens } from "./tokens";
 
@@ -57,6 +64,13 @@ const PACK_CSS: Record<string, string> = {
   "art-deco-luxe": ART_DECO_LUXE,
   "blueprint-technical": BLUEPRINT_TECHNICAL,
   "pixel-art": PIXEL_ART,
+  "aurora-gradient": AURORA_GRADIENT,
+  "grainy-gradient": GRAINY_GRADIENT,
+  "organic-fluid": ORGANIC_FLUID,
+  "y2k-chrome": Y2K_CHROME,
+  "retro-desktop": RETRO_DESKTOP,
+  "skeuo-hardware": SKEUO_HARDWARE,
+  "wabi-sabi-minimal": WABI_SABI_MINIMAL,
 };
 
 const EDITORIAL_PACKS = new Set(["editorial-magazine"]);

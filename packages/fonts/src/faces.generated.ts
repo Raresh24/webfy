@@ -563,6 +563,174 @@ export const FONT_FACES: readonly FontFace[] = [
     "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
   },
   {
+    "family": "Outfit Variable",
+    "file": "outfit-latin.woff2",
+    "hash": "6c18d579",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Outfit Variable",
+    "file": "outfit-latin-ext.woff2",
+    "hash": "0f53d1c0",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Manrope Variable",
+    "file": "manrope-latin.woff2",
+    "hash": "8c2def02",
+    "weight": "200 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Manrope Variable",
+    "file": "manrope-latin-ext.woff2",
+    "hash": "2f733511",
+    "weight": "200 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Instrument Serif",
+    "file": "instrument-serif-latin-400.woff2",
+    "hash": "5eb09b5a",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Instrument Serif",
+    "file": "instrument-serif-latin-ext-400.woff2",
+    "hash": "290e6267",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Instrument Sans Variable",
+    "file": "instrument-sans-latin.woff2",
+    "hash": "2ee17598",
+    "weight": "400 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Instrument Sans Variable",
+    "file": "instrument-sans-latin-ext.woff2",
+    "hash": "c4fcfea4",
+    "weight": "400 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Fraunces Variable",
+    "file": "fraunces-latin.woff2",
+    "hash": "7f9d191d",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Fraunces Variable",
+    "file": "fraunces-latin-ext.woff2",
+    "hash": "a21ecfbf",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Michroma",
+    "file": "michroma-latin-400.woff2",
+    "hash": "754fdb31",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Michroma",
+    "file": "michroma-latin-ext-400.woff2",
+    "hash": "389fd1a8",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Silkscreen",
+    "file": "silkscreen-latin-400.woff2",
+    "hash": "e6c72ea4",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Silkscreen",
+    "file": "silkscreen-latin-ext-400.woff2",
+    "hash": "1006c6fc",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Big Shoulders Display Variable",
+    "file": "big-shoulders-display-latin.woff2",
+    "hash": "075292b1",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Big Shoulders Display Variable",
+    "file": "big-shoulders-display-latin-ext.woff2",
+    "hash": "4671cb6e",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "DM Mono",
+    "file": "dm-mono-latin-400.woff2",
+    "hash": "e1896b13",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "DM Mono",
+    "file": "dm-mono-latin-ext-400.woff2",
+    "hash": "a52e19eb",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "DM Mono",
+    "file": "dm-mono-latin-500.woff2",
+    "hash": "9964608a",
+    "weight": "500",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "DM Mono",
+    "file": "dm-mono-latin-ext-500.woff2",
+    "hash": "8711f938",
+    "weight": "500",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Cormorant Garamond Variable",
+    "file": "cormorant-garamond-latin.woff2",
+    "hash": "d80df8ff",
+    "weight": "300 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Cormorant Garamond Variable",
+    "file": "cormorant-garamond-latin-ext.woff2",
+    "hash": "cfa9a397",
+    "weight": "300 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Karla Variable",
+    "file": "karla-latin.woff2",
+    "hash": "cd614fed",
+    "weight": "200 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Karla Variable",
+    "file": "karla-latin-ext.woff2",
+    "hash": "14291dd5",
+    "weight": "200 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
     "family": "Bowlby One",
     "file": "archivo-black-latin-ext-400.woff2",
     "hash": "a69dfe4f",
@@ -636,6 +804,13 @@ export const FONT_FACES: readonly FontFace[] = [
     "family": "Share Tech Mono",
     "file": "jetbrains-mono-latin-ext.woff2",
     "hash": "79bfdab9",
+    "weight": "400",
+    "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Silkscreen",
+    "file": "pixelify-sans-latin-ext.woff2",
+    "hash": "0afa0101",
     "weight": "400",
     "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
   }

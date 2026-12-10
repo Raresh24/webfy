@@ -116,6 +116,13 @@ describe("PILOT_IDS", () => {
       "art-deco-luxe",
       "blueprint-technical",
       "pixel-art",
+      "aurora-gradient",
+      "grainy-gradient",
+      "organic-fluid",
+      "y2k-chrome",
+      "retro-desktop",
+      "skeuo-hardware",
+      "wabi-sabi-minimal",
     ]);
   });
 });

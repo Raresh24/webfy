@@ -2,10 +2,86 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal"] as const;
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "wabi-sabi-minimal": (css) => {
+    // Slow 900ms motion, the SVG ink line, and no shadows at all.
+    expect(css.includes("900ms") || css.includes("var(--dur)")).toBe(true);
+    expect(css).toContain('url("data:image/svg+xml');
+    for (const m of css.matchAll(/box-shadow:\s*([^;}]*)/g)) expect(m[1]!.trim(), m[0]).toBe("none");
+    // The empty form status is hidden at rest; Romanian comma-below needs line-height >= 1.1.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "skeuo-hardware": (css) => {
+    // Brushed metal grain, and keys that sink 2px when pressed.
+    expect(css).toContain("repeating-linear-gradient");
+    expect(css).toMatch(/:active[^{]*\{[^}]*translateY\(2px\)/);
+    // The empty form status is hidden at rest; Romanian comma-below needs line-height >= 1.1.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+    // The base editorial title (.98) and CTA heading (1.08) must be beaten by a rule of at least equal specificity.
+    expect(css).toMatch(/\.wf-hero--editorial \.wf-hero__title\{[^}]*?line-height:1\.[1-9]/);
+    expect(css).toMatch(/\.wf-cta \.wf-cta__heading\{[^}]*?line-height:1\.[1-9]/);
+  },
+  "retro-desktop": (css) => {
+    // Bevel borders, stepped motion, square corners only.
+    expect(css).toMatch(/\b(?:outset|inset)\b/);
+    expect(css).toContain("steps(1");
+    for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) expect(m[1]!.trim(), m[0]).toBe("0");
+    // Boxed cards keep padding on the item; the empty form status is hidden at rest.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.25rem}");
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "y2k-chrome": (css) => {
+    // Metallic 180deg gradients and the pressed gel (inset).
+    expect(css).toContain("linear-gradient(180deg");
+    expect(css).toContain("inset");
+    // The empty form status is hidden at rest; Romanian comma-below needs line-height of at least 1.1.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "organic-fluid": (css) => {
+    // The asymmetric blob radius and the SVG wave divider.
+    expect(css).toContain("var(--radius)");
+    expect(css).toContain('url("data:image/svg+xml');
+    // The empty form status is hidden at rest; boxed card padding lives on the item.
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    expect(css).toMatch(/\.wf-cards--boxed \.wf-cards__item\{padding:var\(--cpad\)/);
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "grainy-gradient": (css) => {
+    // The film grain is an SVG turbulence mask; the warm gradients are radial.
+    expect(css).toContain("feTurbulence");
+    expect(css).toContain("radial-gradient");
+    // Boxed cards keep padding on the item; the empty form status is hidden at rest.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.625rem}");
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // Every backdrop-filter is inside @supports.
+    expect(css.split("@supports")[0]).not.toMatch(/backdrop-filter:/);
+    // The grain never intercepts the pointer.
+    expect(css).toContain("pointer-events:none");
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
+  "aurora-gradient": (css) => {
+    // A blurred decorative aurora layer behind the content, using the extra ink.
+    expect(css).toContain("filter:blur(");
+    expect(css).toContain("var(--color-x1)");
+    expect(css).toContain("position:fixed");
+    // Boxed cards keep padding on the item; the empty form status is hidden at rest.
+    expect(css).toContain(".wf-cards--boxed .wf-cards__item{padding:1.625rem}");
+    expect(css).toContain(".wf-form__status:empty{display:none}");
+    // Every backdrop-filter is inside @supports.
+    expect(css.split("@supports")[0]).not.toMatch(/backdrop-filter:/);
+    // Romanian comma-below needs line-height of at least 1.1.
+    for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  },
   "pixel-art": (css) => {
     expect(css).toContain("image-rendering:pixelated");
     expect(css).toContain("steps(");

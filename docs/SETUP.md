@@ -321,7 +321,7 @@ Uploaded images are stored in the same R2 bucket as published sites (`webfy-site
 
 **Local.** Run the migration step again (Part 1, step 5). It applies only `0003_media.sql` to your existing local database; your accounts and sites stay.
 
-**Fonts need no setup.** The three font families (Inter, Source Serif 4 and JetBrains Mono) are committed to the repo as `.woff2` files in `packages/fonts/files` and bundled into the publish step. Published sites serve the ones their theme uses from their own address. There are no keys, accounts or settings. (Maintainers can re-create the bundled data with `pnpm --filter @webfy/fonts generate`; normal setups never need to.)
+**Fonts need no setup.** The 51 bundled font families (Inter, Source Serif 4, JetBrains Mono and the ones the style packs use) are committed to the repo as `.woff2` files in `packages/fonts/files` and bundled into the publish step. Published sites serve the ones their theme uses from their own address. There are no keys, accounts or settings. (Maintainers can re-create the bundled data with `pnpm --filter @webfy/fonts generate`; normal setups never need to.)
 
 ## Upgrading from Plan 4
 

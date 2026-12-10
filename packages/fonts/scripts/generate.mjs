@@ -16,6 +16,9 @@
 //   @fontsource/{monoton,bebas-neue,share-tech-mono,press-start-2p}@5.3.1 (400), rajdhani@5.3.1 (700), chakra-petch@5.3.1 (600), barlow-condensed@5.3.1 (600)
 //   Latin only (no latin-ext file in the package): Orbitron, Share Tech Mono.
 //   Wave B Romanian stand-ins reuse files already listed: Exo 2 (for Orbitron), Chakra Petch 600 (Rajdhani Ț ț), Pixelify Sans (Press Start 2P Ș ș), JetBrains Mono (Share Tech Mono).
+//   Wave C (Plan 8): @fontsource-variable/{outfit,instrument-sans,fraunces,big-shoulders-display,karla}@5.3.1, manrope@5.3.2,
+//   cormorant-garamond@5.3.1 (`*-wght-normal.woff2`), @fontsource/{instrument-serif,michroma,silkscreen}@5.3.1 (400), dm-mono@5.3.1 (400, 500)
+//   Wave C Romanian stand-in: Pixelify Sans (for Silkscreen, which has no Ă ă Ș ș Ț ț in any file).
 // Static files are named `<slug>-latin-<weight>.woff2` / `<slug>-latin-ext-<weight>.woff2`; each package's LICENSE is `files/OFL-<slug>.txt`.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -86,6 +89,18 @@ const FACES = [
   ...latinOnly("Share Tech Mono", "share-tech-mono", ["400"]),
   ...fixed("Press Start 2P", "press-start-2p", ["400"]),
   ...variable("Pixelify Sans Variable", "pixelify-sans", "400 700"),
+  // Wave C
+  ...variable("Outfit Variable", "outfit", "100 900"),
+  ...variable("Manrope Variable", "manrope", "200 800", "20C4"),
+  ...fixed("Instrument Serif", "instrument-serif", ["400"]),
+  ...variable("Instrument Sans Variable", "instrument-sans", "400 700"),
+  ...variable("Fraunces Variable", "fraunces", "100 900"),
+  ...fixed("Michroma", "michroma", ["400"]),
+  ...fixed("Silkscreen", "silkscreen", ["400"]),
+  ...variable("Big Shoulders Display Variable", "big-shoulders-display", "100 900"),
+  ...fixed("DM Mono", "dm-mono", ["400", "500"]),
+  ...variable("Cormorant Garamond Variable", "cormorant-garamond", "300 700"),
+  ...variable("Karla Variable", "karla", "200 800"),
   // Romanian stand-ins. Weights equal the backed faces' (a family's faces must share one weight set to be matched together).
   standIn("Bowlby One", "archivo-black-latin-ext-400.woff2", "400"),
   standIn("Special Elite", "courier-prime-latin-ext-400.woff2", "400", "U+0218-021B"), // its own face has Ă ă and the cedilla forms
@@ -98,6 +113,7 @@ const FACES = [
   standIn("Rajdhani", "chakra-petch-latin-ext-600.woff2", "700", "U+0162-0163,U+021A-021B"), // own face has Ă ă Ș ș and the cedilla Ş ş
   standIn("Press Start 2P", "pixelify-sans-latin-ext.woff2", "400", "U+0218-0219"), // own face lacks only Ș ș
   standIn("Share Tech Mono", "jetbrains-mono-latin-ext.woff2", "400"),
+  standIn("Silkscreen", "pixelify-sans-latin-ext.woff2", "400"), // own files have none of Ă ă Ș ș Ț ț
 ];
 
 const root = new URL("../", import.meta.url);
