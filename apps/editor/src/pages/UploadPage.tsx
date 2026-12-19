@@ -86,7 +86,25 @@ export default function UploadPage() {
   }, [id, navigate, onUnauthorized]);
 
   // Leaving the page mid-upload aborts it (uploadSite then discards the pending upload).
-  useEffect(() => () => controller.current?.abort(), []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      controller.current?.abort();
+    };
+  }, []);
+
+  // Warn before the tab closes or reloads while files are being uploaded.
+  useEffect(() => {
+    if (phase !== "uploading") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [phase]);
 
   const read = useCallback(async (job: () => Promise<Collected>) => {
     const seq = ++readSeq.current;
@@ -134,12 +152,13 @@ export default function UploadPage() {
     setProgress({ done: 0, total: collected.files.length });
     try {
       const { url } = await uploadSite(id, collected, spa, (done, total) => setProgress({ done, total }), ctrl.signal);
-      if (ctrl.signal.aborted) return;
+      // The upload is live even if Cancel was clicked while it was finishing.
+      if (!mounted.current) return;
       setLiveUrl(url);
       setPhase("done");
     } catch (err) {
-      // Unmounted: nothing to show. Cancel: back to the summary, nothing changed.
-      if (controller.current !== ctrl) return;
+      if (!mounted.current) return;
+      // Cancel: back to the summary, nothing changed.
       if (ctrl.signal.aborted) {
         setNotice("Upload cancelled. Your live site wasn't changed.");
       } else if (err instanceof ApiError && err.status === 401) {

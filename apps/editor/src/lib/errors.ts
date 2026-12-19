@@ -21,9 +21,9 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "A file is over 10 MB.",
   bad_zip: "This .zip can't be read.",
   empty: "There are no files to upload.",
-  upload_too_large: UPLOAD_FAILED,
-  missing_index: UPLOAD_FAILED,
-  duplicate_path: UPLOAD_FAILED,
+  upload_too_large: "This upload is over 50 MB.",
+  missing_index: "There's no index.html at the top of the upload.",
+  duplicate_path: "Two files in the upload have the same name.",
   upload_failed: UPLOAD_FAILED,
   upload_site_limit: "You can have up to 10 uploaded sites.",
 };

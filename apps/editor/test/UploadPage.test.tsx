@@ -154,7 +154,7 @@ describe("UploadPage", () => {
     await userEvent.upload(screen.getByLabelText("Choose .zip"), zipFile(twoFiles));
     await userEvent.click(await screen.findByRole("button", { name: "Upload and publish" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The upload failed. Your live site wasn't changed. Please try again.",
+      "This upload is over 50 MB.",
     );
     await waitFor(() =>
       expect(calls(fn).some((c) => c.method === "DELETE" && c.url === `${API}/sites/s1/uploads/u1`)).toBe(true),
@@ -173,11 +173,9 @@ describe("UploadPage", () => {
   });
 
   it("shows the progress bar and Cancel aborts the upload", async () => {
-    let release: (() => void) | undefined;
     const fn = mockFetch({
       "PUT /sites/s1/uploads/u1/file": (_url, init) =>
-        new Promise<Response>((resolve, reject) => {
-          release = () => resolve(new Response(null, { status: 204 }));
+        new Promise<Response>((_resolve, reject) => {
           init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
         }),
     });
@@ -188,7 +186,6 @@ describe("UploadPage", () => {
     expect(await screen.findByText("Uploading 0 of 2")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Uploading 0 of 2" })).toBeInTheDocument();
     expect(screen.getByLabelText("Choose .zip")).toBeDisabled();
-    expect(release).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(calls(fn).some((c) => c.method === "DELETE" && c.url === `${API}/sites/s1/uploads/u1`)).toBe(true),
@@ -196,5 +193,38 @@ describe("UploadPage", () => {
     expect(await screen.findByRole("button", { name: "Upload and publish" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(calls(fn).some((c) => c.url.endsWith("/finish"))).toBe(false);
+  });
+
+  it("shows Live at when Cancel is clicked while the upload is finishing", async () => {
+    let resolveFinish!: () => void;
+    mockFetch({
+      "POST /sites/s1/uploads/u1/finish": () =>
+        new Promise<Response>((resolve) => {
+          resolveFinish = () => resolve(json(201, { deploy, url: "https://atlas.webfy.page" }));
+        }),
+    });
+    renderPage();
+    await screen.findByText("Forme Atlas");
+    await userEvent.upload(screen.getByLabelText("Choose .zip"), zipFile(twoFiles));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload and publish" }));
+    await waitFor(() => expect(resolveFinish).toBeDefined());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    resolveFinish();
+    expect(await screen.findByText(/Live at/)).toBeInTheDocument();
+  });
+
+  it("adds a beforeunload listener while uploading and removes it afterwards", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    mockFetch();
+    renderPage();
+    await screen.findByText("Forme Atlas");
+    await userEvent.upload(screen.getByLabelText("Choose .zip"), zipFile(twoFiles));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload and publish" }));
+    await screen.findByText(/Live at/);
+    const added = add.mock.calls.filter(([t]) => t === "beforeunload");
+    const removed = remove.mock.calls.filter(([t]) => t === "beforeunload");
+    expect(added).toHaveLength(1);
+    expect(removed.map(([, h]) => h)).toContain(added[0]![1]);
   });
 });
