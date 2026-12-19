@@ -18,6 +18,7 @@ const site: SiteSummary = {
   url: "https://corner-cafe.webfy.site",
   publishedAt: null,
   messageCount: 0,
+  kind: "builder",
 } as SiteSummary;
 
 function setup(isDemo = false) {
@@ -25,7 +26,7 @@ function setup(isDemo = false) {
   render(
     <MemoryRouter>
       <ul>
-        <SiteRow site={site} onChange={onChange} onUnauthorized={vi.fn()} isDemo={isDemo} />
+        <SiteRow site={site} onChange={onChange} onDelete={vi.fn()} onUnauthorized={vi.fn()} isDemo={isDemo} />
       </ul>
     </MemoryRouter>,
   );
@@ -37,7 +38,7 @@ function Stateful({ initial }: { initial: SiteSummary }) {
   return (
     <MemoryRouter>
       <ul>
-        <SiteRow site={s} onChange={setS} onUnauthorized={vi.fn()} />
+        <SiteRow site={s} onChange={setS} onDelete={vi.fn()} onUnauthorized={vi.fn()} />
       </ul>
     </MemoryRouter>
   );
@@ -174,7 +175,7 @@ describe("SiteSettings", () => {
     render(
       <MemoryRouter>
         <ul>
-          <SiteRow site={{ ...site, url: "https://www.example.org" }} onChange={vi.fn()} onUnauthorized={vi.fn()} />
+          <SiteRow site={{ ...site, url: "https://www.example.org" }} onChange={vi.fn()} onDelete={vi.fn()} onUnauthorized={vi.fn()} />
         </ul>
       </MemoryRouter>,
     );

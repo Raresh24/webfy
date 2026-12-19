@@ -17,6 +17,7 @@ vi.mock("../src/lib/api", async (orig) => {
       publish: vi.fn(),
       listDeploys: vi.fn(),
       activateDeploy: vi.fn(),
+      deleteSite: vi.fn(),
     },
   };
 });
@@ -125,7 +126,7 @@ describe("Dashboard", () => {
   });
 
   describe("template picker", () => {
-    const created = { id: "new1", slug: "cafe", name: "Site", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 0 };
+    const created = { id: "new1", slug: "cafe", name: "Site", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 0, kind: "builder" as const };
 
     it("offers five templates as radios with Starter selected", async () => {
       vi.mocked(api.me).mockResolvedValue({ user: real });
@@ -169,7 +170,7 @@ describe("Dashboard", () => {
     it("links to the messages page with the count", async () => {
       vi.mocked(api.me).mockResolvedValue({ user: real });
       vi.mocked(api.listSites).mockResolvedValue({
-        sites: [{ id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 3 }],
+        sites: [{ id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 3, kind: "builder" as const }],
       });
       renderApp();
       const link = await screen.findByRole("link", { name: "Messages, 3" });
@@ -179,7 +180,7 @@ describe("Dashboard", () => {
   });
 
   describe("publishing", () => {
-    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null, messageCount: 0 };
+    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null, messageCount: 0, kind: "builder" as const };
     const published = { ...unpublished, publishedAt: Date.now() - 2 * 60 * 60 * 1000 };
     const deploy = (id: string, active: boolean, createdAt = Date.now() - 60_000) => ({ id, createdAt, fileCount: 3, bytes: 100, active });
 
@@ -344,6 +345,42 @@ describe("Dashboard", () => {
       expect(t.tagName).toBe("TIME");
       expect(t).toHaveAttribute("title", formatAbsolute(published.publishedAt));
       expect(t).toHaveAttribute("dateTime", new Date(published.publishedAt).toISOString());
+    });
+  });
+
+  describe("deleting a site", () => {
+    const sites = [
+      { id: "s1", slug: "cafe", name: "Corner Cafe", updatedAt: 1, url: "https://cafe.webfy.page", publishedAt: 1, messageCount: 0, kind: "builder" as const },
+      { id: "s2", slug: "bar", name: "Night Bar", updatedAt: 1, url: "https://bar.webfy.page", publishedAt: null, messageCount: 0, kind: "builder" as const },
+    ];
+
+    it("removes the row, updates the count and focuses the Sites heading", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites });
+      vi.mocked(api.deleteSite).mockResolvedValue(undefined);
+      renderApp();
+      const row = (await screen.findByText("Corner Cafe")).closest("li")!;
+      await userEvent.click(within(row).getByRole("button", { name: "Settings" }));
+      await userEvent.click(within(row).getByRole("button", { name: "Delete site" }));
+      const dlg = screen.getByRole("dialog", { name: "Delete Corner Cafe?" });
+      await userEvent.type(within(dlg).getByLabelText("Type cafe to confirm"), "cafe");
+      await userEvent.click(within(dlg).getByRole("button", { name: "Delete site" }));
+      expect(api.deleteSite).toHaveBeenCalledWith("s1");
+      await vi.waitFor(() => expect(screen.queryByText("Corner Cafe")).not.toBeInTheDocument());
+      expect(screen.getByText("Night Bar")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Sites" })).toHaveFocus();
+      expect(screen.getByRole("heading", { name: "Sites" }).parentElement).toHaveTextContent("1");
+    });
+
+    it("a demo user deletes from a row button, without typing", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: demo });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [sites[0]!] });
+      vi.mocked(api.deleteSite).mockResolvedValue(undefined);
+      renderApp();
+      await userEvent.click(await screen.findByRole("button", { name: "Delete site" }));
+      const dlg = screen.getByRole("dialog", { name: "Delete Corner Cafe?" });
+      await userEvent.click(within(dlg).getByRole("button", { name: "Delete site" }));
+      expect(await screen.findByText("No sites yet")).toBeInTheDocument();
     });
   });
 });

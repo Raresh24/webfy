@@ -7,6 +7,7 @@ interface Props {
   site: SiteSummary;
   onSaved: (site: SiteSummary) => void;
   onClose: () => void;
+  onDelete: () => void;
   onUnauthorized: () => void;
 }
 
@@ -23,7 +24,7 @@ export function newHost(url: string, slug: string): string {
   }
 }
 
-export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }: Props) {
+export default function SiteSettings({ site, onSaved, onClose, onDelete, onUnauthorized }: Props) {
   const id = useId();
   const current = site.slug;
   const [slug, setSlug] = useState(current);
@@ -127,6 +128,11 @@ export default function SiteSettings({ site, onSaved, onClose, onUnauthorized }:
             </button>
           </>
         )}
+      </div>
+      <div className="danger-zone">
+        <button type="button" className="btn btn--danger-outline" onClick={onDelete} disabled={busy}>
+          Delete site
+        </button>
       </div>
     </form>
   );

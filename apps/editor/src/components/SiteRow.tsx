@@ -1,14 +1,17 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Settings, Upload } from "lucide-react";
+import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Settings, Trash2, Upload } from "lucide-react";
 import { ApiError, api, type Deploy, type SiteSummary, type ValidationIssue } from "../lib/api";
 import { errorMessage } from "../lib/errors";
+import { hostOf } from "../lib/host";
 import RelativeTime from "./RelativeTime";
 import SiteSettings from "./SiteSettings";
+import DeleteSiteDialog from "./DeleteSiteDialog";
 
 interface Props {
   site: SiteSummary;
   onChange: (site: SiteSummary) => void;
+  onDelete: () => void;
   onUnauthorized: () => void;
   isDemo?: boolean;
 }
@@ -27,17 +30,11 @@ function toProblem(err: unknown): Problem {
   return { message: errorMessage("unknown"), issues: [] };
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-
-export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false }: Props) {
+export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDemo = false }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsBtn = useRef<HTMLButtonElement>(null);
+  const deleteBtn = useRef<HTMLButtonElement>(null);
+  const [deleting, setDeleting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -141,6 +138,12 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
             Messages
             <span className="count">{site.messageCount}</span>
           </Link>
+          {isDemo && (
+            <button ref={deleteBtn} type="button" className="btn btn--danger-outline" onClick={() => setDeleting(true)}>
+              <Trash2 size={14} aria-hidden="true" />
+              Delete site
+            </button>
+          )}
           {!isDemo && (
             <button ref={settingsBtn} type="button" className="btn" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
               <Settings size={14} aria-hidden="true" />
@@ -163,6 +166,19 @@ export default function SiteRow({ site, onChange, onUnauthorized, isDemo = false
           onClose={() => {
             setSettingsOpen(false);
             settingsBtn.current?.focus();
+          }}
+          onDelete={() => setDeleting(true)}
+          onUnauthorized={onUnauthorized}
+        />
+      )}
+      {deleting && (
+        <DeleteSiteDialog
+          site={site}
+          isDemo={isDemo}
+          onDeleted={onDelete}
+          onCancel={() => {
+            setDeleting(false);
+            (isDemo ? deleteBtn : settingsBtn).current?.focus();
           }}
           onUnauthorized={onUnauthorized}
         />

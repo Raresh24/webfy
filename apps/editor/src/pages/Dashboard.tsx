@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { LogOut, Plus } from "lucide-react";
 import type { TemplateId } from "@webfy/renderer";
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [template, setTemplate] = useState<TemplateId>("starter");
   const [busy, setBusy] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,7 +112,7 @@ export default function Dashboard() {
       )}
       <main className="page dashboard">
         <div className="dashboard__head">
-          <h1 className="page__title">Sites</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="page__title">Sites</h1>
           {sites.length > 0 && <span className="count">{sites.length}</span>}
         </div>
         <div className="dashboard__grid">
@@ -128,6 +129,10 @@ export default function Dashboard() {
                     key={s.id}
                     site={s}
                     onChange={(next) => setSites((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
+                    onDelete={() => {
+                      setSites((prev) => prev.filter((x) => x.id !== s.id));
+                      headingRef.current?.focus();
+                    }}
                     onUnauthorized={onUnauthorized}
                     isDemo={user.isDemo}
                   />

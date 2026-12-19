@@ -1,5 +1,5 @@
 import type { TemplateId } from "@webfy/renderer";
-import type { MediaExt, SiteDocument } from "@webfy/schema";
+import type { MediaExt, SiteDocument, SiteKind } from "@webfy/schema";
 import type { PreparedImage } from "./images";
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
@@ -36,6 +36,7 @@ export interface SiteSummary {
   url: string;
   publishedAt: number | null;
   messageCount: number;
+  kind: SiteKind;
 }
 
 export interface Submission {
@@ -127,6 +128,7 @@ export const api = {
     request<{ user: User }>("/auth/register", "POST", { email, password, inviteCode }),
   login: (email: string, password: string) =>
     request<{ user: User }>("/auth/login", "POST", { email, password }),
+  deleteSite: (siteId: string) => request<void>(`/sites/${encodeURIComponent(siteId)}`, "DELETE"),
   logout: () => request<void>("/auth/logout", "POST"),
   me: () => request<{ user: User }>("/auth/me", "GET"),
   startDemo: (turnstileToken: string) =>
