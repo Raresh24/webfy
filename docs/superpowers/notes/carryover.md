@@ -221,3 +221,26 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
   - Scrollytelling: needs scroll-driven steps and sticky narrative scenes (JS, a new section type).
   - Kinetic typography: its point is animated, split text (per-letter spans and JS timelines).
   - Conversational UI, Command palette SaaS, Data-dense dashboard, RPG quest UI, Spatial UI, Immersive 3D, Spotlight cursor: interface patterns that need their own markup or JS, not looks for a marketing site.
+
+### Done in Plan 9 (uploaded sites and site deletion)
+- **Site kind.** A site is `builder` or `upload`. Only real (invited) accounts can create upload sites (10 per user); demo users get `403 demo_limit` on every upload route and never see the choice.
+- **Uploads API.** `POST /sites/:id/uploads` (start; discards older pending uploads of the site), `PUT /sites/:id/uploads/:uploadId/file?path=` (raw body streamed into R2 under `sites/{siteId}/deploys/{uploadId}/{path}`, quota counters bumped atomically in D1), `POST .../finish` (turns the upload into a normal `deploys` row and activates it), `DELETE .../:uploadId` (discard). Limits live in `packages/schema/src/upload.ts` and are shared with the editor: 2000 files, 50 MB per version, 10 MB per file, 200-character paths, 12 segments, 5 kept deploys (builder sites keep 10), pending uploads expire after 2 hours. The server stores the Content-Type from the extension allow-list, never the client's.
+- **Serving.** The sites worker serves upload sites case-sensitively, with pretty URLs and an optional single-page-app fallback, under the looser upload CSP (inline and external scripts, `connect-src https: wss:`, `frame-ancestors 'none'`). Builder sites keep their CSP and HTML unchanged.
+- **Delete UI.** Site settings has `Delete site` with a dialog where the user types the slug (demo users confirm with the button alone). The API already covered deletes since Plan 1; it now also removes upload data.
+- **Upload UI.** Dashboard "Site type" choice, then `/sites/:id/upload`: `Choose .zip`, `Choose folder` or drop a zip; zips are unpacked in the browser (`fflate`) with the single top folder stripped, junk skipped and listed, oversized entries refused before inflating; `Upload and publish` with progress and Cancel, then `Live at {url}`. Upload sites show `Upload new version` instead of Edit/Publish/Messages.
+- **Smoke test.** Step 13 covers create, upload, `Live at`, Settings, delete by slug (71 checks in total). The test had drifted before this task (the template count and the `Desktop` button name no longer matched the UI) and was fixed.
+- **API bundle at the end of Plan 9:** 4685.69 KiB upload, 2589.45 KiB gzip (Plan 8C: 4674.80 / 2586.82), which is 84.3% of the 3072 KiB free-plan limit (about 483 KiB left).
+
+### From Plan 9 (open)
+- **fantasy-pulse-fpl needs a proxy.** Its `/fpl-api/*` calls are a Netlify rewrite to the Fantasy Premier League API (no CORS headers), which static hosting cannot do; on Webfy the shell loads but the data does not. Options: a narrow allow-listed proxy for that one upstream, or the app fetching a static snapshot. A general proxy is an open-proxy risk and stays out of scope.
+- **forme-atlas `/api/*`.** Its AI functions (`/api/ai-status`, `/api/suggest`) are Vercel functions and do not run; the atlas has to degrade on its own.
+- **Arbitrary JavaScript on `*.webfy.page`.** Uploaded sites run any script on the shared parent domain, so the Public Suffix List item (isolated cookies and storage per site) is more pressing before outside users are invited.
+- **`_redirects` and `_headers` are ignored** (and are not in the extension allow-list, so they are skipped).
+- **Orphan R2 objects.** A file PUT racing a site delete can leave objects in R2 that nobody can reach; only a manual cleanup removes them.
+- **Republish skips upload sites** by design: their deploys have no `document`.
+- **No HTTP Range support for uploaded media.** Safari may refuse to play or seek an mp4 served without Range.
+- **SPA fallback and trailing slashes.** The single-page-app fallback does not apply to trailing-slash deep links (`/team/42/`).
+- **API PUT awaits** both the R2 put and the `FixedLengthStream` pipe; revisit in the final review.
+- **Counter race.** A finished upload's counters can be off by one if a client finishes while a PUT is still in flight.
+- **Demo-mode delete** has no typed confirmation (demo slugs are generated); the dialog confirms with the button alone.
+
