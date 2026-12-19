@@ -37,6 +37,7 @@ const EMPTY = new Blob([]);
 
 function readBytes(b: Blob): Promise<Uint8Array> {
   if (typeof b.arrayBuffer === "function") return b.arrayBuffer().then((x) => new Uint8Array(x));
+  // FileReader fallback: covers browsers without Blob.arrayBuffer (older Safari) and jsdom.
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(new Uint8Array(r.result as ArrayBuffer));
@@ -79,7 +80,13 @@ export function normalizeEntries(
   }
 
   const files: PickedFile[] = [];
+  const seen = new Set<string>();
   for (const f of live) {
+    if (seen.has(f.path)) {
+      skipped.push({ path: f.path, reason: "invalid_path" });
+      continue;
+    }
+    seen.add(f.path);
     if (uploadContentType(f.path) === null) skipped.push({ path: f.path, reason: "unsupported" });
     else if (!validateUploadPath(f.path).ok) skipped.push({ path: f.path, reason: "invalid_path" });
     else files.push(f);
@@ -102,32 +109,35 @@ export async function collectFromFiles(files: File[]): Promise<Collected> {
 }
 
 export async function collectFromZip(zip: Blob): Promise<Collected> {
+  // Memory cap: refuse before reading the archive into memory.
+  if (zip.size > 4 * UPLOAD_MAX_BYTES) throw new CollectError("too_large");
   const data = await readBytes(zip);
-  let failure: CollectError | null = null;
   let declared = 0;
+  let overBudget = false;
   const names: string[] = [];
+  const sizes = new Map<string, number>();
 
   const result = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
     try {
       unzip(
         data,
         {
+          // Limit failures are not thrown here: oversized entries are left uninflated
+          // (placeholder with the declared size) so normalizeEntries can apply the
+          // folder-path check order and ignore entries whose path is skipped anyway.
           filter(file) {
             const name = normalizePath(file.name);
             names.push(name);
-            if (failure) return false;
+            sizes.set(name, file.originalSize);
             if (name.endsWith("/") || isHidden(name) || uploadContentType(name) === null) {
               return false;
             }
-            if (file.originalSize > UPLOAD_MAX_FILE_BYTES) {
-              failure = new CollectError("file_too_large", name);
+            if (file.originalSize > UPLOAD_MAX_FILE_BYTES) return false;
+            if (declared + file.originalSize > UPLOAD_MAX_BYTES) {
+              overBudget = true;
               return false;
             }
             declared += file.originalSize;
-            if (declared > UPLOAD_MAX_BYTES) {
-              failure = new CollectError("too_large");
-              return false;
-            }
             return true;
           },
         },
@@ -137,9 +147,8 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
       reject(e);
     }
   }).catch(() => {
-    throw failure ?? new CollectError("bad_zip");
+    throw new CollectError("bad_zip");
   });
-  if (failure) throw failure;
 
   const entries = names
     .filter((n) => !n.endsWith("/"))
@@ -147,7 +156,12 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
       const bytes = result[path] ?? result[path.replace(/\//g, "\\")];
       return bytes
         ? { path, size: bytes.length, blob: new Blob([bytes as BlobPart]) }
-        : { path, size: 0, blob: EMPTY };
+        : { path, size: sizes.get(path) ?? 0, blob: EMPTY };
     });
-  return normalizeEntries(entries);
+  const out = normalizeEntries(entries);
+  // A kept file that was left uninflated because the declared total ran over budget.
+  if (overBudget && out.files.some((f) => f.blob === EMPTY && f.size > 0)) {
+    throw new CollectError("too_large");
+  }
+  return out;
 }

@@ -73,7 +73,8 @@ describe("collectFromZip", () => {
       class extends RealBlob {
         constructor(parts?: BlobPart[], opts?: BlobPropertyBag) {
           super(parts, opts);
-          created.push(parts);
+          // index.html is legitimately inflated; the oversized entry must never be.
+          if (parts?.some((p) => (p as Uint8Array).length > 1024 * 1024)) created.push(parts);
         }
       },
     );
@@ -83,6 +84,37 @@ describe("collectFromZip", () => {
     expect(e.code).toBe("file_too_large");
     expect(e.detail).toBe("big.png");
     expect(created).toHaveLength(0);
+  });
+
+  it("zip running total of declared sizes -> too_large", async () => {
+    const files: Record<string, Uint8Array> = { "index.html": html };
+    for (let i = 0; i < 6; i++) files[`v${i}.mp4`] = new Uint8Array(9 * 1024 * 1024);
+    expect((await codeOf(collectFromZip(zipBlob(files)))).code).toBe("too_large");
+  });
+
+  it("no index.html plus an oversized png -> no_index", async () => {
+    const e = await codeOf(
+      collectFromZip(zipBlob({ "a.css": html, "big.png": new Uint8Array(11 * 1024 * 1024) })),
+    );
+    expect(e.code).toBe("no_index");
+  });
+
+  it("an oversized file under a hidden path is just skipped", async () => {
+    const r = await collectFromZip(
+      zipBlob({ "index.html": html, "node_modules/big.png": new Uint8Array(11 * 1024 * 1024) }),
+    );
+    expect(r.files.map((f) => f.path)).toEqual(["index.html"]);
+    expect(r.skipped).toEqual([{ path: "node_modules/big.png", reason: "hidden" }]);
+  });
+
+  it("rejects a blob over 4x the limit without reading it", async () => {
+    const fake = {
+      size: 4 * 50 * 1024 * 1024 + 1,
+      arrayBuffer: () => {
+        throw new Error("must not read");
+      },
+    } as unknown as Blob;
+    expect((await codeOf(collectFromZip(fake))).code).toBe("too_large");
   });
 
   it("maps a corrupt buffer to bad_zip", async () => {
@@ -128,6 +160,11 @@ describe("normalizeEntries limits", () => {
     const entries = [e("index.html")];
     for (let i = 0; i < 6; i++) entries.push(e(`v${i}.mp4`, 9 * 1024 * 1024));
     expect(() => normalizeEntries(entries)).toThrow(expect.objectContaining({ code: "too_large" }));
+  });
+  it("duplicate final paths: first kept, later skipped as invalid_path", () => {
+    const r = normalizeEntries([e("index.html"), e("a.css"), e("a.css")]);
+    expect(r.files.map((f) => f.path)).toEqual(["index.html", "a.css"]);
+    expect(r.skipped).toEqual([{ path: "a.css", reason: "invalid_path" }]);
   });
   it("skips invalid paths and backslashes are normalised", () => {
     const r = normalizeEntries([e("index.html"), e("a\\b.css"), e("bad:name.css")]);
