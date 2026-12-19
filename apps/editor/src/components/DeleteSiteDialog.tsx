@@ -14,6 +14,7 @@ interface Props {
 export default function DeleteSiteDialog({ site, isDemo = false, onDeleted, onCancel, onUnauthorized }: Props) {
   const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -24,7 +25,10 @@ export default function DeleteSiteDialog({ site, isDemo = false, onDeleted, onCa
     if (!d || d.open) return;
     if (typeof d.showModal === "function") d.showModal();
     else d.setAttribute("open", "");
-  }, []);
+    // With no field to type into, the first focusable control would be Delete: a stray Enter or
+    // Space must not delete, so demo users start on Cancel.
+    if (isDemo) cancelRef.current?.focus();
+  }, [isDemo]);
 
   async function onDelete() {
     setBusy(true);
@@ -33,6 +37,8 @@ export default function DeleteSiteDialog({ site, isDemo = false, onDeleted, onCa
       await api.deleteSite(site.id);
       onDeleted();
     } catch (err) {
+      // Already gone (another tab or a retry after a lost response): that is what the user wanted.
+      if (err instanceof ApiError && err.status === 404) return onDeleted();
       setBusy(false);
       if (err instanceof ApiError && err.status === 401) return onUnauthorized();
       setFailed(true);
@@ -82,7 +88,7 @@ export default function DeleteSiteDialog({ site, isDemo = false, onDeleted, onCa
         <button type="button" className="btn btn--danger" disabled={!confirmed || busy} onClick={onDelete}>
           {busy ? "Deleting…" : "Delete site"}
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+        <button ref={cancelRef} type="button" className="btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>

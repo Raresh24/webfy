@@ -30,6 +30,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 export default function EditorPage() {
   const { id = "" } = useParams();
   const onUnauthorized = useOnUnauthorized();
+  const navigate = useNavigate();
   const [site, setSite] = useState<LoadedSite | null>(null);
   const [error, setError] = useState<"not_found" | "other" | null>(null);
 
@@ -38,7 +39,12 @@ export default function EditorPage() {
     setSite(null);
     setError(null);
     api.getSite(id).then(
-      ({ site }) => !cancelled && setSite(site),
+      ({ site }) => {
+        if (cancelled) return;
+        // An uploaded site has no builder document: its page is the upload page.
+        if (site.kind === "upload") navigate(`/sites/${encodeURIComponent(site.id)}/upload`, { replace: true });
+        else setSite(site);
+      },
       (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) onUnauthorized();
@@ -49,7 +55,7 @@ export default function EditorPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, onUnauthorized]);
+  }, [id, onUnauthorized, navigate]);
 
   if (!site) {
     return (

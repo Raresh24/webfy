@@ -94,7 +94,6 @@ uploads.put("/:id/uploads/:uploadId/file", async (c) => {
   // The stream is cut to exactly the declared length: a body that is shorter or longer fails the
   // put, so the reserved bytes always match what is stored.
   let body: ReadableStream | string = "";
-  let piping: Promise<void> = Promise.resolve();
   const raw = c.req.raw.body;
   if (length > 0) {
     if (raw === null) {
@@ -102,19 +101,18 @@ uploads.put("/:id/uploads/:uploadId/file", async (c) => {
       throw new HttpError(411, "length_required");
     }
     const fixed = new FixedLengthStream(length);
-    piping = raw.pipeTo(fixed.writable);
+    // Not awaited alongside the put: a pipe error also errors the readable side, which fails the
+    // put; awaiting both could hang or double-report. The pipe's own rejection is only logged.
+    raw.pipeTo(fixed.writable).catch((e) => console.warn("upload pipe failed", site.id, uploadId, path, e));
     body = fixed.readable;
   }
 
   let stored: R2Object | null;
   try {
-    [stored] = await Promise.all([
-      c.env.SITES.put(deployPrefix(site.id, uploadId) + path, body, {
-        httpMetadata: { contentType },
-        onlyIf: new Headers({ "If-None-Match": "*" }),
-      }),
-      piping,
-    ]);
+    stored = await c.env.SITES.put(deployPrefix(site.id, uploadId) + path, body, {
+      httpMetadata: { contentType },
+      onlyIf: new Headers({ "If-None-Match": "*" }),
+    });
   } catch (e) {
     console.error("upload put failed", site.id, uploadId, path, e);
     await release();
@@ -133,8 +131,9 @@ uploads.post("/:id/uploads/:uploadId/finish", async (c) => {
   const { spa = false } = finishSchema.parse(await c.req.json());
   const db = c.env.DB;
 
-  const pending = await db.prepare("SELECT 1 AS x FROM uploads WHERE id = ? AND site_id = ?")
-    .bind(uploadId, site.id)
+  const live = Date.now() - UPLOAD_PENDING_TTL_MS;
+  const pending = await db.prepare("SELECT 1 AS x FROM uploads WHERE id = ? AND site_id = ? AND created_at > ?")
+    .bind(uploadId, site.id, live)
     .first();
   if (!pending) throw new HttpError(404, "not_found");
   const prefix = deployPrefix(site.id, uploadId);
@@ -153,16 +152,18 @@ uploads.post("/:id/uploads/:uploadId/finish", async (c) => {
                   MAX(?1, COALESCE((SELECT MAX(created_at) FROM deploys WHERE site_id = ?2), 0) + 1),
                   u.file_count, u.bytes, NULL, ?3
              FROM uploads u
-            WHERE u.id = ?4 AND u.site_id = ?2 AND EXISTS (SELECT 1 FROM sites WHERE id = ?2)`,
+            WHERE u.id = ?4 AND u.site_id = ?2 AND u.created_at > ?5
+              AND EXISTS (SELECT 1 FROM sites WHERE id = ?2)`,
       )
-      .bind(now, site.id, spa ? 1 : 0, uploadId),
+      .bind(now, site.id, spa ? 1 : 0, uploadId, live),
     db
       .prepare(
         `UPDATE sites SET active_deploy_id = ?1, updated_at = ?2
-           WHERE id = ?3 AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND site_id = ?3)`,
+           WHERE id = ?3 AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND site_id = ?3 AND created_at > ?4)`,
       )
-      .bind(uploadId, now, site.id),
-    db.prepare("DELETE FROM uploads WHERE id = ? AND site_id = ?").bind(uploadId, site.id),
+      .bind(uploadId, now, site.id, live),
+    // An expired row is left for the cleanup job, which also removes its files.
+    db.prepare("DELETE FROM uploads WHERE id = ? AND site_id = ? AND created_at > ?").bind(uploadId, site.id, live),
     db
       .prepare("SELECT id, created_at, file_count, bytes FROM deploys WHERE id = ? AND site_id = ?")
       .bind(uploadId, site.id),

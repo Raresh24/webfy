@@ -16,6 +16,8 @@ const SKIP_REASON: Record<Skipped["reason"], string> = {
   invalid_path: "Name not allowed in a web address",
 };
 
+const REPLACED = "This upload was replaced by a newer one, maybe in another tab. Your live site wasn't changed.";
+
 const NOT_A_ZIP = "Drop a .zip file. To upload a folder, use Choose folder.";
 
 /** "12 bytes", "34 KB", "1.2 MB" (powers of 1024, like the limits). */
@@ -150,8 +152,20 @@ export default function UploadPage() {
     setError(null);
     setNotice(null);
     setProgress({ done: 0, total: collected.files.length });
+    // uploadSite reports progress only once the pending upload exists: a 404 after that means a
+    // newer upload (or a cancel elsewhere) discarded this one, not that the site is gone.
+    let started = false;
     try {
-      const { url } = await uploadSite(id, collected, spa, (done, total) => setProgress({ done, total }), ctrl.signal);
+      const { url } = await uploadSite(
+        id,
+        collected,
+        spa,
+        (done, total) => {
+          started = true;
+          setProgress({ done, total });
+        },
+        ctrl.signal,
+      );
       // The upload is live even if Cancel was clicked while it was finishing.
       if (!mounted.current) return;
       setLiveUrl(url);
@@ -164,6 +178,8 @@ export default function UploadPage() {
       } else if (err instanceof ApiError && err.status === 401) {
         onUnauthorized({ midSession: true });
         return;
+      } else if (err instanceof ApiError && err.status === 404 && started) {
+        setError(REPLACED);
       } else if (err instanceof ApiError) {
         setError(errorMessage(err.code));
       } else {
@@ -331,8 +347,8 @@ export default function UploadPage() {
                       Skipped ({collected.skipped.length})
                     </summary>
                     <ul className="upload__skipped-list">
-                      {collected.skipped.map((s) => (
-                        <li key={s.path} className="upload__skipped-item">
+                      {collected.skipped.map((s, i) => (
+                        <li key={`${i}:${s.path}`} className="upload__skipped-item">
                           <span className="upload__skipped-path">{s.path}</span>
                           <span className="upload__skipped-reason">{SKIP_REASON[s.reason]}</span>
                         </li>

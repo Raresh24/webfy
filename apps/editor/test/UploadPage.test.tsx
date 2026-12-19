@@ -162,6 +162,20 @@ describe("UploadPage", () => {
     expect(calls(fn).some((c) => c.url.endsWith("/finish"))).toBe(false);
   });
 
+  it.each([
+    ["a PUT", { "PUT /sites/s1/uploads/u1/file": () => json(404, { error: "not_found" }) }],
+    ["finish", { "POST /sites/s1/uploads/u1/finish": () => json(404, { error: "not_found" }) }],
+  ] as const)("says the upload was replaced when %s is 404", async (_, overrides) => {
+    mockFetch(overrides);
+    renderPage();
+    await screen.findByText("Forme Atlas");
+    await userEvent.upload(screen.getByLabelText("Choose .zip"), zipFile(twoFiles));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload and publish" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This upload was replaced by a newer one, maybe in another tab. Your live site wasn't changed.",
+    );
+  });
+
   it("shows no_index for a zip without index.html and sends nothing", async () => {
     const fn = mockFetch();
     renderPage();

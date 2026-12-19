@@ -99,4 +99,18 @@ describe("DeleteSiteDialog", () => {
     expect(within(dialog()).queryByLabelText(/Type .* to confirm/)).not.toBeInTheDocument();
     expect(del()).toBeEnabled();
   });
+
+  it("demo: focus starts on Cancel, not Delete", () => {
+    setup({ isDemo: true });
+    expect(within(dialog()).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(del()).not.toHaveFocus();
+  });
+
+  it("a 404 counts as deleted", async () => {
+    vi.mocked(api.deleteSite).mockRejectedValue(new ApiError(404, "not_found"));
+    const { onDeleted } = setup({ isDemo: true });
+    await userEvent.click(del());
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

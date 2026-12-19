@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   missing_index: "There's no index.html at the top of the upload.",
   duplicate_path: "Two files in the upload have the same name.",
   upload_failed: UPLOAD_FAILED,
+  upload_site: "This is an uploaded site. Upload a new version instead.",
   upload_site_limit: "You can have up to 10 uploaded sites.",
 };
 

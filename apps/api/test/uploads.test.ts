@@ -235,6 +235,21 @@ describe("uploads", () => {
     expect((await putFile(u, site, up, "index.html", "x")).status).toBe(404);
   });
 
+  it("finishing an expired upload is 404 and activates nothing", async () => {
+    const u = await realUser();
+    const site = await newSite(u);
+    const up = await start(u, site);
+    expect((await putFile(u, site, up, "index.html", "x")).status).toBe(204);
+    await env.DB.prepare("UPDATE uploads SET created_at = ? WHERE id = ?").bind(Date.now() - UPLOAD_PENDING_TTL_MS - 1, up).run();
+    const res = await finish(u, site, up);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found" });
+    const s = await env.DB.prepare("SELECT active_deploy_id FROM sites WHERE id = ?").bind(site).first<{ active_deploy_id: string | null }>();
+    expect(s!.active_deploy_id).toBeNull();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM deploys WHERE site_id = ?").bind(site).first<{ n: number }>();
+    expect(n!.n).toBe(0);
+  });
+
   it("demo user is 403 demo_limit", async () => {
     const d = await demoUser();
     const site = await newSite(d, "builder");

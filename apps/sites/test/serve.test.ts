@@ -463,6 +463,17 @@ describe("upload sites", () => {
     const n = await get("ext.webfy.localhost:8788", "/", { headers: { "If-None-Match": etag } });
     expect(n.status).toBe(304);
   });
+  it("answers other methods with a plain 405 before touching the database", async () => {
+    const db = { prepare: vi.fn(() => { throw new Error("DB must not be used"); }) };
+    const res = await worker.fetch(
+      new Request("http://ext.webfy.localhost:8788/", { method: "DELETE" }),
+      { ...env, DB: db as unknown as D1Database },
+    );
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET, HEAD");
+    expect(res.headers.get("content-security-policy")).toBe(CSP);
+    expect(db.prepare).not.toHaveBeenCalled();
+  });
   it("keeps the builder CSP for builder sites", async () => {
     const res = await get("alice.webfy.localhost:8788", "/");
     expect(res.headers.get("content-security-policy")).toBe(CSP);

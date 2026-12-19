@@ -236,11 +236,15 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **forme-atlas `/api/*`.** Its AI functions (`/api/ai-status`, `/api/suggest`) are Vercel functions and do not run; the atlas has to degrade on its own.
 - **Arbitrary JavaScript on `*.webfy.page`.** Uploaded sites run any script on the shared parent domain, so the Public Suffix List item (isolated cookies and storage per site) is more pressing before outside users are invited.
 - **`_redirects` and `_headers` are ignored** (and are not in the extension allow-list, so they are skipped).
-- **Orphan R2 objects.** A file PUT racing a site delete can leave objects in R2 that nobody can reach; only a manual cleanup removes them.
+- **Orphan R2 objects.** A file PUT racing a site delete, a new upload or a cancel can leave an unreachable R2 object (a site delete cleans them up, since it removes everything under `sites/{siteId}/`; otherwise only a manual cleanup does).
 - **Republish skips upload sites** by design: their deploys have no `document`.
 - **No HTTP Range support for uploaded media.** Safari may refuse to play or seek an mp4 served without Range.
 - **SPA fallback and trailing slashes.** The single-page-app fallback does not apply to trailing-slash deep links (`/team/42/`).
-- **API PUT awaits** both the R2 put and the `FixedLengthStream` pipe; revisit in the final review.
-- **Counter race.** A finished upload's counters can be off by one if a client finishes while a PUT is still in flight.
-- **Demo-mode delete** has no typed confirmation (demo slugs are generated); the dialog confirms with the button alone.
+- **Counter race.** A PUT that reserved its slot before finish ran can still write its file into the just-activated deploy (only the owner's own client can do this), and the deploy's `file_count`/`bytes` can then be off by one file.
+- **Deleting a site.** Real accounts delete from the site's Settings by typing its address; demo users delete from a button on the site's row and confirm with the button alone (demo slugs are generated), with focus starting on Cancel.
+- **Service workers on reused slugs.** Uploaded sites may register service workers (the upload CSP has `worker-src 'self' blob:`). After a site delete or a slug change, a reused slug can still be served by the previous owner's worker and caches in returning visitors' browsers. Mitigations to consider: send `Clear-Site-Data: "storage"` for a period after a slug changes hands; answer 404 to `Service-Worker: script` requests on builder sites; or a cooldown before a freed slug can be reused.
+- **Abuse and reputation.** Any invited user can host any page (e.g. phishing) on `*.webfy.page`, which can get the whole domain flagged by Safe Browsing. Needs a report/takedown path and care with whom invites go to.
+- **Non-ASCII file names** (e.g. accented letters) are skipped as invalid paths, which can break links on such sites.
+- **R2 footprint.** Up to ~3 GB per invited user (10 upload sites × 6 versions — 5 kept plus one pending — × 50 MB) against the 10 GB R2 free tier.
+- **`onlyIf: If-None-Match: *` on R2 put** (duplicate paths in one upload) was verified only in Miniflare, not against production R2.
 
