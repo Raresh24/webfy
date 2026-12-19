@@ -1,5 +1,6 @@
+import { UPLOAD_PENDING_TTL_MS } from "@webfy/schema";
 import type { Env } from "../env";
-import { deletePrefix } from "../publish/storage";
+import { deletePrefix, deployPrefix } from "../publish/storage";
 
 const DEMO_STARTS_RETENTION_MS = 60 * 60 * 1000;
 const PUBLISH_LOG_RETENTION_MS = 60 * 60 * 1000;
@@ -96,4 +97,34 @@ export async function cleanupExpiredDemos(
   let deletedUsers = 0;
   for (let i = userStart; i < results.length; i++) deletedUsers += results[i]!.meta.changes;
   return { deletedUsers };
+}
+
+const STALE_UPLOADS_PER_RUN = 50;
+
+/**
+ * Removes pending uploads older than UPLOAD_PENDING_TTL_MS (abandoned tabs). Row first, so no PUT
+ * or finish can use it any more, then its files. Logs and carries on; never throws.
+ */
+export async function cleanupStaleUploads(env: Env, now: number): Promise<void> {
+  const cutoff = now - UPLOAD_PENDING_TTL_MS;
+  let rows: { id: string; site_id: string }[];
+  try {
+    ({ results: rows } = await env.DB.prepare(
+      "SELECT id, site_id FROM uploads WHERE created_at < ? ORDER BY created_at LIMIT ?",
+    )
+      .bind(cutoff, STALE_UPLOADS_PER_RUN)
+      .all<{ id: string; site_id: string }>());
+  } catch (e) {
+    console.error("upload cleanup: list failed", e);
+    return;
+  }
+  for (const { id, site_id } of rows) {
+    try {
+      const del = await env.DB.prepare("DELETE FROM uploads WHERE id = ? AND created_at < ?").bind(id, cutoff).run();
+      if ((del.meta.changes ?? 0) === 0) continue;
+      await deletePrefix(env.SITES, deployPrefix(site_id, id));
+    } catch (e) {
+      console.error("upload cleanup failed", site_id, id, e);
+    }
+  }
 }

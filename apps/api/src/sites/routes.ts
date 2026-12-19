@@ -11,6 +11,7 @@ import { assertBuilder } from "./kind";
 import { forms } from "../forms/routes";
 import { media } from "../media/routes";
 import { publish } from "../publish/routes";
+import { uploads } from "../uploads/routes";
 import { deletePrefix, siteUrl } from "../publish/storage";
 
 export type SiteSummary = {
@@ -202,7 +203,8 @@ sites.delete("/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// Publish, deploy, media and form submission routes share this router so the session lookup runs once per request.
+// Publish, deploy, media, upload and form submission routes share this router so the session lookup runs once per request.
 sites.route("/", publish);
 sites.route("/", media);
 sites.route("/", forms);
+sites.route("/", uploads);
