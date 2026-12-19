@@ -74,6 +74,7 @@ describe("sites", () => {
       url: "http://my-site-1.webfy.localhost:8788",
       publishedAt: null,
       messageCount: 0,
+      kind: "builder",
     });
 
     const got = (await (await api(u.cookie, "GET", `/sites/${site.id}`)).json()) as { site: Site };
@@ -312,5 +313,80 @@ describe("sites", () => {
     expect(list.sites.find((s) => s.id === b.id)!.messageCount).toBe(1);
     const one = (await (await api(u.cookie, "GET", `/sites/${a.id}`)).json()) as { site: { messageCount: number } };
     expect(one.site.messageCount).toBe(2);
+  });
+  describe("upload sites", () => {
+    const createUpload = (cookie: string, slug: string) => api(cookie, "POST", "/sites", { name: "Up", slug, kind: "upload" });
+
+    it("creates an upload site", async () => {
+      const u = await realUser();
+      const res = await createUpload(u.cookie, "up-one");
+      expect(res.status).toBe(201);
+      const { site } = (await res.json()) as { site: Site & { kind: string } };
+      expect(site.kind).toBe("upload");
+      const row = await env.DB.prepare("SELECT kind, document FROM sites WHERE id = ?").bind(site.id).first<{ kind: string; document: string }>();
+      expect(row!.kind).toBe("upload");
+      expect(() => JSON.parse(row!.document)).not.toThrow();
+    });
+
+    it("demo cannot create an upload site", async () => {
+      const d = await demoUser();
+      const res = await createUpload(d.cookie, "ignored");
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "demo_limit" });
+    });
+
+    it("the 11th upload site is refused; builder sites do not count", async () => {
+      const u = await realUser();
+      await api(u.cookie, "POST", "/sites", { name: "B", slug: "lim-builder" });
+      for (let i = 0; i < 10; i++) expect((await createUpload(u.cookie, `lim-up-${i}`)).status).toBe(201);
+      const res = await createUpload(u.cookie, "lim-up-10");
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "upload_site_limit" });
+      expect((await api(u.cookie, "POST", "/sites", { name: "B2", slug: "lim-builder-2" })).status).toBe(201);
+    });
+
+    it("list, get and slug patch include kind", async () => {
+      const u = await realUser();
+      const b = ((await (await api(u.cookie, "POST", "/sites", { name: "B", slug: "kind-b" })).json()) as { site: Site }).site;
+      const up = ((await (await createUpload(u.cookie, "kind-u")).json()) as { site: Site }).site;
+      const list = (await (await api(u.cookie, "GET", "/sites")).json()) as { sites: { id: string; kind: string }[] };
+      expect(list.sites.find((s) => s.id === b.id)!.kind).toBe("builder");
+      expect(list.sites.find((s) => s.id === up.id)!.kind).toBe("upload");
+      const one = (await (await api(u.cookie, "GET", `/sites/${up.id}`)).json()) as { site: { kind: string } };
+      expect(one.site.kind).toBe("upload");
+      const patched = (await (await api(u.cookie, "PATCH", `/sites/${up.id}/slug`, { slug: "kind-u2" })).json()) as { site: { kind: string } };
+      expect(patched.site.kind).toBe("upload");
+    });
+
+    it("PUT on an upload site is 409 upload_site", async () => {
+      const u = await realUser();
+      const up = ((await (await createUpload(u.cookie, "put-up")).json()) as { site: Site }).site;
+      const res = await api(u.cookie, "PUT", `/sites/${up.id}`, { document: up.document, baseUpdatedAt: up.updatedAt });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "upload_site" });
+    });
+
+    it("media upload on an upload site is 409; other users' sites stay 404", async () => {
+      const u = await realUser();
+      const o = await realUser();
+      const up = ((await (await createUpload(u.cookie, "med-up")).json()) as { site: Site }).site;
+      const fd = () => { const f = new FormData(); f.append("file", new Blob(["x"], { type: "image/png" }), "a.png"); return f; };
+      const res = await call(`/sites/${up.id}/media`, { method: "POST", headers: { cookie: u.cookie }, body: fd() });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "upload_site" });
+      const other = await call(`/sites/${up.id}/media`, { method: "POST", headers: { cookie: o.cookie }, body: fd() });
+      expect(other.status).toBe(404);
+    });
+
+    it("delete removes pending uploads", async () => {
+      const u = await realUser();
+      const up = ((await (await createUpload(u.cookie, "del-up")).json()) as { site: Site }).site;
+      const key = `sites/${up.id}/deploys/upl1/index.html`;
+      await env.SITES.put(key, "<p>x</p>");
+      await env.DB.prepare("INSERT INTO uploads (id, site_id, created_at) VALUES ('upl1', ?, ?)").bind(up.id, Date.now()).run();
+      expect((await api(u.cookie, "DELETE", `/sites/${up.id}`)).status).toBe(204);
+      expect(await env.SITES.get(key)).toBeNull();
+      expect(await env.DB.prepare("SELECT 1 AS x FROM uploads WHERE id = 'upl1'").first()).toBeNull();
+    });
   });
 });

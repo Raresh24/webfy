@@ -196,6 +196,24 @@ describe("POST /admin/republish", () => {
     expect(await activeDeploy(id)).toBe(before);
   });
 
+  it("republish skips upload sites", async () => {
+    await env.DB.exec("DELETE FROM sites");
+    const real = await user(false);
+    const res = await call("/sites", {
+      method: "POST",
+      headers: { cookie: real, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Up", slug: "rep-upload", kind: "upload" }),
+    });
+    const id = ((await res.json()) as { site: { id: string } }).site.id;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO deploys (id, site_id, created_at, file_count, bytes, document) VALUES ('updep', ?, 1, 1, 1, NULL)").bind(id),
+      env.DB.prepare("UPDATE sites SET active_deploy_id = 'updep' WHERE id = ?").bind(id),
+    ]);
+    const r = (await (await adminPost("/admin/republish", "test-admin", {})).json()) as Republish;
+    expect(r).toEqual({ republished: 0, failed: [], skipped: [id], next: null });
+    expect(await activeDeploy(id)).toBe("updep");
+  });
+
   it("republishes the older snapshot after a restore", async () => {
     await env.DB.exec("DELETE FROM sites");
     const real = await user(false);

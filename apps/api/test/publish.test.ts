@@ -68,6 +68,15 @@ const keysOf = async (prefix: string) => {
 type PubRes = { deploy: Deploy; url: string };
 
 describe("publish", () => {
+  it("publish on an upload site is 409 upload_site", async () => {
+    const u = await realUser();
+    const res = await api(u.cookie, "POST", "/sites", { name: "Up", slug: "pub-upload", kind: "upload" });
+    const id = ((await res.json()) as { site: { id: string } }).site.id;
+    const r = await publish(u, id);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ error: "upload_site" });
+  });
+
   it("publishes the starter site to R2", async () => {
     const u = await realUser();
     const id = await newSite(u, "pub-one");

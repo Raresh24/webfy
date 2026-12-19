@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { mediaFileName } from "@webfy/schema";
-import type { MediaExt } from "@webfy/schema";
+import type { MediaExt, SiteKind } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
+import { assertBuilder } from "../sites/kind";
 import { MAX_UPLOAD_BYTES, mediaId, parseUpload } from "./upload";
 
 const DEMO_MEDIA_LIMIT = 20;
@@ -51,10 +52,10 @@ function toItem(r: MediaRow): MediaItem {
   };
 }
 
-async function ownedSite(env: Env, id: string, userId: string): Promise<{ id: string; document: string }> {
-  const row = await env.DB.prepare("SELECT id, document FROM sites WHERE id = ? AND owner_id = ?")
+async function ownedSite(env: Env, id: string, userId: string): Promise<{ id: string; document: string; kind: SiteKind }> {
+  const row = await env.DB.prepare("SELECT id, document, kind FROM sites WHERE id = ? AND owner_id = ?")
     .bind(id, userId)
-    .first<{ id: string; document: string }>();
+    .first<{ id: string; document: string; kind: SiteKind }>();
   if (!row) throw new HttpError(404, "not_found");
   return row;
 }
@@ -74,6 +75,7 @@ export const media = new Hono<AppEnv>();
 media.post("/:id/media", uploadLimit, async (c) => {
   const user = c.var.user!;
   const site = await ownedSite(c.env, c.req.param("id"), user.id);
+  assertBuilder(site.kind);
 
   let form: FormData;
   try {
