@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { uploadContentType } from "@webfy/schema";
 import worker from "../src/index";
 
 const CSP =
@@ -12,6 +13,8 @@ async function seedSite(opts: {
   demo?: boolean;
   expiresAt?: number;
   files?: Record<string, string>;
+  kind?: "builder" | "upload";
+  spa?: boolean;
 }) {
   const owner = `u-${opts.id}`;
   await env.DB.prepare(
@@ -20,8 +23,19 @@ async function seedSite(opts: {
   await env.DB.prepare(
     "INSERT INTO sites (id, owner_id, slug, name, document, updated_at, created_at, active_deploy_id) VALUES (?, ?, ?, 'n', '{}', 0, 0, ?)",
   ).bind(opts.id, owner, opts.slug, opts.deploy ?? null).run();
+  if (opts.kind) await env.DB.prepare("UPDATE sites SET kind = ? WHERE id = ?").bind(opts.kind, opts.id).run();
+  if (opts.deploy && (opts.kind || opts.spa)) {
+    await env.DB.prepare(
+      "INSERT INTO deploys (id, site_id, created_at, file_count, bytes, document, spa) VALUES (?, ?, 0, 0, 0, '{}', ?)",
+    ).bind(opts.deploy, opts.id, opts.spa ? 1 : 0).run();
+  }
   for (const [p, body] of Object.entries(opts.files ?? {})) {
-    await env.SITES.put(`sites/${opts.id}/deploys/${opts.deploy}/${p}`, body);
+    const type = opts.kind === "upload" ? uploadContentType(p) : null;
+    await env.SITES.put(
+      `sites/${opts.id}/deploys/${opts.deploy}/${p}`,
+      body,
+      type ? { httpMetadata: { contentType: type } } : undefined,
+    );
   }
 }
 
@@ -51,6 +65,27 @@ beforeAll(async () => {
     id: "s2",
     deploy: "d2",
     files: { "index.html": "<h1>bob</h1>", "404.html": "<h1>bob 404</h1>" },
+  });
+  await seedSite({
+    slug: "ext",
+    id: "u6",
+    deploy: "ud6",
+    kind: "upload",
+    files: {
+      "index.html": "<h1>ext</h1>",
+      "about/index.html": "<h1>ext about</h1>",
+      "pricing.html": "<h1>pricing</h1>",
+      "Images/Logo Final.PNG": "PNG",
+      "404.html": "<h1>ext 404</h1>",
+    },
+  });
+  await seedSite({
+    slug: "spasite",
+    id: "u7",
+    deploy: "ud7",
+    kind: "upload",
+    spa: true,
+    files: { "index.html": "<h1>spa</h1>", "assets/app.js": "x" },
   });
   await seedSite({ slug: "draft", id: "s3", deploy: null });
   await seedSite({
@@ -374,5 +409,62 @@ describe("apex and www", () => {
       expect(await res.text()).toBe("Not found");
       expect(res.headers.get("content-security-policy")).toBe(CSP);
     }
+  });
+});
+
+describe("upload sites", () => {
+  const UPLOAD_CSP =
+    "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'";
+
+  it("serves index with the upload CSP", async () => {
+    const res = await get("ext.webfy.localhost:8788", "/");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("<h1>ext</h1>");
+    expect(res.headers.get("content-security-policy")).toBe(UPLOAD_CSP);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+  it("serves mixed-case and spaced names exactly, case-sensitively", async () => {
+    const res = await get("ext.webfy.localhost:8788", "/Images/Logo%20Final.PNG");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect((await get("ext.webfy.localhost:8788", "/images/logo%20final.png")).status).toBe(404);
+  });
+  it("redirects folders, serves pretty .html, 404 page", async () => {
+    const r = await get("ext.webfy.localhost:8788", "/about?x=1");
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("http://ext.webfy.localhost:8788/about/?x=1");
+    expect(r.headers.get("content-security-policy")).toBe(UPLOAD_CSP);
+    const p = await get("ext.webfy.localhost:8788", "/pricing");
+    expect(p.status).toBe(200);
+    expect(await p.text()).toBe("<h1>pricing</h1>");
+    const m = await get("ext.webfy.localhost:8788", "/missing");
+    expect(m.status).toBe(404);
+    expect(await m.text()).toBe("<h1>ext 404</h1>");
+  });
+  it("falls back to index.html for SPA deploys", async () => {
+    const a = await get("spasite.webfy.localhost:8788", "/team/42");
+    expect(a.status).toBe(200);
+    expect(await a.text()).toBe("<h1>spa</h1>");
+    const b = await get("spasite.webfy.localhost:8788", "/assets/missing.js");
+    expect(b.status).toBe(404);
+    expect(await b.text()).toBe("Not found");
+  });
+  it("rejects POST with 405, bad paths with 400, supports HEAD and 304", async () => {
+    const f = await get("ext.webfy.localhost:8788", "/_webfy/forms", { method: "POST", body: "{}" });
+    expect(f.status).toBe(405);
+    expect(f.headers.get("allow")).toBe("GET, HEAD");
+    expect(f.headers.get("content-security-policy")).toBe(UPLOAD_CSP);
+    expect((await get("ext.webfy.localhost:8788", "/%2e%2e%2fx")).status).toBe(400);
+    const h = await get("ext.webfy.localhost:8788", "/", { method: "HEAD" });
+    expect(h.status).toBe(200);
+    expect(await h.text()).toBe("");
+    const etag = h.headers.get("etag")!;
+    const n = await get("ext.webfy.localhost:8788", "/", { headers: { "If-None-Match": etag } });
+    expect(n.status).toBe(304);
+  });
+  it("keeps the builder CSP for builder sites", async () => {
+    const res = await get("alice.webfy.localhost:8788", "/");
+    expect(res.headers.get("content-security-policy")).toBe(CSP);
   });
 });
