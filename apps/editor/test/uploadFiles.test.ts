@@ -1,0 +1,137 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { zipSync, strToU8 } from "fflate";
+import {
+  collectFromFiles,
+  collectFromZip,
+  CollectError,
+  normalizeEntries,
+} from "../src/lib/uploadFiles";
+
+const html = strToU8("<h1>hi</h1>");
+const zipBlob = (files: Record<string, Uint8Array>) =>
+  new Blob([zipSync(files) as BlobPart], { type: "application/zip" });
+
+async function codeOf(p: Promise<unknown>): Promise<CollectError> {
+  try {
+    await p;
+  } catch (e) {
+    expect(e).toBeInstanceOf(CollectError);
+    return e as CollectError;
+  }
+  throw new Error("expected CollectError");
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("collectFromZip", () => {
+  it("strips a single top folder", async () => {
+    const r = await collectFromZip(
+      zipBlob({ "site-main/index.html": html, "site-main/css/a.css": strToU8("a{}") }),
+    );
+    expect(r.files.map((f) => f.path).sort()).toEqual(["css/a.css", "index.html"]);
+    expect(r.bytes).toBe(html.length + 3);
+  });
+
+  it("skips hidden/junk as hidden and unsupported files as unsupported", async () => {
+    const r = await collectFromZip(
+      zipBlob({
+        "index.html": html,
+        "__MACOSX/._index.html": html,
+        ".DS_Store": html,
+        ".git/HEAD": html,
+        "node_modules/x/index.js": html,
+        _redirects: html,
+        README: html,
+      }),
+    );
+    expect(r.files.map((f) => f.path)).toEqual(["index.html"]);
+    const by = (reason: string) => r.skipped.filter((s) => s.reason === reason).map((s) => s.path).sort();
+    expect(by("hidden")).toEqual([".DS_Store", ".git/HEAD", "__MACOSX/._index.html", "node_modules/x/index.js"]);
+    expect(by("unsupported")).toEqual(["README", "_redirects"]);
+  });
+
+  it("fails with no_index when there is no root index.html", async () => {
+    expect((await codeOf(collectFromZip(zipBlob({ "a.css": html })))).code).toBe("no_index");
+  });
+
+  it("does not strip when other top-level files exist", async () => {
+    const e = await codeOf(collectFromZip(zipBlob({ "site/index.html": html, "other.css": html })));
+    expect(e.code).toBe("no_index");
+  });
+
+  it("fails with empty when nothing is kept", async () => {
+    expect((await codeOf(collectFromZip(zipBlob({ ".DS_Store": html })))).code).toBe("empty");
+  });
+
+  it("refuses an entry declaring over 10 MiB without inflating it", async () => {
+    // 11 MiB of zeros deflates to ~11 KB, so the declared size is real but the archive is tiny.
+    const bytes = zipSync({ "index.html": html, "big.png": new Uint8Array(11 * 1024 * 1024) });
+    const created: unknown[] = [];
+    const RealBlob = Blob;
+    vi.stubGlobal(
+      "Blob",
+      class extends RealBlob {
+        constructor(parts?: BlobPart[], opts?: BlobPropertyBag) {
+          super(parts, opts);
+          created.push(parts);
+        }
+      },
+    );
+    const input = new RealBlob([bytes as BlobPart]);
+    const e = await codeOf(collectFromZip(input));
+    vi.unstubAllGlobals();
+    expect(e.code).toBe("file_too_large");
+    expect(e.detail).toBe("big.png");
+    expect(created).toHaveLength(0);
+  });
+
+  it("maps a corrupt buffer to bad_zip", async () => {
+    const e = await codeOf(collectFromZip(new Blob([new Uint8Array([1, 2, 3, 4, 5])])));
+    expect(e.code).toBe("bad_zip");
+  });
+
+  it("CollectError is named", () => {
+    expect(new CollectError("empty").name).toBe("CollectError");
+  });
+});
+
+describe("collectFromFiles", () => {
+  it("uses webkitRelativePath and strips the folder", async () => {
+    const f = new File([html as BlobPart], "index.html");
+    Object.defineProperty(f, "webkitRelativePath", { value: "site/index.html" });
+    const g = new File(["x"], "a.css");
+    Object.defineProperty(g, "webkitRelativePath", { value: "site/a.css" });
+    const r = await collectFromFiles([f, g]);
+    expect(r.files.map((x) => x.path).sort()).toEqual(["a.css", "index.html"]);
+    expect(r.files[0]!.blob).toBeInstanceOf(File);
+  });
+
+  it("falls back to the file name", async () => {
+    const r = await collectFromFiles([new File(["x"], "index.html")]);
+    expect(r.files[0]!.path).toBe("index.html");
+  });
+});
+
+describe("normalizeEntries limits", () => {
+  const e = (path: string, size = 1) => ({ path, size, blob: new Blob(["x"]) });
+  it("too_many_files", () => {
+    const entries = [e("index.html")];
+    for (let i = 0; i < 2000; i++) entries.push(e(`f${i}.css`));
+    expect(() => normalizeEntries(entries)).toThrow(expect.objectContaining({ code: "too_many_files" }));
+  });
+  it("file_too_large reports the path", () => {
+    expect(() => normalizeEntries([e("index.html"), e("v.mp4", 11 * 1024 * 1024)])).toThrow(
+      expect.objectContaining({ code: "file_too_large", detail: "v.mp4" }),
+    );
+  });
+  it("too_large", () => {
+    const entries = [e("index.html")];
+    for (let i = 0; i < 6; i++) entries.push(e(`v${i}.mp4`, 9 * 1024 * 1024));
+    expect(() => normalizeEntries(entries)).toThrow(expect.objectContaining({ code: "too_large" }));
+  });
+  it("skips invalid paths and backslashes are normalised", () => {
+    const r = normalizeEntries([e("index.html"), e("a\\b.css"), e("bad:name.css")]);
+    expect(r.files.map((f) => f.path).sort()).toEqual(["a/b.css", "index.html"]);
+    expect(r.skipped).toEqual([{ path: "bad:name.css", reason: "invalid_path" }]);
+  });
+});

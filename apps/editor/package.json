@@ -16,6 +16,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@webfy/renderer": "workspace:*",
     "@webfy/schema": "workspace:*",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.87.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
