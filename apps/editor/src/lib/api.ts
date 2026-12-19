@@ -1,6 +1,7 @@
 import type { TemplateId } from "@webfy/renderer";
 import type { MediaExt, SiteDocument, SiteKind } from "@webfy/schema";
 import type { PreparedImage } from "./images";
+import type { Collected } from "./uploadFiles";
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
@@ -81,27 +82,30 @@ async function request<T>(
     headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
-  if (!res.ok) {
-    let code = "unknown";
-    let details: ValidationIssue[] | undefined;
-    let reason: string | undefined;
-    try {
-      const data = (await res.json()) as { error?: unknown; errors?: unknown; reason?: unknown };
-      if (typeof data.error === "string") code = data.error;
-      if (typeof data.reason === "string") reason = data.reason;
-      if (Array.isArray(data.errors)) {
-        details = data.errors.filter(
-          (e): e is ValidationIssue =>
-            typeof e === "object" && e !== null && typeof (e as ValidationIssue).path === "string" && typeof (e as ValidationIssue).message === "string",
-        );
-      }
-    } catch {
-      // non-JSON error body; keep "unknown"
-    }
-    throw new ApiError(res.status, code, details, reason);
-  }
+  if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Turns a failed response into an ApiError: `{ error, errors?, reason? }` JSON, or "unknown". */
+async function toApiError(res: Response): Promise<ApiError> {
+  let code = "unknown";
+  let details: ValidationIssue[] | undefined;
+  let reason: string | undefined;
+  try {
+    const data = (await res.json()) as { error?: unknown; errors?: unknown; reason?: unknown };
+    if (typeof data.error === "string") code = data.error;
+    if (typeof data.reason === "string") reason = data.reason;
+    if (Array.isArray(data.errors)) {
+      details = data.errors.filter(
+        (e): e is ValidationIssue =>
+          typeof e === "object" && e !== null && typeof (e as ValidationIssue).path === "string" && typeof (e as ValidationIssue).message === "string",
+      );
+    }
+  } catch {
+    // non-JSON error body; keep "unknown"
+  }
+  return new ApiError(res.status, code, details, reason);
 }
 
 export const mediaBase = (siteId: string): string => `${API_URL}/media/${siteId}`;
@@ -134,8 +138,13 @@ export const api = {
   startDemo: (turnstileToken: string) =>
     request<{ user: User; expiresAt: number }>("/auth/demo", "POST", { turnstileToken }),
   listSites: () => request<{ sites: SiteSummary[] }>("/sites", "GET"),
-  createSite: (name: string, slug?: string, template?: TemplateId) =>
-    request<{ site: SiteSummary }>("/sites", "POST", { name, ...(slug ? { slug } : {}), ...(template ? { template } : {}) }),
+  createSite: (name: string, slug?: string, template?: TemplateId, kind?: SiteKind) =>
+    request<{ site: SiteSummary }>("/sites", "POST", {
+      name,
+      ...(slug ? { slug } : {}),
+      ...(template ? { template } : {}),
+      ...(kind ? { kind } : {}),
+    }),
   changeSlug: (siteId: string, slug: string) =>
     request<{ site: SiteSummary }>(`/sites/${encodeURIComponent(siteId)}/slug`, "PATCH", { slug }),
   getSite: (id: string) =>
@@ -160,3 +169,95 @@ export const api = {
       "POST",
     ),
 };
+
+// ---------- Uploaded sites ----------
+
+const uploadPath = (siteId: string, uploadId: string) =>
+  `/sites/${encodeURIComponent(siteId)}/uploads/${encodeURIComponent(uploadId)}`;
+
+export const startUpload = (siteId: string): Promise<{ upload: { id: string } }> =>
+  request<{ upload: { id: string } }>(`/sites/${encodeURIComponent(siteId)}/uploads`, "POST", {});
+
+/** One file of a pending upload: the raw bytes, not JSON, so it bypasses `request`. */
+export async function putUploadFile(
+  siteId: string,
+  uploadId: string,
+  path: string,
+  blob: Blob,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`${API_URL}${uploadPath(siteId, uploadId)}/file?path=${encodeURIComponent(path)}`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: blob,
+    ...(signal ? { signal } : {}),
+  });
+  if (!res.ok) throw await toApiError(res);
+}
+
+export const finishUpload = (siteId: string, uploadId: string, spa: boolean): Promise<{ deploy: Deploy; url: string }> =>
+  request<{ deploy: Deploy; url: string }>(`${uploadPath(siteId, uploadId)}/finish`, "POST", { spa });
+
+export const cancelUpload = (siteId: string, uploadId: string): Promise<void> =>
+  request<void>(uploadPath(siteId, uploadId), "DELETE");
+
+/** At most this many file PUTs run at once. */
+const UPLOAD_CONCURRENCY = 4;
+
+function abortError(): DOMException {
+  return new DOMException("The upload was cancelled.", "AbortError");
+}
+
+/**
+ * start → PUT every file (at most 4 in flight) → finish. On the first error, or when `signal`
+ * aborts, no new PUT starts, the in-flight ones are aborted, the pending upload is discarded
+ * (best effort) and the first error is rethrown.
+ */
+export async function uploadSite(
+  siteId: string,
+  collected: Collected,
+  spa: boolean,
+  onProgress: (done: number, total: number) => void,
+  signal: AbortSignal,
+): Promise<{ deploy: Deploy; url: string }> {
+  if (signal.aborted) throw abortError();
+  const { upload } = await startUpload(siteId);
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  signal.addEventListener("abort", onAbort);
+  try {
+    const files = collected.files;
+    const total = files.length;
+    let next = 0;
+    let done = 0;
+    let failure: { error: unknown } | null = null;
+    if (signal.aborted) failure = { error: abortError() };
+    onProgress(0, total);
+
+    const worker = async () => {
+      while (failure === null && next < total) {
+        const f = files[next++]!;
+        try {
+          await putUploadFile(siteId, upload.id, f.path, f.blob, ctrl.signal);
+        } catch (err) {
+          if (failure === null) failure = { error: signal.aborted ? abortError() : err };
+          ctrl.abort();
+          return;
+        }
+        if (failure !== null) return;
+        done++;
+        onProgress(done, total);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, total) }, worker));
+    if (failure === null && signal.aborted) failure = { error: abortError() };
+    if (failure !== null) throw (failure as { error: unknown }).error;
+    return await finishUpload(siteId, upload.id, spa);
+  } catch (err) {
+    await cancelUpload(siteId, upload.id).catch(() => undefined);
+    throw err;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}

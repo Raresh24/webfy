@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { LogOut, Plus } from "lucide-react";
 import type { TemplateId } from "@webfy/renderer";
+import type { SiteKind } from "@webfy/schema";
 import { ApiError, api, type SiteSummary, type User } from "../lib/api";
 import { clearDemoSession, markDemoSession } from "../lib/demo";
 import { useOnUnauthorized } from "../lib/useUnauthorized";
@@ -11,6 +12,8 @@ import SiteRow from "../components/SiteRow";
 import Wordmark from "../components/Wordmark";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
+const UPLOAD_HINT =
+  "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts and media; up to 2,000 files and 50 MB.";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -21,6 +24,8 @@ export default function Dashboard() {
   const [slug, setSlug] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [template, setTemplate] = useState<TemplateId>("starter");
+  // Demo accounts only build in the editor.
+  const [kind, setKind] = useState<SiteKind>("builder");
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -58,8 +63,11 @@ export default function Dashboard() {
     setBusy(true);
     setError(null);
     try {
-      const { site } = await api.createSite(name, user.isDemo ? undefined : slug || undefined, template);
-      navigate(`/sites/${encodeURIComponent(site.id)}/edit`);
+      const upload = !user.isDemo && kind === "upload";
+      const { site } = upload
+        ? await api.createSite(name, slug || undefined, undefined, "upload")
+        : await api.createSite(name, user.isDemo ? undefined : slug || undefined, template);
+      navigate(`/sites/${encodeURIComponent(site.id)}/${upload ? "upload" : "edit"}`);
       return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -153,11 +161,40 @@ export default function Dashboard() {
                   <input className="input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="corner-cafe" required />
                 </label>
               )}
-              <TemplatePicker value={template} onChange={setTemplate} />
+              {!user.isDemo && (
+                <fieldset className="kind-picker">
+                  <legend className="field__label">Site type</legend>
+                  <div className="kind-picker__options">
+                    {(
+                      [
+                        ["builder", "Build in the editor"],
+                        ["upload", "Upload a site"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value} className="kind-picker__option">
+                        <input
+                          type="radio"
+                          name="kind"
+                          className="kind-picker__input"
+                          value={value}
+                          checked={kind === value}
+                          onChange={() => setKind(value)}
+                        />
+                        <span className="kind-picker__label">{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {!user.isDemo && kind === "upload" ? (
+                <p className="field__hint new-site__hint">{UPLOAD_HINT}</p>
+              ) : (
+                <TemplatePicker value={template} onChange={setTemplate} />
+              )}
               {error && <p role="alert" className="form-error">{error}</p>}
               <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
                 <Plus size={14} aria-hidden="true" />
-                Create site
+                {!user.isDemo && kind === "upload" ? "Create and upload" : "Create site"}
               </button>
             </form>
           </aside>

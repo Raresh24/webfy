@@ -41,6 +41,7 @@ function renderApp() {
         <Route path="/login" element={<Login />} />
         <Route path="/try" element={<TryDemo />} />
         <Route path="/sites/:id/edit" element={<h1>Editor route</h1>} />
+        <Route path="/sites/:id/upload" element={<h1>Upload route</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -381,6 +382,78 @@ describe("Dashboard", () => {
       const dlg = screen.getByRole("dialog", { name: "Delete Corner Cafe?" });
       await userEvent.click(within(dlg).getByRole("button", { name: "Delete site" }));
       expect(await screen.findByText("No sites yet")).toBeInTheDocument();
+    });
+  });
+
+  describe("uploaded sites", () => {
+    const created = { id: "up1", slug: "atlas", name: "Atlas", updatedAt: 1, url: "http://atlas.x", publishedAt: null, messageCount: 0, kind: "upload" as const };
+    const deploy = (id: string, active: boolean) => ({ id, createdAt: Date.now() - 60_000, fileCount: 3, bytes: 100, active });
+
+    it("choosing Upload a site hides the template picker, shows the hint and creates with kind upload", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.createSite).mockResolvedValue({ site: created });
+      renderApp();
+      const kind = await screen.findByRole("group", { name: "Site type" });
+      expect(within(kind).getByRole("radio", { name: "Build in the editor" })).toBeChecked();
+      expect(screen.getByRole("group", { name: "Start from" })).toBeInTheDocument();
+      await userEvent.click(within(kind).getByRole("radio", { name: "Upload a site" }));
+      expect(screen.queryByRole("group", { name: "Start from" })).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts and media; up to 2,000 files and 50 MB.",
+        ),
+      ).toBeInTheDocument();
+      await userEvent.type(screen.getByLabelText("Name"), "Atlas");
+      await userEvent.type(screen.getByLabelText("Address"), "atlas");
+      await userEvent.click(screen.getByRole("button", { name: "Create and upload" }));
+      expect(api.createSite).toHaveBeenCalledWith("Atlas", "atlas", undefined, "upload");
+      expect(await screen.findByRole("heading", { name: "Upload route" })).toBeInTheDocument();
+    });
+
+    it("shows upload_site_limit copy", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.createSite).mockRejectedValue(new ApiError(403, "upload_site_limit"));
+      renderApp();
+      await userEvent.click(await screen.findByRole("radio", { name: "Upload a site" }));
+      await userEvent.type(screen.getByLabelText("Name"), "Atlas");
+      await userEvent.type(screen.getByLabelText("Address"), "atlas");
+      await userEvent.click(screen.getByRole("button", { name: "Create and upload" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("You can have up to 10 uploaded sites.");
+    });
+
+    it("demo users see no site type choice", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: demo });
+      renderApp();
+      await screen.findByLabelText("Name");
+      expect(screen.queryByRole("group", { name: "Site type" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio", { name: "Upload a site" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create site" })).toBeInTheDocument();
+    });
+
+    it("an upload row links to Upload new version and has no Publish, Messages or Edit", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [created] });
+      renderApp();
+      const link = await screen.findByRole("link", { name: "Upload new version" });
+      expect(link).toHaveAttribute("href", "/sites/up1/upload");
+      expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Messages/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    });
+
+    it("an upload row trims its versions to 5 and Restore still works", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [{ ...created, publishedAt: Date.now() - 60_000 }] });
+      vi.mocked(api.listDeploys).mockResolvedValue({
+        deploys: [deploy("d1", true), ...Array.from({ length: 6 }, (_, i) => deploy(`d${i + 2}`, false))],
+      });
+      vi.mocked(api.activateDeploy).mockResolvedValue({ deploy: deploy("d2", true) });
+      renderApp();
+      await userEvent.click(await screen.findByText("Versions"));
+      const list = await screen.findByRole("list", { name: "Versions" });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+      await userEvent.click(within(list).getAllByRole("button", { name: "Restore" })[0]!);
+      expect(api.activateDeploy).toHaveBeenCalledWith("up1", "d2");
     });
   });
 });

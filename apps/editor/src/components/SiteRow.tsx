@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, ExternalLink, Mail, Pencil, RotateCcw, Settings, Trash2, Upload } from "lucide-react";
+import { ChevronRight, ExternalLink, FolderUp, Mail, Pencil, RotateCcw, Settings, Trash2, Upload } from "lucide-react";
+import { UPLOAD_KEEP_DEPLOYS } from "@webfy/schema";
 import { ApiError, api, type Deploy, type SiteSummary, type ValidationIssue } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { hostOf } from "../lib/host";
@@ -21,7 +22,7 @@ interface Problem {
   issues: ValidationIssue[];
 }
 
-/** The API keeps the newest 10 deploys; a loaded list is trimmed to match after a publish. */
+/** The API keeps the newest 10 deploys of a built site (5 of an uploaded one); lists are trimmed to match. */
 const MAX_VERSIONS = 10;
 const RESTORE_FAILED = "Couldn't restore that version. Your live site wasn't changed.";
 
@@ -45,6 +46,8 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
   // Publish and Restore both change what is live: only one may run at a time.
   const busy = publishing || restoring !== null;
   const live = site.publishedAt !== null;
+  const uploaded = site.kind === "upload";
+  const maxVersions = uploaded ? UPLOAD_KEEP_DEPLOYS : MAX_VERSIONS;
 
   async function onPublish() {
     setPublishing(true);
@@ -55,7 +58,7 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
       setAddressMoved(false);
       // Keep an already-loaded version list in step with the server (newest 10).
       setDeploys((prev) =>
-        prev ? [deploy, ...prev.map((d) => ({ ...d, active: false }))].slice(0, MAX_VERSIONS) : prev,
+        prev ? [deploy, ...prev.map((d) => ({ ...d, active: false }))].slice(0, maxVersions) : prev,
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onUnauthorized();
@@ -69,7 +72,8 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
     setVersionsError(false);
     try {
       const { deploys } = await api.listDeploys(site.id);
-      setDeploys(deploys);
+      // Uploaded sites keep fewer versions (UPLOAD_KEEP_DEPLOYS); trim to match the server.
+      setDeploys(uploaded ? deploys.slice(0, maxVersions) : deploys);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onUnauthorized();
       else setVersionsError(true);
@@ -125,19 +129,23 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
           </p>
         </div>
         <div className="site__actions">
-          <button type="button" className="btn" onClick={onPublish} disabled={busy}>
-            <Upload size={14} aria-hidden="true" />
-            {publishing ? "Publishing…" : "Publish"}
-          </button>
-          <Link
-            to={`/sites/${encodeURIComponent(site.id)}/messages`}
-            className="btn"
-            aria-label={`Messages, ${site.messageCount}`}
-          >
-            <Mail size={14} aria-hidden="true" />
-            Messages
-            <span className="count">{site.messageCount}</span>
-          </Link>
+          {!uploaded && (
+            <button type="button" className="btn" onClick={onPublish} disabled={busy}>
+              <Upload size={14} aria-hidden="true" />
+              {publishing ? "Publishing…" : "Publish"}
+            </button>
+          )}
+          {!uploaded && (
+            <Link
+              to={`/sites/${encodeURIComponent(site.id)}/messages`}
+              className="btn"
+              aria-label={`Messages, ${site.messageCount}`}
+            >
+              <Mail size={14} aria-hidden="true" />
+              Messages
+              <span className="count">{site.messageCount}</span>
+            </Link>
+          )}
           {isDemo && (
             <button ref={deleteBtn} type="button" className="btn btn--danger-outline" onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden="true" />
@@ -150,10 +158,17 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
               Settings
             </button>
           )}
-          <Link to={`/sites/${encodeURIComponent(site.id)}/edit`} className="btn btn--primary">
-            <Pencil size={14} aria-hidden="true" />
-            Edit
-          </Link>
+          {uploaded ? (
+            <Link to={`/sites/${encodeURIComponent(site.id)}/upload`} className="btn btn--primary">
+              <FolderUp size={14} aria-hidden="true" />
+              Upload new version
+            </Link>
+          ) : (
+            <Link to={`/sites/${encodeURIComponent(site.id)}/edit`} className="btn btn--primary">
+              <Pencil size={14} aria-hidden="true" />
+              Edit
+            </Link>
+          )}
         </div>
       </div>
       {!isDemo && settingsOpen && (
@@ -215,7 +230,9 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
         ) : deploys === null ? (
           <p className="versions__note">Loading…</p>
         ) : deploys.length === 0 ? (
-          <p className="versions__note">Publish to create the first version.</p>
+          <p className="versions__note">
+            {uploaded ? "Upload a version to publish this site." : "Publish to create the first version."}
+          </p>
         ) : (
           <ul className="versions__list" aria-label="Versions">
             {deploys.map((d) => (
