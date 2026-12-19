@@ -2,6 +2,7 @@ import { MEDIA_FILE_RE, RESERVED_SLUGS } from "@webfy/schema";
 import type { Env } from "./env";
 import { handleForm } from "./forms";
 import { securityHeaders } from "./headers";
+import { serveUpload } from "./upload";
 
 
 
@@ -81,15 +82,16 @@ export default {
     if (!slug || RESERVED_SLUGS.includes(slug)) return plain(404, "Not found");
 
     const isForm = request.method === "POST" && url.pathname === "/_webfy/forms";
+    // Before the D1 lookup: only GET/HEAD, plus the form endpoint (which an upload site answers
+    // itself with a 405 under its own CSP), ever reach the database.
     if (!isForm && request.method !== "GET" && request.method !== "HEAD") {
       return plain(405, "Method not allowed", { Allow: "GET, HEAD" });
     }
-
     const site = await env.DB.prepare(
-      "SELECT s.id AS id, s.active_deploy_id AS deployId, u.is_demo AS isDemo FROM sites s JOIN users u ON u.id = s.owner_id WHERE s.slug = ? AND (u.is_demo = 0 OR u.expires_at > ?)",
+      "SELECT s.id AS id, s.active_deploy_id AS deployId, u.is_demo AS isDemo, s.kind AS kind, d.spa AS spa FROM sites s JOIN users u ON u.id = s.owner_id LEFT JOIN deploys d ON d.id = s.active_deploy_id WHERE s.slug = ? AND (u.is_demo = 0 OR u.expires_at > ?)",
     )
       .bind(slug, Date.now())
-      .first<{ id: string; deployId: string | null; isDemo: number }>();
+      .first<{ id: string; deployId: string | null; isDemo: number; kind: string; spa: number | null }>();
     if (!site || !site.deployId) {
       return new Response(request.method === "HEAD" ? null : NOT_PUBLISHED, {
         status: 404,
@@ -98,6 +100,10 @@ export default {
           "cache-control": "no-store",
         }),
       });
+    }
+
+    if (site.kind === "upload") {
+      return serveUpload(request, env, { id: site.id, deployId: site.deployId, spa: site.spa === 1 });
     }
 
     if (isForm) return handleForm(request, env, { id: site.id, isDemo: site.isDemo === 1 }, Date.now());

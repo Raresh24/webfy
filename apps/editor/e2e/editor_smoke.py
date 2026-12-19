@@ -18,7 +18,10 @@ import os
 import re
 import sys
 import threading
+import tempfile
 import time
+import urllib.parse
+import zipfile
 from pathlib import Path
 
 try:
@@ -120,6 +123,11 @@ class FakeApi:
         self.files = {}  # file name -> bytes, as the media host serves them
         self.created = []  # bodies of POST /sites
         self.new_doc = None  # the document of the site created from a template
+        self.upload_site = None  # the upload site created from the dashboard (summary), until deleted
+        self.upload_started = 0
+        self.upload_files = {}  # path -> bytes PUT to the pending upload
+        self.upload_finished = []  # bodies of POST .../finish
+        self.deleted = []  # ids of sites DELETEd
 
     def install(self, page):
         page.route(API + "/**", self.handle)
@@ -140,18 +148,41 @@ class FakeApi:
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=cors)
         summary = {"id": "s1", "slug": "corner-cafe", "name": self.doc["name"], "updatedAt": self.updated_at, "url": LIVE_URL,
-                   "publishedAt": int(time.time() * 1000) - 3 * 3600 * 1000, "messageCount": len(SUBMISSIONS)}
+                   "publishedAt": int(time.time() * 1000) - 3 * 3600 * 1000, "messageCount": len(SUBMISSIONS), "kind": "builder"}
         new_summary = {"id": "s2", "slug": "studio-nine", "name": "Studio Nine", "updatedAt": self.updated_at, "url": "https://studio-nine.webfy.site",
-                       "publishedAt": None, "messageCount": 0}
+                       "publishedAt": None, "messageCount": 0, "kind": "builder"}
         if path == "/auth/me":
             return reply(200, {"user": {"id": "u1", "email": "owner@example.com", "isDemo": False}})
         if path == "/sites" and req.method == "GET":
-            return reply(200, {"sites": [summary]})
+            return reply(200, {"sites": [summary] + ([self.upload_site] if self.upload_site else [])})
         if path == "/sites" and req.method == "POST":
             body = json.loads(req.post_data or "{}")
             self.created.append(body)
+            if body.get("kind") == "upload":
+                self.upload_site = {"id": "s3", "slug": body["slug"], "name": body["name"], "updatedAt": self.updated_at,
+                                    "url": f"https://{body['slug']}.webfy.site", "publishedAt": None, "messageCount": 0, "kind": "upload"}
+                return reply(201, {"site": self.upload_site})
             self.new_doc = {**copy.deepcopy(PORTFOLIO_DOC), "name": body["name"]}
             return reply(201, {"site": new_summary})
+        if path == "/sites/s3" and req.method == "GET" and self.upload_site:
+            return reply(200, {"site": {**self.upload_site, "document": None}})
+        if path == "/sites/s3" and req.method == "DELETE" and self.upload_site:
+            self.deleted.append("s3")
+            self.upload_site = None
+            return route.fulfill(status=204, headers=cors)
+        if path == "/sites/s3/uploads" and req.method == "POST":
+            self.upload_started += 1
+            self.upload_files = {}
+            return reply(201, {"upload": {"id": "u1"}})
+        if path == "/sites/s3/uploads/u1/file" and req.method == "PUT":
+            self.upload_files[urllib.parse.parse_qs(urllib.parse.urlparse(req.url).query)["path"][0]] = req.post_data_buffer
+            return reply(200, {})
+        if path == "/sites/s3/uploads/u1/finish" and req.method == "POST":
+            self.upload_finished.append(json.loads(req.post_data or "{}"))
+            self.upload_site = {**self.upload_site, "publishedAt": int(time.time() * 1000)}
+            deploy = {"id": "d2", "createdAt": int(time.time() * 1000), "fileCount": len(self.upload_files),
+                      "bytes": sum(len(b) for b in self.upload_files.values()), "active": True}
+            return reply(200, {"deploy": deploy, "url": self.upload_site["url"]})
         if path == "/sites/s2" and req.method == "GET":
             return reply(200, {"site": {**new_summary, "document": self.new_doc}})
         if path == "/sites/s1/submissions" and req.method == "GET":
@@ -308,7 +339,7 @@ def run(base, fake):
             check("0. the site row's name and address are not cut off at 1440 px", row_clipped == [], str(row_clipped))
             aside.get_by_label("Name", exact=True).fill("Studio Nine")
             aside.get_by_label("Address", exact=True).fill("studio-nine")
-            check("0. the picker offers five templates", aside.get_by_role("radio").count() == 5, str(aside.get_by_role("radio").count()))
+            check("0. the picker offers five templates", aside.locator(".template-card").count() == 5, str(aside.locator(".template-card").count()))
             aside.locator(".template-card", has_text="Portfolio").click()
             check("0. Portfolio is selected", aside.get_by_role("radio", name=re.compile(r"^Portfolio")).is_checked())
             fits = aside.evaluate("el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -442,9 +473,9 @@ def run(base, fake):
             check("7b. the editorial class is gone", wait_until(page, lambda: inner().evaluate("() => document.querySelector('.wf-hero--editorial') === null")))
 
             # 8. switch to phone
-            page.get_by_role("button", name="Phone").click()
+            page.get_by_role("button", name="Phone", exact=True).click()
             page.wait_for_function("document.querySelector('iframe[title=\"Site preview\"]').contentWindow.innerWidth === 375")
-            check("8. the phone preview is 375px wide", page.get_by_role("button", name="Phone").get_attribute("aria-pressed") == "true")
+            check("8. the phone preview is 375px wide", page.get_by_role("button", name="Phone", exact=True).get_attribute("aria-pressed") == "true")
 
             # 9. publish
             page.get_by_role("button", name="Publish", exact=True).click()
@@ -457,7 +488,7 @@ def run(base, fake):
             # Back to the home page on desktop; tidy the demo edits so the screenshot shows a finished-looking site.
             page.keyboard.press("Escape")
             page.get_by_role("button", name=re.compile(r"^Home\b")).click()
-            page.get_by_role("button", name="Desktop").click()
+            page.get_by_role("button", name="Desktop", exact=True).click()
             frame.locator('[data-wf-section="s-hero"]').wait_for()
             page.locator(f'.srows > li[data-section-id="{new_id}"] .srow__main').focus()
             page.keyboard.press("Delete")
@@ -564,6 +595,51 @@ def run(base, fake):
             page.mouse.move(720, 4)
             page.wait_for_timeout(300)
             messages_image = page.screenshot()
+
+            # 13. an uploaded site: create it from the dashboard, upload a .zip, then delete it from Settings
+            page.goto(f"{base}/")
+            aside.wait_for()
+            page.get_by_role("heading", name="Corner Cafe").wait_for()
+            aside.get_by_label("Name", exact=True).fill("Atlas")
+            aside.get_by_label("Address", exact=True).fill("atlas")
+            aside.get_by_role("radio", name="Upload a site").check()
+            check("13. the upload choice hides the template picker", aside.get_by_role("radio", name=re.compile(r"^Portfolio")).count() == 0)
+            aside.get_by_role("button", name="Create and upload").click()
+            page.wait_for_url(re.compile(r"/sites/s3/upload$"))
+            check("13. creating an upload site sends kind upload", fake.created[-1] == {"name": "Atlas", "slug": "atlas", "kind": "upload"}, str(fake.created[-1]))
+            page.get_by_role("heading", name="Upload a version").wait_for()
+            with tempfile.TemporaryDirectory() as tmp:
+                zip_path = Path(tmp) / "atlas.zip"
+                with zipfile.ZipFile(zip_path, "w") as z:
+                    z.writestr("index.html", '<!doctype html><title>Atlas</title><link rel="stylesheet" href="style.css"><h1>Atlas</h1>')
+                    z.writestr("style.css", "h1 { color: #123; }")
+                page.get_by_label("Choose .zip").set_input_files(str(zip_path))
+                page.get_by_text("2 files").wait_for()
+                check("13. the summary counts the zip's files", page.get_by_label("Upload summary").is_visible())
+                page.get_by_role("button", name="Upload and publish").click()
+                live = page.get_by_role("link", name="https://atlas.webfy.site")
+                live.wait_for()
+            check("13. Live at the site's address", live.get_attribute("href") == "https://atlas.webfy.site" and page.get_by_text("Live at").is_visible())
+            check("13. both files reached the API", sorted(fake.upload_files) == ["index.html", "style.css"], str(sorted(fake.upload_files)))
+            check("13. the upload was finished once (a lone root index.html preselects single-page app)", fake.upload_finished == [{"spa": True}], str(fake.upload_finished))
+            page.get_by_role("link", name="Back to sites").click()
+            atlas = page.locator("ul.sites > li", has_text="Atlas")
+            atlas.wait_for()
+            check("13. the dashboard lists the upload site as Live", atlas.get_by_text("Live", exact=True).is_visible())
+            check("13. an upload site offers Upload new version, not Edit",
+                  atlas.get_by_role("link", name="Upload new version").is_visible() and atlas.get_by_role("link", name="Edit", exact=True).count() == 0)
+            atlas.get_by_role("button", name="Settings").click()
+            atlas.get_by_role("button", name="Delete site").click()
+            delete_dialog = page.get_by_role("dialog")
+            delete_dialog.wait_for()
+            confirm_btn = delete_dialog.get_by_role("button", name="Delete site")
+            check("13. Delete site stays disabled until the slug is typed", confirm_btn.is_disabled())
+            delete_dialog.get_by_label("Type atlas to confirm").fill("atlas")
+            check("13. typing the slug enables Delete site", confirm_btn.is_enabled())
+            confirm_btn.click()
+            check("13. the API got the DELETE", wait_until(page, lambda: fake.deleted == ["s3"]), str(fake.deleted))
+            check("13. the row is gone", wait_until(page, lambda: page.locator("ul.sites > li", has_text="Atlas").count() == 0))
+            check("13. the other site is still listed", page.locator("ul.sites > li", has_text="Corner Cafe").count() == 1)
 
             check("no console errors", not console_errors, "; ".join(console_errors))
             # Only a fully passing run may replace the committed image.

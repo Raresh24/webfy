@@ -17,6 +17,7 @@ vi.mock("../src/lib/api", async (orig) => {
       publish: vi.fn(),
       listDeploys: vi.fn(),
       activateDeploy: vi.fn(),
+      deleteSite: vi.fn(),
     },
   };
 });
@@ -40,6 +41,7 @@ function renderApp() {
         <Route path="/login" element={<Login />} />
         <Route path="/try" element={<TryDemo />} />
         <Route path="/sites/:id/edit" element={<h1>Editor route</h1>} />
+        <Route path="/sites/:id/upload" element={<h1>Upload route</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -125,7 +127,7 @@ describe("Dashboard", () => {
   });
 
   describe("template picker", () => {
-    const created = { id: "new1", slug: "cafe", name: "Site", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 0 };
+    const created = { id: "new1", slug: "cafe", name: "Site", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 0, kind: "builder" as const };
 
     it("offers five templates as radios with Starter selected", async () => {
       vi.mocked(api.me).mockResolvedValue({ user: real });
@@ -169,7 +171,7 @@ describe("Dashboard", () => {
     it("links to the messages page with the count", async () => {
       vi.mocked(api.me).mockResolvedValue({ user: real });
       vi.mocked(api.listSites).mockResolvedValue({
-        sites: [{ id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 3 }],
+        sites: [{ id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.x", publishedAt: null, messageCount: 3, kind: "builder" as const }],
       });
       renderApp();
       const link = await screen.findByRole("link", { name: "Messages, 3" });
@@ -179,7 +181,7 @@ describe("Dashboard", () => {
   });
 
   describe("publishing", () => {
-    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null, messageCount: 0 };
+    const unpublished = { id: "s1", slug: "cafe", name: "Cafe", updatedAt: 1, url: "http://cafe.webfy.localhost:8788", publishedAt: null, messageCount: 0, kind: "builder" as const };
     const published = { ...unpublished, publishedAt: Date.now() - 2 * 60 * 60 * 1000 };
     const deploy = (id: string, active: boolean, createdAt = Date.now() - 60_000) => ({ id, createdAt, fileCount: 3, bytes: 100, active });
 
@@ -344,6 +346,114 @@ describe("Dashboard", () => {
       expect(t.tagName).toBe("TIME");
       expect(t).toHaveAttribute("title", formatAbsolute(published.publishedAt));
       expect(t).toHaveAttribute("dateTime", new Date(published.publishedAt).toISOString());
+    });
+  });
+
+  describe("deleting a site", () => {
+    const sites = [
+      { id: "s1", slug: "cafe", name: "Corner Cafe", updatedAt: 1, url: "https://cafe.webfy.page", publishedAt: 1, messageCount: 0, kind: "builder" as const },
+      { id: "s2", slug: "bar", name: "Night Bar", updatedAt: 1, url: "https://bar.webfy.page", publishedAt: null, messageCount: 0, kind: "builder" as const },
+    ];
+
+    it("removes the row, updates the count and focuses the Sites heading", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites });
+      vi.mocked(api.deleteSite).mockResolvedValue(undefined);
+      renderApp();
+      const row = (await screen.findByText("Corner Cafe")).closest("li")!;
+      await userEvent.click(within(row).getByRole("button", { name: "Settings" }));
+      await userEvent.click(within(row).getByRole("button", { name: "Delete site" }));
+      const dlg = screen.getByRole("dialog", { name: "Delete Corner Cafe?" });
+      await userEvent.type(within(dlg).getByLabelText("Type cafe to confirm"), "cafe");
+      await userEvent.click(within(dlg).getByRole("button", { name: "Delete site" }));
+      expect(api.deleteSite).toHaveBeenCalledWith("s1");
+      await vi.waitFor(() => expect(screen.queryByText("Corner Cafe")).not.toBeInTheDocument());
+      expect(screen.getByText("Night Bar")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Sites" })).toHaveFocus();
+      expect(screen.getByRole("heading", { name: "Sites" }).parentElement).toHaveTextContent("1");
+    });
+
+    it("a demo user deletes from a row button, without typing", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: demo });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [sites[0]!] });
+      vi.mocked(api.deleteSite).mockResolvedValue(undefined);
+      renderApp();
+      await userEvent.click(await screen.findByRole("button", { name: "Delete site" }));
+      const dlg = screen.getByRole("dialog", { name: "Delete Corner Cafe?" });
+      await userEvent.click(within(dlg).getByRole("button", { name: "Delete site" }));
+      expect(await screen.findByText("No sites yet")).toBeInTheDocument();
+    });
+  });
+
+  describe("uploaded sites", () => {
+    const created = { id: "up1", slug: "atlas", name: "Atlas", updatedAt: 1, url: "http://atlas.x", publishedAt: null, messageCount: 0, kind: "upload" as const };
+    const deploy = (id: string, active: boolean) => ({ id, createdAt: Date.now() - 60_000, fileCount: 3, bytes: 100, active });
+
+    it("choosing Upload a site hides the template picker, shows the hint and creates with kind upload", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.createSite).mockResolvedValue({ site: created });
+      renderApp();
+      const kind = await screen.findByRole("group", { name: "Site type" });
+      expect(within(kind).getByRole("radio", { name: "Build in the editor" })).toBeChecked();
+      expect(screen.getByRole("group", { name: "Start from" })).toBeInTheDocument();
+      await userEvent.click(within(kind).getByRole("radio", { name: "Upload a site" }));
+      expect(screen.queryByRole("group", { name: "Start from" })).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts and media; up to 2,000 files and 50 MB.",
+        ),
+      ).toBeInTheDocument();
+      await userEvent.type(screen.getByLabelText("Name"), "Atlas");
+      await userEvent.type(screen.getByLabelText("Address"), "atlas");
+      await userEvent.click(screen.getByRole("button", { name: "Create and upload" }));
+      expect(api.createSite).toHaveBeenCalledWith("Atlas", "atlas", undefined, "upload");
+      expect(await screen.findByRole("heading", { name: "Upload route" })).toBeInTheDocument();
+    });
+
+    it("shows upload_site_limit copy", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.createSite).mockRejectedValue(new ApiError(403, "upload_site_limit"));
+      renderApp();
+      await userEvent.click(await screen.findByRole("radio", { name: "Upload a site" }));
+      await userEvent.type(screen.getByLabelText("Name"), "Atlas");
+      await userEvent.type(screen.getByLabelText("Address"), "atlas");
+      await userEvent.click(screen.getByRole("button", { name: "Create and upload" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("You can have up to 10 uploaded sites.");
+    });
+
+    it("demo users see no site type choice", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: demo });
+      renderApp();
+      await screen.findByLabelText("Name");
+      expect(screen.queryByRole("group", { name: "Site type" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio", { name: "Upload a site" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create site" })).toBeInTheDocument();
+    });
+
+    it("an upload row links to Upload new version and has no Publish, Messages or Edit", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [created] });
+      renderApp();
+      const link = await screen.findByRole("link", { name: "Upload new version" });
+      expect(link).toHaveAttribute("href", "/sites/up1/upload");
+      expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Messages/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    });
+
+    it("an upload row trims its versions to 5 and Restore still works", async () => {
+      vi.mocked(api.me).mockResolvedValue({ user: real });
+      vi.mocked(api.listSites).mockResolvedValue({ sites: [{ ...created, publishedAt: Date.now() - 60_000 }] });
+      vi.mocked(api.listDeploys).mockResolvedValue({
+        deploys: [deploy("d1", true), ...Array.from({ length: 6 }, (_, i) => deploy(`d${i + 2}`, false))],
+      });
+      vi.mocked(api.activateDeploy).mockResolvedValue({ deploy: deploy("d2", true) });
+      renderApp();
+      await userEvent.click(await screen.findByText("Versions"));
+      const list = await screen.findByRole("list", { name: "Versions" });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+      await userEvent.click(within(list).getAllByRole("button", { name: "Restore" })[0]!);
+      expect(api.activateDeploy).toHaveBeenCalledWith("up1", "d2");
     });
   });
 });

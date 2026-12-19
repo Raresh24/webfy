@@ -49,7 +49,7 @@ import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
 
 const doc = createStarterSite("Corner Cafe");
-const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, messageCount: 0, document: doc };
+const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, messageCount: 0, kind: "builder" as const, document: doc };
 
 function renderEditor() {
   return render(
@@ -59,6 +59,7 @@ function renderEditor() {
         <Route path="/login" element={<h1>Login route</h1>} />
         <Route path="/try" element={<h1>Try route</h1>} />
         <Route path="/sites/:id/edit" element={<EditorPage />} />
+        <Route path="/sites/:id/upload" element={<h1>Upload route</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -86,6 +87,12 @@ describe("EditorPage", () => {
     renderEditor();
     expect(await screen.findByText("This site doesn't exist or isn't yours.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to your sites" })).toHaveAttribute("href", "/");
+  });
+
+  it("sends an uploaded site to its upload page", async () => {
+    vi.mocked(api.getSite).mockResolvedValue({ site: { ...site, kind: "upload" } });
+    renderEditor();
+    expect(await screen.findByRole("heading", { name: "Upload route" })).toBeInTheDocument();
   });
 
   it("sends a 401 to /login", async () => {

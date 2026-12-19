@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import type { AppEnv, Env } from "./env";
 import { admin } from "./admin/routes";
 import { auth } from "./auth/routes";
-import { cleanupExpiredDemos } from "./cron/cleanup";
+import { cleanupExpiredDemos, cleanupStaleUploads } from "./cron/cleanup";
 import { publicMedia } from "./media/public";
 import { sites } from "./sites/routes";
 import { HttpError, onError, onNotFound } from "./errors";
@@ -19,6 +19,7 @@ app.use("*", (c, next) =>
 // header (curl, tests, same-origin non-browser clients) are allowed.
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const MEDIA_UPLOAD_PATH = /^\/sites\/[^/]+\/media$/;
+const FILE_UPLOAD_PATH = /^\/sites\/[^/]+\/uploads\/[^/]+\/file$/;
 app.use("*", async (c, next) => {
   if (SAFE_METHODS.has(c.req.method)) return next();
   const origin = c.req.header("Origin");
@@ -29,9 +30,10 @@ app.use("*", async (c, next) => {
   const hasBody = c.req.raw.body !== null && c.req.header("Content-Length") !== "0";
   if (hasBody) {
     const type = (c.req.header("Content-Type") ?? "").toLowerCase();
-    // The only non-JSON body accepted anywhere: image uploads.
+    // The only non-JSON bodies accepted anywhere: image uploads and uploaded-site files.
     const isUpload =
-      c.req.method === "POST" && MEDIA_UPLOAD_PATH.test(c.req.path) && type.startsWith("multipart/form-data");
+      (c.req.method === "POST" && MEDIA_UPLOAD_PATH.test(c.req.path) && type.startsWith("multipart/form-data")) ||
+      (c.req.method === "PUT" && FILE_UPLOAD_PATH.test(c.req.path) && type.startsWith("application/octet-stream"));
     if (!isUpload && !type.startsWith("application/json")) {
       throw new HttpError(415, "unsupported_media_type");
     }
@@ -60,7 +62,9 @@ function scheduled(
   env: Env,
   ctx: ExecutionContext,
 ): void {
-  ctx.waitUntil(cleanupExpiredDemos(env, Date.now()));
+  const now = Date.now();
+  ctx.waitUntil(cleanupExpiredDemos(env, now));
+  ctx.waitUntil(cleanupStaleUploads(env, now));
 }
 
 export default { fetch: app.fetch, scheduled };

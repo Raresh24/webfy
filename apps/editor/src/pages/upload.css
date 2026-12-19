@@ -1,0 +1,237 @@
+/* Upload page for uploaded (static) sites. Tokens only; the drop zone follows the media library's. */
+.upload {
+  max-width: 680px;
+}
+
+.upload__head {
+  flex-wrap: wrap;
+}
+
+/* ---------- Drop zone ---------- */
+.upload__drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-6);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  text-align: center;
+  transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.upload__drop[data-dragging] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.upload__drop[data-disabled] {
+  opacity: 0.7;
+}
+
+.upload__drop-icon {
+  color: var(--text-muted);
+}
+
+.upload__drop[data-dragging] .upload__drop-icon {
+  color: var(--accent);
+}
+
+.upload__drop-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.upload__drop-hint {
+  max-width: 44ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.upload__pickers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.upload__pickers .btn {
+  position: relative;
+  cursor: pointer;
+}
+
+.upload__pickers .btn:has(input:focus-visible) {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.upload__pickers .btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Visually hidden, still reachable by keyboard and labelled by its button. */
+.upload__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.upload__error,
+.upload__notice {
+  margin-top: var(--space-4);
+}
+
+.upload__notice {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Summary ---------- */
+.upload__summary {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.upload__count {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.versions.upload__skipped {
+  margin: 0;
+}
+
+.upload__skipped-list {
+  display: grid;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.upload__skipped-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-size: var(--text-xs);
+}
+
+.upload__skipped-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.upload__skipped-reason {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.upload__spa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  cursor: pointer;
+}
+
+.upload__spa input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Progress ---------- */
+.upload__progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.upload__progress-label {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.upload__progress progress {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--grey-100);
+  overflow: hidden;
+}
+
+.upload__progress progress::-webkit-progress-bar {
+  background: var(--grey-100);
+}
+
+.upload__progress progress::-webkit-progress-value {
+  background: var(--accent);
+  transition: width var(--duration) var(--ease);
+}
+
+.upload__progress progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* ---------- Done ---------- */
+.upload__done {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.upload__done-icon {
+  color: var(--success);
+}
+
+.upload__done-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.upload__live {
+  color: var(--accent-text);
+}
+
+.upload__live-icon {
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  vertical-align: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload__drop,
+  .upload__progress progress::-webkit-progress-value {
+    transition: none;
+  }
+}

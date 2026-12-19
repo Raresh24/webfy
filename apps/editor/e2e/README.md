@@ -33,6 +33,7 @@ The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Tur
 10. Add a Gallery section, upload three generated 1200 x 800 PNGs through the media library (the mock API stores the resized variants and serves them under `/media/`), check that the preview shows an `<img>` from `/media/` and that the inspector shows thumbnails, fill alt text and captions, and pick a library image for the hero.
 11. Add a Contact form section and see its form (name, email, message) in the preview.
 12. Open the dashboard, follow "Messages, 2" and check that both mocked messages are listed.
+13. Create an upload site from the dashboard ("Upload a site" → Create and upload), pick a `.zip` built in the script (`index.html`, `style.css`) on the upload page, upload it and see `Live at`; back on the dashboard, open the site's Settings, delete it by typing its slug and check that the row is gone and the API received the DELETE.
 
 It also checks that the preview iframe is sandboxed without `allow-scripts` and that the page logs no console errors.
 

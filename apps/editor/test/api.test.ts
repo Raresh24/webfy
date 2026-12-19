@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, deleteMedia, listMedia, mediaBase, uploadMedia } from "../src/lib/api";
+import { api, ApiError, deleteMedia, listMedia, mediaBase, putUploadFile, uploadMedia, uploadSite } from "../src/lib/api";
 import { errorMessage } from "../src/lib/errors";
 
 function mockFetch(status: number, body: unknown) {
@@ -171,5 +171,100 @@ describe("api sites", () => {
 
   it("mediaBase points at the API media route", () => {
     expect(mediaBase("s1")).toBe("http://localhost:8787/media/s1");
+  });
+});
+
+describe("uploads", () => {
+  const file = (path: string) => ({ path, size: 1, blob: new Blob(["x"]) });
+
+  it("createSite sends kind: upload without a template", async () => {
+    const fn = mockFetch(201, { site: { id: "s" } });
+    await api.createSite("N", "n", undefined, "upload");
+    expect(JSON.parse((fn.mock.calls[0]![1] as RequestInit).body as string)).toEqual({ name: "N", slug: "n", kind: "upload" });
+  });
+
+  it("putUploadFile sends the raw blob as octet-stream and maps errors to ApiError", async () => {
+    const fn = mockFetch(413, { error: "file_too_large" });
+    const blob = new Blob(["abc"]);
+    const err = await putUploadFile("s 1", "u1", "Images/Logo Final.PNG", blob).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 413, code: "file_too_large" });
+    const [url, init] = fn.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`http://localhost:8787/sites/s%201/uploads/u1/file?path=${encodeURIComponent("Images/Logo Final.PNG")}`);
+    expect(init.method).toBe("PUT");
+    expect(init.credentials).toBe("include");
+    expect(new Headers(init.headers).get("Content-Type")).toBe("application/octet-stream");
+    expect(init.body).toBe(blob);
+  });
+
+  it("uploadSite keeps at most 4 PUTs in flight and reports progress", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const fn = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === "PUT") {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith("/finish")) return new Response(JSON.stringify({ deploy: { id: "u1" }, url: "https://x" }), { status: 201 });
+      return new Response(JSON.stringify({ upload: { id: "u1" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", fn);
+    const files = Array.from({ length: 10 }, (_, i) => file(`f${i}.js`));
+    const progress: [number, number][] = [];
+    const out = await uploadSite("s1", { files, skipped: [], bytes: 10 }, false, (d, t) => progress.push([d, t]), new AbortController().signal);
+    expect(out.url).toBe("https://x");
+    expect(peak).toBe(4);
+    expect(fn.mock.calls.filter(([, i]) => (i as RequestInit).method === "PUT")).toHaveLength(10);
+    expect(progress[0]).toEqual([0, 10]);
+    expect(progress[progress.length - 1]).toEqual([10, 10]);
+    expect(JSON.parse((fn.mock.calls.at(-1)![1] as RequestInit).body as string)).toEqual({ spa: false });
+  });
+
+  it("uploadSite stops on the first error, aborts in-flight PUTs, cancels and rethrows", async () => {
+    const signals: AbortSignal[] = [];
+    let puts = 0;
+    const fn = vi.fn((url: string, init: RequestInit) => {
+      if (init.method === "PUT") {
+        puts++;
+        signals.push(init.signal!);
+        if (puts === 2) return Promise.resolve(new Response(JSON.stringify({ error: "duplicate_path" }), { status: 409 }));
+        return new Promise<Response>((_, reject) =>
+          init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        );
+      }
+      if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(new Response(JSON.stringify({ upload: { id: "u1" } }), { status: 201 }));
+    });
+    vi.stubGlobal("fetch", fn);
+    const files = Array.from({ length: 10 }, (_, i) => file(`f${i}.js`));
+    const err = await uploadSite("s1", { files, skipped: [], bytes: 10 }, false, () => {}, new AbortController().signal).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, code: "duplicate_path" });
+    expect(puts).toBe(4);
+    expect(signals.every((s) => s.aborted)).toBe(true);
+    const del = fn.mock.calls.find(([, i]) => (i as RequestInit).method === "DELETE")!;
+    expect(del[0]).toBe("http://localhost:8787/sites/s1/uploads/u1");
+    expect(fn.mock.calls.some(([u]) => String(u).endsWith("/finish"))).toBe(false);
+  });
+
+  it("uploadSite cancels the upload when the caller aborts", async () => {
+    const ctrl = new AbortController();
+    const fn = vi.fn((url: string, init: RequestInit) => {
+      if (init.method === "PUT") {
+        ctrl.abort();
+        return new Promise<Response>((_, reject) => {
+          if (init.signal!.aborted) reject(new DOMException("aborted", "AbortError"));
+          init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        });
+      }
+      if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(new Response(JSON.stringify({ upload: { id: "u1" } }), { status: 201 }));
+    });
+    vi.stubGlobal("fetch", fn);
+    const err = await uploadSite("s1", { files: [file("index.html")], skipped: [], bytes: 1 }, false, () => {}, ctrl.signal).catch((e: unknown) => e);
+    expect((err as Error).name).toBe("AbortError");
+    expect(fn.mock.calls.some(([, i]) => (i as RequestInit).method === "DELETE")).toBe(true);
   });
 });

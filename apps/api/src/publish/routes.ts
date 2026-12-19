@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { fontBytes } from "@webfy/fonts/data";
 import { renderSite, validateForPublish } from "@webfy/renderer";
+import type { SiteKind } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
+import { assertBuilder } from "../sites/kind";
 import { deletePrefix, deployPrefix, putDeployFiles, siteUrl } from "./storage";
 
 const KEEP_DEPLOYS = 10;
@@ -11,7 +13,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const encoder = new TextEncoder();
 
 type DeployRow = { id: string; created_at: number; file_count: number; bytes: number };
-type SiteRow = { id: string; slug: string; document: string; active_deploy_id: string | null };
+type SiteRow = { id: string; slug: string; document: string; active_deploy_id: string | null; kind: SiteKind };
 
 const deployJson = (d: DeployRow, activeId: string | null) => ({
   id: d.id,
@@ -23,7 +25,7 @@ const deployJson = (d: DeployRow, activeId: string | null) => ({
 
 async function ownedSite(env: Env, id: string, userId: string): Promise<SiteRow> {
   const row = await env.DB.prepare(
-    "SELECT id, slug, document, active_deploy_id FROM sites WHERE id = ? AND owner_id = ?",
+    "SELECT id, slug, document, active_deploy_id, kind FROM sites WHERE id = ? AND owner_id = ?",
   )
     .bind(id, userId)
     .first<SiteRow>();
@@ -31,15 +33,15 @@ async function ownedSite(env: Env, id: string, userId: string): Promise<SiteRow>
   return row;
 }
 
-/** Keep the newest KEEP_DEPLOYS deploys plus whichever deploy is active right now. Never throws. */
-async function prune(env: Env, siteId: string): Promise<void> {
+/** Keep the newest `keep` deploys plus whichever deploy is active right now. Never throws. */
+export async function prune(env: Env, siteId: string, keep: number): Promise<void> {
   try {
     const { results } = await env.DB.prepare(
       "SELECT id FROM deploys WHERE site_id = ? ORDER BY created_at DESC, id DESC",
     )
       .bind(siteId)
       .all<{ id: string }>();
-    for (const { id } of results.slice(KEEP_DEPLOYS)) {
+    for (const { id } of results.slice(keep)) {
       try {
         // The row goes first, and the guard reads the active deploy in the same statement, so a
         // Restore that lands mid-prune cannot lose its files. Orphaned objects are harmless; a row
@@ -153,13 +155,14 @@ export async function publishSite(
     throw new HttpError(409, "superseded");
   }
 
-  await prune(env, site.id);
+  await prune(env, site.id, KEEP_DEPLOYS);
   return { deployId, createdAt, fileCount: files.length, bytes };
 }
 
 publish.post("/:id/publish", async (c) => {
   const user = c.var.user!;
   const site = await ownedSite(c.env, c.req.param("id"), user.id);
+  assertBuilder(site.kind);
 
   const d = await publishSite(c.env, site, {
     isDemo: user.isDemo,
