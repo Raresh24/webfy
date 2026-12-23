@@ -60,6 +60,9 @@ function isInlineText(el: Element, field: FieldDef | null, path: string): boolea
   }
 }
 
+/** How often in a row a lost preview document is written again before giving up. */
+const MAX_REPAIRS = 3;
+
 const previewOptions = (siteId: string): PreviewOptions => ({ mediaBase: mediaBase(siteId), fontUrl: previewFontUrl });
 
 /** The stored string at a dot path in a section's props (e.g. `primary.label`), or null. */
@@ -145,6 +148,7 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
   const pointerDownRef = useRef(false); // a mouse button is down inside the frame
   const catchUpRef = useRef(false); // a catch-up patch is deferred until the click is handled
+  const repairsRef = useRef(0); // documents written again since the last good load
 
   const frameDoc = () => (loadedRef.current ? (iframeRef.current?.contentDocument ?? null) : null);
 
@@ -258,16 +262,25 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
     patch();
   }, [patch]);
 
-  // A fresh document on mount and on page change; everything else is patched in place.
-  useLayoutEffect(() => {
+  /** Load a whole new frame document from the latest document. */
+  const writeDocument = useCallback(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
+    const { siteId: site, doc: current, pageId: page } = latest.current;
     editingRef.current = null;
     loadedRef.current = false;
-    const opts = previewOptions(siteId);
-    pendingRef.current = renderPreviewParts(latest.current.doc, pageId, opts);
-    iframe.setAttribute("srcdoc", renderPreviewHtml(latest.current.doc, pageId, opts));
-  }, [siteId, pageId]);
+    pointerDownRef.current = false;
+    catchUpRef.current = false;
+    const opts = previewOptions(site);
+    pendingRef.current = renderPreviewParts(current, page, opts);
+    iframe.setAttribute("srcdoc", renderPreviewHtml(current, page, opts));
+  }, []);
+
+  // A fresh document on mount and on page change; everything else is patched in place.
+  useLayoutEffect(() => {
+    repairsRef.current = 0;
+    writeDocument();
+  }, [siteId, pageId, writeDocument]);
 
   useEffect(() => {
     patch();
@@ -287,7 +300,17 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
     const iframe = iframeRef.current;
     const d = iframe?.contentDocument;
     const parts = pendingRef.current;
-    if (!d || !parts || !d.querySelector("main[data-wf-preview-main]")) return;
+    if (!parts) return; // the initial about:blank, before anything was written
+    if (!d || !d.querySelector("main[data-wf-preview-main]")) {
+      // The frame left our document (a navigation, a browser error page): put it back.
+      loadedRef.current = false;
+      if (repairsRef.current < MAX_REPAIRS) {
+        repairsRef.current += 1;
+        writeDocument();
+      }
+      return;
+    }
+    repairsRef.current = 0;
     loadedRef.current = true;
     applyScale();
     renderedRef.current = { css: parts.css, html: new Map(parts.sections.map((s) => [s.id, s.html])) };
@@ -408,7 +431,7 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [applyScale, endEditing, flushCatchUp, markSelection, patch]);
+  }, [applyScale, endEditing, flushCatchUp, markSelection, patch, writeDocument]);
 
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
@@ -439,7 +462,10 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
             ref={iframeRef}
             className="canvas__iframe"
             title="Site preview"
-            sandbox="allow-same-origin"
+            // allow-scripts: WebKit (Safari) runs no event listener in a frame without it, not even the ones
+            // attached from here, so clicks were never seen and followed links. Scripts in the document are
+            // still blocked by its CSP (`script-src 'none'`) and by renderer escaping.
+            sandbox="allow-same-origin allow-scripts"
             onLoad={onLoad}
             style={{ width: deviceWidth, height: frameHeight / scale, transform: scale === 1 ? undefined : `scale(${scale})` }}
           />

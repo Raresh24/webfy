@@ -21,7 +21,8 @@ a[data-wf-field]:empty,span[data-wf-field]:empty{display:inline-block}
 .wf-invalid{padding:2.5rem 1.5rem;text-align:center;color:#5b6070;font:500 14px/1.5 system-ui,sans-serif;background:repeating-linear-gradient(135deg,#f3f4f8,#f3f4f8 12px,#e9ebf2 12px,#e9ebf2 24px)}
 .wf-invalid p{margin:0}
 html{scroll-behavior:auto}
-.wf-navbar{position:relative}`;
+.wf-navbar{position:relative}
+:where(a:not([href])){text-decoration:underline;cursor:default}`;
 
 function invalidMessage(err: RenderError, section: Section): string {
   return err.code === "invalid_props"
@@ -37,6 +38,15 @@ export function renderSectionSafe(section: Section, ctx: RenderContext): string 
     if (!(err instanceof RenderError)) throw err;
     return `<section class="wf-section wf-invalid" data-wf-section="${escapeAttr(section.id)}" data-wf-invalid="${escapeAttr(err.code)}"><div class="wf-container"><p>${escapeHtml(invalidMessage(err, section))}</p></div></section>`;
   }
+}
+
+/**
+ * Rename every attribute that can navigate, so a click in the preview has nowhere to go: the address stays
+ * readable as `data-wf-href` (and so on). Only tags are rewritten. Renderer output always escapes `<`, `>` and
+ * quotes in text and attribute values, so ` href="` inside a tag is always an attribute.
+ */
+export function inertHtml(html: string): string {
+  return html.replace(/<[a-zA-Z][^>]*>/g, (tag) => tag.replace(/(\s)(href|action|formaction|target)="/g, '$1data-wf-$2="'));
 }
 
 export interface PreviewParts {
@@ -56,7 +66,7 @@ export function renderPreviewParts(doc: SiteDocument, pageId: string, opts: Prev
   const css = [renderSiteCss(doc, { isDemo: false, allSections: true, fontUrl: opts.fontUrl }), PREVIEW_CSS].join("\n");
   if (!page) return { css, sections: [] };
   const ctx = makeRenderContext(doc, page, { isDemo: false, mode: "preview", mediaBase: opts.mediaBase });
-  return { css, sections: page.sections.map((s) => ({ id: s.id, html: renderSectionSafe(s, ctx) })) };
+  return { css, sections: page.sections.map((s) => ({ id: s.id, html: inertHtml(renderSectionSafe(s, ctx)) })) };
 }
 
 export function renderPreviewHtml(doc: SiteDocument, pageId: string, opts: PreviewOptions = {}): string {

@@ -35,7 +35,7 @@ The script builds the editor with `VITE_API_URL=http://api.test` and a dummy Tur
 12. Open the dashboard, follow "Messages, 2" and check that both mocked messages are listed.
 13. Create an upload site from the dashboard ("Upload a site" → Create and upload), pick a `.zip` built in the script (`index.html`, `style.css`) on the upload page, upload it and see `Live at`; back on the dashboard, open the site's Settings, delete it by typing its slug and check that the row is gone and the API received the DELETE.
 
-It also checks that the preview iframe is sandboxed without `allow-scripts` and that the page logs no console errors.
+It also checks that no script or `onerror` runs inside the preview (its CSP is `script-src 'none'`) and that the page logs no console errors.
 
 ## It mocks the API
 

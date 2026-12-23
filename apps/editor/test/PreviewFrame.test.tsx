@@ -26,11 +26,11 @@ function renderFrame(doc = site, pageId = home.id, extra: Partial<Parameters<typ
 }
 
 describe("PreviewFrame", () => {
-  it("renders a sandboxed iframe (no scripts) whose srcdoc holds the page's sections", () => {
+  it("renders a sandboxed iframe whose srcdoc holds the page's sections", () => {
     renderFrame();
     const frame = screen.getByTitle("Site preview");
     expect(frame.tagName).toBe("IFRAME");
-    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin allow-scripts");
     const srcdoc = frame.getAttribute("srcdoc") ?? "";
     expect(srcdoc).toContain(`data-wf-section="${home.sections[0]!.id}"`);
     expect(srcdoc).toContain("script-src 'none'");
@@ -66,6 +66,65 @@ describe("PreviewFrame", () => {
       expect(srcdoc).toContain(`url("${url}")`);
     }
     expect(srcdoc).not.toContain("assets/fonts/");
+  });
+
+  describe("self repair", () => {
+    const heroId = home.sections[1]!.id;
+    const props = () => ({ siteId: "site-1", pageId: home.id, device: "desktop" as const, selectedSectionId: null, onSelect: vi.fn(), onInlineEdit: vi.fn() });
+    const edited = (title: string) => updateSectionProp(site, home.id, heroId, "title", title);
+    const write = (iframe: HTMLIFrameElement, html: string) => {
+      const d = iframe.contentDocument!;
+      d.open();
+      d.write(html);
+      d.close();
+      return d;
+    };
+    const setup = () => {
+      const p = props();
+      const r = render(<PreviewFrame doc={site} {...p} />);
+      const iframe = screen.getByTitle("Site preview") as HTMLIFrameElement;
+      const spy = vi.spyOn(iframe, "setAttribute");
+      const writes = () => spy.mock.calls.filter(([name]) => name === "srcdoc").length;
+      const rerender = (next: SiteDocument) => r.rerender(<PreviewFrame doc={next} {...p} />);
+      return { iframe, writes, rerender };
+    };
+
+    it("writes srcdoc again from the latest document when the loaded frame has no preview", () => {
+      const { iframe, writes, rerender } = setup();
+      write(iframe, iframe.getAttribute("srcdoc")!);
+      fireEvent.load(iframe);
+      expect(writes()).toBe(0);
+      rerender(edited("Latest title"));
+      write(iframe, "<!doctype html><p>somewhere else</p>");
+      fireEvent.load(iframe);
+      expect(writes()).toBe(1);
+      expect(iframe.getAttribute("srcdoc")).toContain("Latest title");
+      const d = write(iframe, iframe.getAttribute("srcdoc")!);
+      fireEvent.load(iframe);
+      rerender(edited("Patched afterwards"));
+      expect(d.querySelector(`[data-wf-section="${heroId}"]`)).toHaveTextContent("Patched afterwards");
+    });
+
+    it("gives up after 3 bad loads in a row, and a good load resets the count", () => {
+      const { iframe, writes } = setup();
+      const bad = () => {
+        write(iframe, "<!doctype html><p>gone</p>");
+        fireEvent.load(iframe);
+      };
+      bad();
+      bad();
+      write(iframe, iframe.getAttribute("srcdoc")!);
+      fireEvent.load(iframe);
+      for (let i = 0; i < 5; i++) bad();
+      expect(writes()).toBe(5);
+    });
+
+    it("repairs a frame whose document is unreachable", () => {
+      const { iframe, writes } = setup();
+      Object.defineProperty(iframe, "contentDocument", { configurable: true, get: () => null });
+      fireEvent.load(iframe);
+      expect(writes()).toBe(1);
+    });
   });
 
   describe("inline editing vs. panel edits", () => {

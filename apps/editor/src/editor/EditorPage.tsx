@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { SiteDocument } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
 import { wasDemoSession } from "../lib/demo";
 import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
+import ErrorBoundary from "../components/ErrorBoundary";
 import Wordmark from "../components/Wordmark";
 import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
@@ -160,6 +161,9 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
     [select, selection.pageId],
   );
 
+  // A failed panel tries again as soon as there is something new to show (an edit, an undo, another selection).
+  const resetKey = useMemo(() => ({ doc, selection }), [doc, selection]);
+
   return (
     <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush} saveStatus={autosave.status}>
       <div className="editor">
@@ -186,30 +190,38 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
           }
         />
         <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
-          <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
-          <SectionsPanel
-            doc={doc}
-            selection={selection}
-            apply={apply}
-            select={select}
-            dialogOpen={addOpen}
-            onDialogOpenChange={setAddOpen}
-          />
+          <ErrorBoundary resetKey={resetKey}>
+            <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
+          </ErrorBoundary>
+          <ErrorBoundary resetKey={resetKey}>
+            <SectionsPanel
+              doc={doc}
+              selection={selection}
+              apply={apply}
+              select={select}
+              dialogOpen={addOpen}
+              onDialogOpenChange={setAddOpen}
+            />
+          </ErrorBoundary>
         </aside>
         <main className="editor__canvas" aria-label="Preview">
-          <PreviewFrame
-            siteId={site.id}
-            doc={doc}
-            pageId={selection.pageId}
-            device={device}
-            selectedSectionId={selection.sectionId}
-            onSelect={onSelectSection}
-            onInlineEdit={onInlineEdit}
-            onAddSection={openAddSection}
-          />
+          <ErrorBoundary resetKey={resetKey}>
+            <PreviewFrame
+              siteId={site.id}
+              doc={doc}
+              pageId={selection.pageId}
+              device={device}
+              selectedSectionId={selection.sectionId}
+              onSelect={onSelectSection}
+              onInlineEdit={onInlineEdit}
+              onAddSection={openAddSection}
+            />
+          </ErrorBoundary>
         </main>
         <aside className="editor__panel editor__panel--right" aria-label="Inspector">
-          <Inspector doc={doc} selection={selection} apply={apply} />
+          <ErrorBoundary resetKey={resetKey}>
+            <Inspector doc={doc} selection={selection} apply={apply} />
+          </ErrorBoundary>
         </aside>
       </div>
     </MediaProvider>

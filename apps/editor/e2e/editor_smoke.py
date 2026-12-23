@@ -311,8 +311,8 @@ def run(base, fake):
         browser = p.chromium.launch()
         try:
             page = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
-            # Chromium logs this for every script the sandboxed preview refuses to run, which is the point of the sandbox.
-            expected = "Blocked script execution in 'about:srcdoc'"
+            # Chromium logs this for every script the preview's CSP refuses to run (check 1 provokes it).
+            expected = "violates the following Content Security Policy directive 'script-src 'none''"
             page.on("console", lambda m: m.type == "error" and expected not in m.text and console_errors.append(m.text))
             page.on("pageerror", lambda e: console_errors.append(str(e)))
             fake.install(page)
@@ -366,7 +366,19 @@ def run(base, fake):
             preview.wait_for()
             frame.locator('[data-wf-section="s-hero"]').wait_for()
             check("1. the editor opens with the site", page.get_by_role("heading", name="Corner Cafe").is_visible())
-            check("1. the preview is sandboxed without scripts", preview.get_attribute("sandbox") == "allow-same-origin")
+            check("1. the preview's sandbox", preview.get_attribute("sandbox") == "allow-same-origin allow-scripts")
+            ran = preview.element_handle().content_frame().evaluate("""() => new Promise(done => {
+                const script = document.createElement('script');
+                script.textContent = 'window.wfRan = "script"';
+                const img = document.createElement('img');
+                img.setAttribute('onerror', 'window.wfRan = "onerror"');
+                img.addEventListener('error', () => setTimeout(() => {
+                    script.remove(); img.remove(); done(window.wfRan || null);
+                }, 50));
+                img.src = 'data:image/png;base64,AAAA';
+                document.body.append(script, img);
+            })""")
+            check("1. no script or onerror runs in the preview", ran is None, str(ran))
 
             # 2. select the hero, edit its title inline
             hero = frame.locator('[data-wf-section="s-hero"]')
