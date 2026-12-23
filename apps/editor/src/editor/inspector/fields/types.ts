@@ -26,4 +26,11 @@ export function asLink(v: unknown): Link | null {
   return { label: str(o.label), href: str(o.href) };
 }
 
-export const asLinks = (v: unknown): Link[] => (Array.isArray(v) ? v.map((x) => asLink(x) ?? { label: "", href: "" }) : []);
+/** A stored list of links. Other keys (a link's own `_style`) stay on each one, so reordering keeps them. */
+export const asLinks = (v: unknown): Link[] =>
+  Array.isArray(v)
+    ? v.map((x) => {
+        const link = asLink(x);
+        return link ? { ...(x as object), ...link } : { label: "", href: "" };
+      })
+    : [];

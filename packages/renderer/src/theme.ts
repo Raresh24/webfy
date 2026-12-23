@@ -134,13 +134,15 @@ export function fontPairOf(name: string): FontPair {
   return pick(FONT_PAIRS, name, "inter");
 }
 
-/** CSS custom properties for a theme. Unknown palettes/font pairs fall back to `neutral`/`inter`. */
-export function themeCss(theme: Theme): string {
+/** The colour scheme and CSS variables of a theme. Unknown palettes/font pairs fall back to `neutral`/`inter`. */
+export function themeVars(theme: Theme): { scheme: "light" | "dark"; vars: [string, string | number][] } {
   const pack = packOf(theme);
   if (pack) {
     const sp = SPACING[theme.spacing] ?? SPACING.normal;
-    const entries = [...Object.entries(pack.tokens.vars), ["--space-section", sp.section], ["--space-gap", sp.gap]];
-    return `:root{color-scheme:${pack.tokens.scheme};${entries.map(([k, v]) => `${k}:${v};`).join("")}}`;
+    return {
+      scheme: pack.tokens.scheme,
+      vars: [...Object.entries(pack.tokens.vars), ["--space-section", sp.section], ["--space-gap", sp.gap]],
+    };
   }
   const p: Palette = pick(PALETTES, theme.palette, "neutral");
   const f: FontPair = fontPairOf(theme.fontPair);
@@ -167,5 +169,16 @@ export function themeCss(theme: Theme): string {
     ["--space-section", s.section],
     ["--space-gap", s.gap],
   ];
-  return `:root{color-scheme:${p.scheme};${vars.map(([k, v]) => `${k}:${v};`).join("")}}`;
+  return { scheme: p.scheme, vars };
+}
+
+/** The declarations of a theme, without a selector. */
+export function themeDeclarations(theme: Theme): string {
+  const { scheme, vars } = themeVars(theme);
+  return `color-scheme:${scheme};${vars.map(([k, v]) => `${k}:${v};`).join("")}`;
+}
+
+/** CSS custom properties for a theme, on `:root`. */
+export function themeCss(theme: Theme): string {
+  return `:root{${themeDeclarations(theme)}}`;
 }

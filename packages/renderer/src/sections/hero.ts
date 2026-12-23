@@ -3,7 +3,7 @@ import { z } from "zod";
 import { escapeHtml } from "../escape";
 import { ImageSchema, imageHtml } from "../image";
 import type { SectionDefinition } from "../types";
-import { buttonHtml, fieldAttr, LinkSchema, rootAttrs } from "./shared";
+import { boxAttr, buttonHtml, fieldAttr, LinkSchema, rootAttrs } from "./shared";
 
 export const heroProps = z.object({
   eyebrow: z.string().optional(),
@@ -73,9 +73,11 @@ export const hero: SectionDefinition<HeroProps> = {
       );
     }
 
+    // The fullbleed picture is the section's backdrop, not a box of its own.
+    const box = variant === "fullbleed" ? "" : boxAttr(ctx, "image");
     let media = "";
-    if (img) media = `<div class="wf-hero__media">${img}</div>`;
-    else if (variant === "split") media = `<div class="wf-hero__media">${ART}</div>`;
+    if (img) media = `<div class="wf-hero__media"${box}>${img}</div>`;
+    else if (variant === "split") media = `<div class="wf-hero__media"${box}>${ART}</div>`;
 
     const extra = img ? "wf-hero--with-image" : "";
     if (variant === "fullbleed") {

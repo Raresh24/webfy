@@ -1,4 +1,4 @@
-import { SECTION_TYPES, STYLE_PACKS, type SectionBackground, type SectionType } from "@webfy/renderer";
+import { SECTION_TYPES, STYLE_PACKS, type ElementStyle, type SectionBackground, type SectionType } from "@webfy/renderer";
 import { PAGE_SLUG_RE, RESERVED_PAGE_SLUGS, type Page, type Section, type SiteDocument, type Theme } from "@webfy/schema";
 
 type Props = Record<string, unknown>;
@@ -118,8 +118,96 @@ export function updateSectionProp(
   return mapSection(doc, pageId, sectionId, (s) => ({ ...s, props: setPath(s.props, keys, value) as Props }));
 }
 
+const asProps = (v: unknown): Props => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Props) : {});
+
+/** The object without its `undefined` values, or undefined when nothing is left. */
+function compact(obj: Props): Props | undefined {
+  const entries = Object.entries(obj).filter(([, v]) => v !== undefined);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** The section with `patch` merged into its style bag; an empty bag goes away. */
+function patchStyle(s: Section, patch: Props): Section {
+  const { style: _style, ...rest } = s;
+  const style = compact({ ...s.style, ...patch });
+  return style ? { ...rest, style } : rest;
+}
+
+/**
+ * Merge `patch` into the stored style of one element, or remove that style (null). `items.2` is the item's box,
+ * `items.2.title` a text in it. Returns the same section when nothing changes.
+ */
+function patchElementStyle(section: Section, path: string, patch: Partial<ElementStyle> | null): Section {
+  const [, list = "", index, sub = "box"] = /^([^.]+)\.(\d+)(?:\.(.+))?$/.exec(path) ?? [];
+  /** `styles` with the change applied under `key`; null when it changes nothing. */
+  const update = (styles: unknown, key: string): { styles: Props | undefined } | null => {
+    const bag = asProps(styles);
+    const current = asProps(bag[key]);
+    const same = patch ? Object.entries(patch).every(([k, v]) => current[k] === v) : bag[key] === undefined;
+    return same ? null : { styles: compact({ ...bag, [key]: patch ? compact({ ...current, ...patch }) : undefined }) };
+  };
+  if (index === undefined) {
+    const next = update(section.style?.elements, path);
+    return next ? patchStyle(section, { elements: next.styles }) : section;
+  }
+  const items = section.props[list];
+  const item: unknown = Array.isArray(items) ? items[Number(index)] : undefined;
+  if (!Array.isArray(items) || typeof item !== "object" || item === null) return section;
+  const { _style, ...rest } = item as Props;
+  const next = update(_style, sub);
+  if (!next) return section;
+  const changed = next.styles ? { ...rest, _style: next.styles } : rest;
+  return { ...section, props: { ...section.props, [list]: items.map((it: unknown, i) => (i === Number(index) ? changed : it)) } };
+}
+
+/** Merge `patch` into the style of one element; an `undefined` value removes that key. */
+export function setElementStyle(
+  doc: SiteDocument,
+  pageId: string,
+  sectionId: string,
+  path: string,
+  patch: Partial<ElementStyle>,
+): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => patchElementStyle(s, path, patch));
+}
+
+export function clearElementStyle(doc: SiteDocument, pageId: string, sectionId: string, path: string): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => patchElementStyle(s, path, null));
+}
+
+/** Give a section a palette or pack of its own; null goes back to the page's. */
+export function setSectionLook(doc: SiteDocument, pageId: string, sectionId: string, look: string | null): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => ((s.style?.look ?? null) === look ? s : patchStyle(s, { look: look ?? undefined })));
+}
+
+/** Move an item of a list prop (cards, testimonials, pictures, links); its styles live in it and move along. */
+export function moveItem(
+  doc: SiteDocument,
+  pageId: string,
+  sectionId: string,
+  listKey: string,
+  from: number,
+  to: number,
+): SiteDocument {
+  return mapSection(doc, pageId, sectionId, (s) => {
+    const items = s.props[listKey];
+    if (!Array.isArray(items) || from === to || !(from in items) || !(to in items)) return s;
+    const next: unknown[] = [...items];
+    next.splice(to, 0, ...next.splice(from, 1));
+    return { ...s, props: { ...s.props, [listKey]: next } };
+  });
+}
+
+/** Offsets are made for one layout: a section that changes variant loses them and keeps its other styles. */
+function dropOffsets(s: Section): Section {
+  const elements = asProps(s.style?.elements);
+  if (!Object.values(elements).some((v) => "x" in asProps(v) || "y" in asProps(v))) return s;
+  const kept = Object.entries(elements).map(([path, style]) => [path, compact({ ...asProps(style), x: undefined, y: undefined })]);
+  return patchStyle(s, { elements: compact(Object.fromEntries(kept) as Props) });
+}
+
 export function setSectionVariant(doc: SiteDocument, pageId: string, sectionId: string, variant: string): SiteDocument {
-  return mapSection(doc, pageId, sectionId, (s) => (s.variant === variant ? s : { ...s, variant }));
+  return mapSection(doc, pageId, sectionId, (s) => (s.variant === variant ? s : { ...dropOffsets(s), variant }));
 }
 
 export function setSectionBackground(
@@ -258,7 +346,7 @@ export function setPack(doc: SiteDocument, pack: string | null): SiteDocument {
       const sections = page.sections.map((s) => {
         if ((s.type !== "hero" && s.type !== "text") || s.variant === "editorial") return s;
         pageChanged = true;
-        return { ...s, variant: "editorial" };
+        return { ...dropOffsets(s), variant: "editorial" };
       });
       if (!pageChanged) return page;
       changed = true;

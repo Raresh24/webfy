@@ -4,15 +4,19 @@ import { describe, expect, it } from "vitest";
 import {
   addPage,
   addSection,
+  clearElementStyle,
   duplicateSection,
+  moveItem,
   moveSection,
   pageSlugError,
   removePage,
   removeSection,
   replaceSectionProps,
   renameSite,
+  setElementStyle,
   setPack,
   setSectionBackground,
+  setSectionLook,
   setSectionVariant,
   slugifyPage,
   updatePage,
@@ -266,5 +270,76 @@ describe("setPack", () => {
     expect(setPack(packed, packed.theme.pack!)).toBe(packed);
     const ed = setPack(doc, "editorial-magazine");
     expect(setPack(ed, "editorial-magazine")).toBe(ed);
+  });
+});
+
+describe("element styles and looks", () => {
+  const base = () => {
+    const doc = starter();
+    const pageId = doc.pages[0]!.id;
+    const added = addSection(doc, pageId, "cards");
+    const hero = doc.pages[0]!.sections.find((s) => s.type === "hero")!.id;
+    const get = (d: SiteDocument, id: string) => d.pages[0]!.sections.find((s) => s.id === id)!;
+    return { doc: added.doc, pageId, cards: added.sectionId, hero, get };
+  };
+  const itemsOf = (s: { props: Record<string, unknown> }) => s.props.items as { title: string; _style?: Record<string, unknown> }[];
+
+  it("sets and clears every kind of path back to the same document", () => {
+    const { doc, pageId, cards, hero, get } = base();
+    for (const [id, path] of [[hero, "title"], [hero, "primary.label"], [cards, "items.1"], [cards, "items.1.link.label"]] as const) {
+      const set = setElementStyle(doc, pageId, id, path, { color: "accent", size: 30 });
+      valid(set);
+      expect(set).not.toEqual(doc);
+      expect(clearElementStyle(set, pageId, id, path)).toEqual(doc);
+      expect(setElementStyle(set, pageId, id, path, { color: undefined, size: undefined })).toEqual(doc);
+      expect("style" in get(clearElementStyle(set, pageId, id, path), id)).toBe(false);
+    }
+  });
+  it("stores item styles in the item and merges patches", () => {
+    const { doc, pageId, cards, hero, get } = base();
+    let d = setElementStyle(doc, pageId, cards, "items.2", { background: "#111111" });
+    d = setElementStyle(d, pageId, cards, "items.2.title", { bold: true });
+    d = setElementStyle(d, pageId, cards, "items.2.title", { size: 20 });
+    expect(itemsOf(get(d, cards))[2]!._style).toEqual({ box: { background: "#111111" }, title: { bold: true, size: 20 } });
+    d = setElementStyle(d, pageId, hero, "title", { x: 5 });
+    expect(get(d, hero).style).toEqual({ elements: { title: { x: 5 } } });
+    // Nothing to change: the same document, so no undo step.
+    expect(setElementStyle(d, pageId, cards, "items.9", { bold: true })).toBe(d);
+    expect(setElementStyle(d, pageId, hero, "title", { x: 5, y: undefined })).toBe(d);
+    expect(clearElementStyle(d, pageId, hero, "subtitle")).toBe(d);
+  });
+  it("sets a look next to the other section styles", () => {
+    const { doc, pageId, hero, get } = base();
+    const bg = setSectionBackground(doc, pageId, hero, "surface");
+    const d = setSectionLook(bg, pageId, hero, "midnight");
+    expect(get(d, hero).style).toEqual({ background: "surface", look: "midnight" });
+    expect(setSectionLook(d, pageId, hero, null)).toEqual(bg);
+    expect(setSectionLook(setSectionLook(doc, pageId, hero, "ocean"), pageId, hero, null)).toEqual(doc);
+    expect(setSectionLook(doc, pageId, hero, null)).toBe(doc);
+  });
+  it("moves an item together with its styles", () => {
+    const { doc, pageId, cards, get } = base();
+    const d = setElementStyle(doc, pageId, cards, "items.0", { look: "terminal-tui" });
+    const moved = moveItem(d, pageId, cards, "items", 0, 2);
+    expect(itemsOf(get(moved, cards)).map((i) => [i.title, i._style])).toEqual([
+      ["Build", undefined],
+      ["Support", undefined],
+      ["Design", { box: { look: "terminal-tui" } }],
+    ]);
+    expect(moveItem(moved, pageId, cards, "items", 2, 0)).toEqual(d);
+    for (const [key, from, to] of [["items", 0, 0], ["items", 0, 3], ["items", -1, 0], ["heading", 0, 1]] as const) {
+      expect(moveItem(d, pageId, cards, key, from, to)).toBe(d);
+    }
+  });
+  it("a new variant drops offsets only", () => {
+    const { doc, pageId, hero, get } = base();
+    let d = setElementStyle(doc, pageId, hero, "title", { x: 40, y: -10, size: 60 });
+    d = setElementStyle(d, pageId, hero, "image", { x: 40 });
+    const expected = { elements: { title: { size: 60 } } };
+    expect(get(setSectionVariant(d, pageId, hero, "centered"), hero).style).toEqual(expected);
+    expect(get(setPack(d, "editorial-magazine"), hero)).toMatchObject({ variant: "editorial", style: expected });
+    expect(get(setPack(d, "neo-brutalism"), hero).style).toEqual(get(d, hero).style);
+    const only = setElementStyle(doc, pageId, hero, "title", { x: 40 });
+    expect("style" in get(setSectionVariant(only, pageId, hero, "centered"), hero)).toBe(false);
   });
 });

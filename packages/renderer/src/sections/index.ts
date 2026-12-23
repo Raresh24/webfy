@@ -1,4 +1,6 @@
 import type { Section } from "@webfy/schema";
+import { elementStyles } from "../elements";
+import { sectionLook } from "../looks";
 import { sectionBackground } from "../style";
 import { RenderError, type RenderContext, type SectionDefinition } from "../types";
 import { escapeAttr } from "../escape";
@@ -57,13 +59,15 @@ function renderWith<P>(def: SectionDefinition<P>, section: Section, ctx: RenderC
     throw new RenderError("invalid_props", section.id, `Invalid ${def.label.toLowerCase()} settings: ${detail}`);
   }
   const variant = def.variants.includes(section.variant) ? section.variant : (def.variants[0] ?? "");
-  const html = def.render(parsed.data, variant, { ...ctx, sectionId: section.id });
+  const html = def.render(parsed.data, variant, { ...ctx, sectionId: section.id, elementStyles: elementStyles(section) });
   // Tag the root element so the editor preview can map clicks back to sections.
   const bg = sectionBackground(section.style);
   const bgClass = bg === "default" ? "" : ` wf-bg-${bg}`;
-  const tagged = html.replace(/^<([a-z]+)/, `<$1 data-wf-section="${escapeAttr(section.id)}"`);
+  const look = sectionLook(section.style);
+  const lookAttr = look ? ` data-wf-look="${escapeAttr(look)}"` : "";
+  const tagged = html.replace(/^<([a-z]+)/, (tag) => `${tag} data-wf-section="${escapeAttr(section.id)}"${lookAttr}`);
   // Every root comes from rootAttrs, so the class attribute is there; append the background class to it.
-  return bgClass ? tagged.replace(/^(<[a-z]+ data-wf-section="[^"]*" class="[^"]*)"/, `$1${bgClass}"`) : tagged;
+  return bgClass ? tagged.replace(/^(<[a-z]+ data-wf-section="[^"]*"[^>]*? class="[^"]*)"/, `$1${bgClass}"`) : tagged;
 }
 
 /** Validate a section's props and render it to an HTML string. */

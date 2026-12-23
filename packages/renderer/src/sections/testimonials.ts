@@ -3,7 +3,7 @@ import { TESTIMONIALS_CSS } from "../css/testimonials";
 import { escapeHtml } from "../escape";
 import { ImageSchema, imageHtml } from "../image";
 import type { SectionDefinition } from "../types";
-import { fewClass, fieldAttr, rootAttrs } from "./shared";
+import { fewClass, fieldAttr, itemAttr, rootAttrs } from "./shared";
 
 export const testimonialsProps = z.object({
   heading: z.string().optional(),
@@ -55,7 +55,7 @@ export const testimonials: SectionDefinition<TestimonialsProps> = {
           ? `<span class="wf-testimonials__role"${fieldAttr(ctx, `items.${i}.role`)}>${escapeHtml(item.role)}</span>`
           : "";
         return (
-          `<figure class="wf-testimonials__item">` +
+          `<figure class="wf-testimonials__item"${itemAttr(ctx, `items.${i}`)}>` +
           `<blockquote class="wf-testimonials__quote"${fieldAttr(ctx, `items.${i}.quote`)}>${escapeHtml(item.quote)}</blockquote>` +
           `<figcaption class="wf-testimonials__who">${avatar}<span>` +
           `<span class="wf-testimonials__name"${fieldAttr(ctx, `items.${i}.name`)}>${escapeHtml(item.name)}</span>${role}</span></figcaption></figure>`

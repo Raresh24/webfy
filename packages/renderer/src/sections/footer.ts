@@ -2,7 +2,7 @@ import { FOOTER_CSS } from "../css";
 import { z } from "zod";
 import { escapeHtml } from "../escape";
 import type { SectionDefinition } from "../types";
-import { fieldAttr, LinkSchema, linkHtml, rootAttrs } from "./shared";
+import { fieldAttr, itemAttr, LinkSchema, linkHtml, rootAttrs } from "./shared";
 
 export const footerProps = z.object({
   text: z.string(),
@@ -33,7 +33,7 @@ export const footer: SectionDefinition<FooterProps> = {
       : "";
     const links = props.links.length
       ? `<nav class="wf-footer__nav" aria-label="Footer"><ul class="wf-footer__links">${props.links
-          .map((l, i) => `<li>${linkHtml(l, ctx, "", fieldAttr(ctx, `links.${i}.label`))}</li>`)
+          .map((l, i) => `<li${itemAttr(ctx, `links.${i}`)}>${linkHtml(l, ctx, "", fieldAttr(ctx, `links.${i}.label`))}</li>`)
           .join("")}</ul></nav>`
       : "";
     return `<footer ${rootAttrs("footer", variant)}><div class="wf-container wf-footer__inner">${text}${links}</div></footer>`;
