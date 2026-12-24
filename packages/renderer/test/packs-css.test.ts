@@ -49,6 +49,8 @@ function commonChecks(css: string): void {
   }
   // Pointer variables always have a fallback: touch, keyboard and the editor preview never set them.
   expect(css).not.toMatch(/var\(--wf-(?:px|py|mx|my|tx|ty)\)/);
+  // Motion that starts by itself and goes on for more than 5 seconds needs a pause button (WCAG 2.2.2).
+  expect(css).not.toMatch(/\binfinite\b/);
   for (const parents of declarationParents(css, "backdrop-filter")) expect(parents).toMatch(/@supports[^|]*backdrop-filter/);
 }
 

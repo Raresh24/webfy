@@ -29,7 +29,7 @@ const avatar = (ring: string, at: string) =>
 /** Three typing dots, 1rem apart, centred in the box. */
 const dot = (x: string) => `radial-gradient(circle closest-side,var(--color-muted) 0 92%,transparent) ${x} 50%/.45rem .45rem no-repeat`;
 const DOTS = `${dot(".95rem")},${dot("1.65rem")},${dot("2.35rem")}`;
-const TYPING = "animation:wf-cu-type 1.3s infinite";
+const TYPING = "animation:wf-cu-type 1.3s 3";
 
 /** Selectors of a boxed or numbered list that has no pictures: it reads as one thread. */
 const THREAD = ".wf-cards--boxed .wf-cards__list:not(:has(.wf-cards__img)),.wf-cards--numbered .wf-cards__list:not(:has(.wf-cards__img))";

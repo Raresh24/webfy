@@ -114,9 +114,15 @@ h1,h2,h3{${H};overflow-wrap:anywhere}
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:${RULE}}
 .wf-hero--editorial .wf-hero__figure{border:${RULE};box-shadow:${hard(14, YELLOW)};margin-top:1rem}
 .wf-hero--editorial .wf-hero__caption{margin:0;padding:.5rem .75rem;border-top:${RULE};background:${PAPER};color:${INK};${MONO}}
-.wf-hero:not(.wf-hero--fullbleed)::after{content:"${STRIP}${STRIP}";content:"${STRIP}${STRIP}" / "";position:absolute;left:0;bottom:0;width:max-content;white-space:pre;padding-block:.35rem;background:${INK};color:var(--color-bg);${H};font-size:1.75rem;line-height:1.3;pointer-events:none;animation:wf-ad-mq 60s linear infinite}
+.wf-hero:not(.wf-hero--fullbleed)::after{content:"${STRIP}${STRIP}";content:"${STRIP}${STRIP}" / "";position:absolute;left:0;bottom:0;width:max-content;white-space:pre;padding-block:.35rem;background:${INK};color:var(--color-bg);${H};font-size:1.75rem;line-height:1.3;pointer-events:none}
 .wf-hero:not(.wf-hero--fullbleed){padding-bottom:calc(var(--space-section) + 3rem)}
-@keyframes wf-ad-mq{to{transform:translateX(-50%)}}
+/* The strip slides with the scroll, not on its own: endless motion would need a pause button. */
+@supports (animation-timeline:view()){
+@media (prefers-reduced-motion:no-preference){
+.wf-hero:not(.wf-hero--fullbleed)::after{animation:wf-ad-mq linear both;animation-timeline:view()}
+}
+}
+@keyframes wf-ad-mq{to{transform:translateX(-12%)}}
 .wf-hero:not(.wf-hero--fullbleed)+.wf-text{padding-top:var(--space-section)}
 
 /* Section titles: oversized, crooked, on a highlighter bar. */

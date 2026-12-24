@@ -8,6 +8,7 @@
 // Deviations: the demo moves single letters and scrambles card titles with its own script (the site
 // script only publishes pointer variables, so whole titles move); the word field and its presets are
 // not ported; line-height is 1.12 (not .82) for Ș Ț; the bar is sticky, not blended over the page.
+// The strips slide with the scroll, not on their own: endless motion would need a pause button.
 // Pointer variables always carry a fallback that gives the resting design.
 // Colours only through theme variables (plus black rgba). Lime and pink are fills, borders and big type.
 
@@ -25,7 +26,7 @@ const SWAY = "font-weight:calc(650 + var(--wf-tx,1) * 150);letter-spacing:calc(-
 
 const STRIP_A = "MOVE \\2726  ".repeat(16);
 const STRIP_B = "KINETIC \\2726  TYPE \\2726  ".repeat(8);
-const strip = (s: string) => `content:"${s}${s}";content:"${s}${s}" / "";display:block;width:max-content;white-space:pre;pointer-events:none;${H};font-size:clamp(1.75rem,4.5vw,3.75rem);line-height:1.5;animation:wf-kt-mq 45s linear infinite`;
+const strip = (s: string) => `content:"${s}${s}";content:"${s}${s}" / "";display:block;width:max-content;white-space:pre;pointer-events:none;${H};font-size:clamp(1.75rem,4.5vw,3.75rem);line-height:1.5`;
 
 const SECTION_HEADINGS = [
   ".wf-text__heading",
@@ -45,8 +46,8 @@ h1,h2,h3{${H};overflow-wrap:anywhere}
 :focus-visible{outline:2px solid ${LIME};outline-offset:3px}
 .wf-bg-surface{background:var(--color-surface)}
 .wf-bg-accent-soft{--color-muted:var(--color-text);--color-accent:var(--color-text);background:var(--color-accent-soft)}
-@keyframes wf-kt-mq{to{transform:translateX(-50%)}}
-@keyframes wf-kt-mq-back{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@keyframes wf-kt-mq{to{transform:translateX(-12%)}}
+@keyframes wf-kt-mq-back{from{transform:translateX(-12%)}to{transform:translateX(0)}}
 @keyframes wf-kt-in{from{font-weight:200;letter-spacing:.005em;transform:translateY(.25em)}}
 @keyframes wf-kt-weigh{from{font-weight:250;letter-spacing:0}}
 .wf-eyebrow{font-size:.875rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
@@ -177,7 +178,7 @@ ${SECTION_HEADINGS}{max-width:none;font-size:calc(var(--heading-scale) * clamp(2
 /* Call to action: the banner is a lime poster under its own strip. */
 .wf-cta .wf-cta__heading{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1rem + 5.5vw, 6.5rem));line-height:1.12}
 .wf-cta--banner{overflow-x:clip;padding-top:0;background:${LIME};color:${ON_LIME};--color-muted:var(--color-on-accent-fill);--color-accent:var(--color-on-accent-fill)}
-.wf-cta--banner::before{${strip(STRIP_B)};margin-bottom:clamp(2.5rem,6vw,4.5rem);border-bottom:1px solid ${ON_LIME};animation-name:wf-kt-mq-back}
+.wf-cta--banner::before{${strip(STRIP_B)};margin-bottom:clamp(2.5rem,6vw,4.5rem);border-bottom:1px solid ${ON_LIME}}
 .wf-cta--banner :focus-visible{outline-color:${ON_LIME}}
 .wf-cta--banner .wf-btn--primary{background:var(--color-bg);border-color:var(--color-bg);color:${INK}}
 .wf-cta--banner .wf-btn--secondary{border-color:${ON_LIME};color:${ON_LIME}}
@@ -213,11 +214,11 @@ main.wf-404 h1{max-width:16ch;${H};font-size:clamp(2.75rem,1rem + 8vw,8rem);line
 main.wf-404 a{padding:.75rem 1.6rem;border:${LINE};border-radius:999px;color:${INK};text-decoration:none;transition:${MOVE}}
 main.wf-404 a:hover{background:${LIME};border-color:${LIME};color:${ON_LIME}}
 
-@media (prefers-reduced-motion:no-preference){
 @supports (animation-timeline:view()){
 @media (prefers-reduced-motion:no-preference){
+.wf-hero:not(.wf-hero--fullbleed)::after,.wf-footer::before{animation:wf-kt-mq linear both;animation-timeline:view()}
+.wf-cta--banner::before{animation:wf-kt-mq-back linear both;animation-timeline:view()}
 ${SECTION_HEADINGS}{animation:wf-kt-weigh linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
-}
 }
 }
 @media (min-width:900px){

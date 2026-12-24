@@ -53,8 +53,8 @@ h1,h2,h3{letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere}
 .wf-navbar__toggle{border-color:${mix("var(--color-text)", 24)};border-radius:999px;padding-inline:1.125rem}
 .wf-navbar__panel{background:var(--color-bg);border-bottom-color:${mix(GLOW, 40)};box-shadow:0 30px 60px rgba(0,0,0,.6)}
 
-/* Hero: the headline catches the light. */
-.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1.1rem + 5.4vw, 6rem));line-height:1.1;letter-spacing:-.03em;background:radial-gradient(circle 24rem at ${AT},var(--color-accent) 0,var(--color-text) 40%,color-mix(in srgb,var(--color-text) 62%,var(--color-bg)) 100%) fixed color-mix(in srgb,var(--color-text) 62%,var(--color-bg));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:color-mix(in srgb,var(--color-text) 62%,var(--color-bg))}
+/* Hero: the headline catches the light. The clip follows the box, so it is padded for Î above and ț, p below. */
+.wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1.1rem + 5.4vw, 6rem));line-height:1.1;letter-spacing:-.03em;padding-block:.14em;background:radial-gradient(circle 24rem at ${AT},var(--color-accent) 0,var(--color-text) 40%,color-mix(in srgb,var(--color-text) 62%,var(--color-bg)) 100%) fixed color-mix(in srgb,var(--color-text) 62%,var(--color-bg));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:color-mix(in srgb,var(--color-text) 62%,var(--color-bg))}
 .wf-hero__subtitle{color:var(--color-muted)}
 .wf-hero--centered{padding-block:calc(var(--space-section) * 1.15)}
 .wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.375rem, 1.1rem + 4vw, 4.5rem))}
