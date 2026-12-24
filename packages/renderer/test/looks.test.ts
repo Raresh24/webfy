@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fontBytes } from "@webfy/fonts/data";
 import { createStarterSite, type Section, type SiteDocument } from "@webfy/schema";
 import { FONT_OPTIONS, LOOKS, PALETTES, SECTION_TYPES, STYLE_PACKS, STYLE_PACK_IDS, lookCss, renderSite, renderSiteCss, scopeCss, sectionLook, siteFontFaces, fontFacesFor } from "../src/index";
+import { BOXED_GRID, BOXED_NUMBERED, BOXED_TESTIMONIALS, CORNER_NUMBERED, FLAT_TESTIMONIALS, PADDED_GRID, STACKED_NUMBERED } from "../src/looks";
 
 const W = ":where(.s)";
 const site = (looks: (string | null)[], theme: Partial<SiteDocument["theme"]> = {}, elements?: Record<string, unknown>): SiteDocument => {
@@ -140,6 +141,17 @@ describe("siteFontFaces", () => {
     const css = files.find((f) => f.path.endsWith(".css"))!.body as string;
     expect(css.match(/@font-face\{/g)).toHaveLength(siteFontFaces(doc).length);
     for (const p of fonts) expect(css.split(`url("/${p}")`)).toHaveLength(2);
+  });
+});
+
+describe("item padding lists", () => {
+  it.each([
+    ["grid cards", [BOXED_GRID, PADDED_GRID]],
+    ["numbered cards", [BOXED_NUMBERED, STACKED_NUMBERED, CORNER_NUMBERED]],
+    ["testimonials", [BOXED_TESTIMONIALS, FLAT_TESTIMONIALS]],
+  ])("has every pack on exactly one side for %s: classify a new pack in looks.ts", (_name, lists) => {
+    for (const id of STYLE_PACK_IDS) expect(lists.filter((l) => l.has(id)), id).toHaveLength(1);
+    for (const list of lists) for (const id of list) expect(STYLE_PACK_IDS).toContain(id);
   });
 });
 

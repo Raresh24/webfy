@@ -1,4 +1,4 @@
-import type { Section, SiteDocument } from "@webfy/schema";
+import type { Section, SiteDocument, Theme } from "@webfy/schema";
 import { fontOption } from "./font-options";
 import { ITEM_PADDING, isLook, itemPadding, lookTheme, sectionLook } from "./looks";
 import { contrast } from "./packs/color";
@@ -36,6 +36,16 @@ const KEY = "[A-Za-z][A-Za-z0-9]{0,39}";
 const NAME_PATH = new RegExp(`^${KEY}(?:\\.${KEY})?$`);
 const ITEM_PATH = new RegExp(`^${KEY}\\.\\d+$`);
 const ALIGNS = ["left", "center", "right"] as const;
+
+/** The list, links and images fields of each section type: the only props whose items can carry styles. */
+export const LIST_KEYS: Readonly<Record<string, readonly string[]>> = {
+  cards: ["items"],
+  testimonials: ["items"],
+  gallery: ["images"],
+  footer: ["links"],
+};
+/** The longest of those lists (the gallery). */
+const MAX_ITEMS = 24;
 
 /** Whether a section id can be written into a selector as it is. */
 export const isSafeId = (id: string | undefined): id is string => id !== undefined && SAFE_ID.test(id);
@@ -94,9 +104,10 @@ export function elementStyles(section: Section): Map<string, ElementStyle> {
   if (isObj(elements)) {
     for (const [path, raw] of Object.entries(elements)) if (NAME_PATH.test(path)) add(path, raw, false);
   }
-  for (const [key, list] of Object.entries(section.props)) {
-    if (!Array.isArray(list) || !NAME_PATH.test(key)) continue;
-    list.forEach((item: unknown, i) => {
+  for (const key of Object.hasOwn(LIST_KEYS, section.type) ? LIST_KEYS[section.type]! : []) {
+    const list: unknown = section.props[key];
+    if (!Array.isArray(list)) continue;
+    list.slice(0, MAX_ITEMS).forEach((item: unknown, i) => {
       const styles = isObj(item) ? item._style : undefined;
       if (!isObj(styles)) return;
       // The box first, so that the item's texts come after it in the stylesheet and win.
@@ -114,7 +125,24 @@ export function elementStyleAt(section: Section, path: string): ElementStyle {
 }
 
 const num = (n: number): string => String(Math.round(n * 10_000) / 10_000);
-const colorCss = (c: string): string => (c.startsWith("#") ? c : `var(--color-${c})`);
+
+const ANY_HEX = /^#(?:[0-9A-Fa-f]{3}){1,2}$/;
+
+/**
+ * A theme colour as the value it has in this theme: packs redefine the variables inside their cards and bands,
+ * which would leave a text unreadable on the background picked for it. `var()` only for what is not a hex.
+ */
+function colorCss(c: string, theme: Theme): string {
+  if (c.startsWith("#")) return c;
+  const value = String(themeVars(theme).vars.find(([name]) => name === `--color-${c}`)?.[1]);
+  return ANY_HEX.test(value) ? value : `var(--color-${c})`;
+}
+
+/** The text colour for a background: the soft one of two, or pure black where a mid tone needs it. */
+function inkOn(hex: string): string {
+  const soft = contrast("#17181A", hex) >= contrast("#FFFFFF", hex) ? "#17181A" : "#FFFFFF";
+  return contrast(soft, hex) >= 4.5 ? soft : "#000000";
+}
 
 /** An offset drawn for a 1280px page, shrinking with narrower ones. */
 function offsetCss(n: number): string {
@@ -140,15 +168,11 @@ function rules(doc: SiteDocument, section: Section, path: string, style: Element
   const { background, font, size, bold, italic, align, x = 0, y = 0 } = style;
 
   const theme = lookTheme(doc.theme, style.look ?? boxLook ?? sectionLook(section.style));
-  let color = style.color ? colorCss(style.color) : null;
+  let color = style.color ? colorCss(style.color, theme) : null;
   if (background) {
-    if (!color) {
-      const hex = background.startsWith("#")
-        ? background
-        : String(themeVars(theme).vars.find(([name]) => name === `--color-${background}`)?.[1]);
-      color = contrast("#17181A", hex) >= contrast("#FFFFFF", hex) ? "#17181A" : "#FFFFFF";
-    }
-    decls.push(`background:${colorCss(background)}`);
+    const fill = colorCss(background, theme);
+    if (!color && fill.startsWith("#")) color = inkOn(fill);
+    decls.push(`background:${fill}`);
   }
   // Some packs paint letters with a clipped gradient: the fill has to follow the colour again.
   if (color) decls.push(`color:${color}`, "-webkit-text-fill-color:currentColor");

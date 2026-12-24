@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fontBytes } from "@webfy/fonts/data";
 import { createStarterSite, type Section, type SiteDocument } from "@webfy/schema";
-import { SECTION_TYPES, elementCss, elementStyleAt, elementStyles, readElementStyle, renderPreviewParts, renderSite } from "../src/index";
+import { COLOR_TOKENS, SECTION_TYPES, STYLE_PACK_IDS, elementCss, elementStyleAt, elementStyles, readElementStyle, renderPreviewParts, renderSite } from "../src/index";
+import { LIST_KEYS } from "../src/elements";
+import { contrast } from "../src/packs/color";
+import { themeVars } from "../src/theme";
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: "hero1",
@@ -61,6 +64,19 @@ describe("elementStyles", () => {
     expect(elementStyles(section({ style: { elements: [1] } })).size).toBe(0);
     expect(elementStyles(section({ props: { items: "x", images: [null, 3, { _style: 4 }] } })).size).toBe(0);
   });
+  it("reads the list fields of the section type only, up to 24 items each", () => {
+    const many = Array.from({ length: 30 }, () => ({ _style: { box: { bold: true } } }));
+    const s = section({ type: "gallery", props: { images: many, items: many, junk: many } });
+    expect([...elementStyles(s).keys()]).toEqual(Array.from({ length: 24 }, (_, i) => `images.${i}`));
+    expect(elementStyles(section({ props: { items: many } })).size).toBe(0);
+    for (const type of ["toString", "nope"]) expect(elementStyles(section({ type, props: { items: many } })).size).toBe(0);
+  });
+  it("knows every list field that can hold item styles", () => {
+    for (const [type, def] of Object.entries(SECTION_TYPES)) {
+      const keys = def.fields.filter((f) => f.kind === "list" || f.kind === "links" || f.kind === "images").map((f) => f.key);
+      expect(LIST_KEYS[type] ?? [], type).toEqual(keys);
+    }
+  });
   it("only keeps offsets of a picture", () => {
     expect(elementStyleAt(styled({ image: { x: 5, look: "ocean", color: "text" } }), "image")).toEqual({ x: 5 });
   });
@@ -86,7 +102,7 @@ describe("elementCss", () => {
   it("picks the readable text colour on a background", () => {
     expect(css({ title: { background: "#111111" } })).toContain("color:#FFFFFF!important");
     expect(css({ title: { background: "#FFE600" } })).toContain("color:#17181A!important");
-    expect(css({ title: { background: "#111111", color: "accent" } })).toContain("color:var(--color-accent)!important");
+    expect(css({ title: { background: "#111111", color: "accent" } })).toContain("color:#3442C9!important");
     // `text` is dark in the neutral theme and light in midnight, whoever sets it: theme, section or element.
     const bg = { background: "text" };
     expect(css({ title: bg })).toContain("color:#FFFFFF!important");
@@ -94,6 +110,26 @@ describe("elementCss", () => {
     expect(css({ title: { ...bg, look: "midnight" } })).toContain("color:#17181A!important");
     expect(css({}, { style: { look: "midnight", elements: { title: bg } } })).toContain("color:#17181A!important");
     expect(elementCss(site([cards([{ box: { look: "midnight" }, title: bg }])]))).toContain("color:#17181A!important");
+  });
+  it("writes theme colours as values, so that a pack redefining a variable changes nothing", () => {
+    const out = elementCss(site([cards([{ title: { background: "muted" } }])], { pack: "neo-brutalism" }));
+    const banner = section({ id: "cta1", type: "cta", variant: "banner", style: { elements: { heading: { background: "muted" } } }, props: structuredClone(SECTION_TYPES.cta.defaultProps) as Record<string, unknown> });
+    for (const rule of [out, elementCss(site([banner], { pack: "neo-brutalism" }))]) {
+      const [, bg, ink] = /\{background:(#[0-9A-Fa-f]{6})!important;color:(#[0-9A-Fa-f]{6})!important/.exec(rule)!;
+      expect(contrast(bg!, ink!)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("is readable on every theme colour of every pack", () => {
+    for (const pack of STYLE_PACK_IDS) {
+      const theme = site([], { pack }).theme;
+      for (const token of COLOR_TOKENS) {
+        const hex = String(themeVars(theme).vars.find(([name]) => name === `--color-${token}`)![1]);
+        const out = css({ title: { background: token } }, {}, { pack });
+        const [, bg, ink] = /\{background:([^;!]+)!important;color:([^;!]+)!important/.exec(out)!;
+        expect(bg, `${pack} ${token}`).toBe(hex);
+        expect(contrast(hex, ink!), `${pack} ${token}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
   it("pads texts and items with a background, not buttons", () => {
     expect(css({ title: { background: "surface" } })).toContain("padding:.5em .75em!important;border-radius:var(--radius-control)!important");
