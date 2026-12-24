@@ -274,6 +274,7 @@
 }
 
 .canvas-hint {
+  align-self: flex-end; /* clear of the "+" on the centre line */
   display: flex;
   align-items: flex-end;
   gap: var(--space-8);

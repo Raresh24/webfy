@@ -259,7 +259,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Real Safari on macOS is not tested.** `e2e:webkit` runs WebKitGTK: the same engine, another platform layer (trackpad, native colour picker, clipboard). Check these once against production, together with uploads.
 - **Typing with an input method (IME) is not tested** in the in-place writer, for example Japanese or dead keys that compose.
 - **A literal `*` or `[ ]` typed as text acts as formatting.** The paragraph format has no escape, so `2*3*4` turns partly italic and `[a](b)` becomes a link (stars with spaces around them and brackets alone are safe).
-- **Each look ships its pack's whole stylesheet**, about 50 KB before compression, even for one card. Several looks on one site add up.
+- **Each look ships its pack's whole stylesheet**, about 50 KB before compression, even for one card. Several looks on one site add up, fonts included: a test site with a different look on nearly every section published 118 files, 4 MB.
 - **Art Deco Luxe drops a background and a margin.** `packages/renderer/src/packs/css/art-deco-luxe.ts:34` (`RL()`) ends without a `;`, and line 149 puts `margin-bottom:0` right after it, so both the ornament's lines and that margin are lost under section headings. The fix changes published bytes, so it needs a **Republish all sites** run.
 - **Liquid Glass as a look has no background orbs.** They belong to the page body, so a single section or card in that look shows the glass without them.
 - **A moved text leaves its place empty** and can cover its neighbours. By design; phones and tablets get the natural order.
