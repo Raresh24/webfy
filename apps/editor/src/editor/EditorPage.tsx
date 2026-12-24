@@ -7,7 +7,8 @@ import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
 import ErrorBoundary from "../components/ErrorBoundary";
 import Wordmark from "../components/Wordmark";
-import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
+import ElementToolbar from "./canvas/ElementToolbar";
+import PreviewFrame, { type CanvasApi, type Device, type Measured, type WritingState } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
 import { MediaProvider } from "./media/useMedia";
 import PagesPanel from "./panels/PagesPanel";
@@ -109,8 +110,15 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
     [select, selection.pageId],
   );
   const page = doc.pages.find((p) => p.id === selection.pageId);
-  const [selectedElement, selectElement] = useSelectedElement(page?.sections.find((s) => s.id === selection.sectionId));
-  const [, setMeasuredSize] = useState<number | null>(null); // font size of the selected text, for the style controls
+  const section = page?.sections.find((s) => s.id === selection.sectionId);
+  const [selectedElement, selectElement] = useSelectedElement(section);
+  const [measured, setMeasured] = useState<Measured | null>(null);
+  // Sizes are stored for a desktop page; a smaller preview shows smaller letters.
+  const measuredSize = device === "desktop" ? (measured?.size ?? null) : null;
+  const [writing, setWriting] = useState<WritingState | null>(null);
+  const canvas = useRef<CanvasApi | null>(null);
+  const [focusColour, setFocusColour] = useState(false); // the toolbar asked for the text colour
+  const onColourFocused = useCallback(() => setFocusColour(false), []);
   const [notice, setNotice] = useState<{ text: string } | null>(null); // a new object restarts the timer
   const showNotice = useCallback((text: string) => setNotice({ text }), []);
   useEffect(() => {
@@ -283,7 +291,26 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               onDeleteSection={onDeleteSection}
               onNotice={showNotice}
               onAddSection={openAddSection}
-              onMeasure={setMeasuredSize}
+              onMeasure={setMeasured}
+              onWriting={setWriting}
+              canvas={canvas}
+              elementControls={
+                section &&
+                selectedElement !== null && (
+                  <ElementToolbar
+                    doc={doc}
+                    section={section}
+                    pageId={selection.pageId}
+                    path={selectedElement}
+                    measuredSize={measuredSize}
+                    shown={measured}
+                    writing={writing}
+                    canvas={canvas}
+                    apply={apply}
+                    onColour={() => setFocusColour(true)}
+                  />
+                )
+              }
             />
           </ErrorBoundary>
           <p className="canvas__notice" role="status">
@@ -292,7 +319,17 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         </main>
         <aside className="editor__panel editor__panel--right" aria-label="Inspector">
           <ErrorBoundary resetKey={resetKey}>
-            <Inspector doc={doc} selection={selection} apply={apply} />
+            <Inspector
+              doc={doc}
+              selection={selection}
+              apply={apply}
+              selectedElement={selectedElement}
+              measuredSize={measuredSize}
+              shown={measured}
+              onSelectElement={selectElement}
+              focusColour={focusColour}
+              onColourFocused={onColourFocused}
+            />
           </ErrorBoundary>
         </aside>
       </div>

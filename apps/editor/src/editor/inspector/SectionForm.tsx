@@ -6,12 +6,15 @@ import {
   SECTION_TYPES,
   isSectionType,
   sectionBackground,
+  sectionLook,
+  elementColors,
+  tokenColors,
   type FieldDef,
   type Palette,
   type SectionBackground,
 } from "@webfy/renderer";
 import type { Section, SiteDocument } from "@webfy/schema";
-import { replaceSectionProps, setSectionBackground, setSectionVariant, updateSectionProp } from "../ops";
+import { replaceSectionProps, setSectionBackground, setSectionLook, setSectionVariant, updateSectionProp } from "../ops";
 import type { Editor } from "../useEditor";
 import { SectionIcon, variantName } from "../panels/sectionMeta";
 import ImageField from "./fields/ImageField";
@@ -24,6 +27,7 @@ import RichTextField from "./fields/RichTextField";
 import TextareaField from "./fields/TextareaField";
 import TextField from "./fields/TextField";
 import type { SetProp } from "./fields/types";
+import LookField from "./LookField";
 
 type Props = { doc: SiteDocument; section: Section; pageId: string; apply: Editor["apply"] };
 
@@ -100,7 +104,8 @@ export default function SectionForm({ doc, section, pageId, apply }: Props) {
   const variant = def.variants.includes(section.variant) ? section.variant : (def.variants[0] ?? "");
   const bg = sectionBackground(section.style);
   const palette = paletteOf(doc);
-  const swatch: Record<SectionBackground, string> = { default: palette.bg, surface: palette.surface, "accent-soft": palette.accentSoft };
+  const { tokens } = elementColors(doc, section, ""); // in the section's own look
+  const swatch: Record<SectionBackground, string> = { default: tokens.bg, surface: tokens.surface, "accent-soft": tokens["accent-soft"] };
 
   const set: SetProp = (path, value, typing) => {
     if (same(getPath(section.props, path), value)) return;
@@ -161,6 +166,12 @@ export default function SectionForm({ doc, section, pageId, apply }: Props) {
             </div>
           </div>
         )}
+        <LookField
+          label="Section look"
+          value={sectionLook(section.style)}
+          onChange={(look) => apply((d) => setSectionLook(d, pageId, section.id, look))}
+          page={tokenColors(doc.theme)}
+        />
         <div className="insp-field">
           <span id={bgId} className="insp-label">
             Background
@@ -177,8 +188,8 @@ export default function SectionForm({ doc, section, pageId, apply }: Props) {
                 onClick={() => b !== bg && apply((d) => setSectionBackground(d, pageId, section.id, b))}
               >
                 <span className="insp-swatch__chip" style={{ background: swatch[b], borderColor: palette.border }}>
-                  <span className="insp-swatch__line" style={{ background: palette.text }} />
-                  <span className="insp-swatch__line insp-swatch__line--short" style={{ background: palette.muted }} />
+                  <span className="insp-swatch__line" style={{ background: tokens.text }} />
+                  <span className="insp-swatch__line insp-swatch__line--short" style={{ background: tokens.muted }} />
                 </span>
                 <span className="insp-swatch__name" aria-hidden="true">
                   {BACKGROUND_LABELS[b]}

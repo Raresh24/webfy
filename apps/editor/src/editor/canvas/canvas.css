@@ -105,12 +105,18 @@
     color var(--duration) var(--ease);
 }
 
-.overlay__btn:hover:not(:disabled) {
+.overlay__btn:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
 
-.overlay__btn:disabled {
+.overlay__btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.overlay__btn:disabled,
+.overlay__btn[aria-disabled="true"] {
   color: var(--grey-400);
   cursor: default;
 }
@@ -154,9 +160,53 @@
   background: var(--accent-hover);
 }
 
-/* Covers the selected element; its own controls turn pointer events back on. */
+/* The quick controls of the selected element. SelectionOverlay places them next to it, and shows them. */
 .overlay__controls {
   position: absolute;
+  z-index: 2;
+  width: max-content;
+  visibility: hidden;
+}
+
+.overlay__controls[data-tip="top"] [data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.eltools__line {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+.eltools__size {
+  min-width: 24px;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.overlay__btn.eltools__named {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.eltools__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3px var(--grey-500);
 }
 
 /* While the section handle is dragged in this page (the frame sets its own cursor). */

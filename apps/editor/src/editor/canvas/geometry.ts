@@ -106,6 +106,48 @@ export function dropLine(rects: Rect[], from: number, to: number): Rect | null {
   return { left: (edge + next) / 2, top: target.top, width: 0, height: target.height };
 }
 
+/** Distance of the element's controls from it, and from the edges of the view, in px. */
+const GAP = 8;
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/**
+ * Where controls of the given size go next to an element: above it, else below, else beside it. They never cover
+ * the element and stay inside the view; null when that is not possible. `avoid`: what they move along to keep
+ * clear of, where there is room.
+ */
+export function placeBeside(
+  el: Rect,
+  size: { width: number; height: number },
+  view: Rect,
+  avoid: Rect[],
+): { left: number; top: number; side: "above" | "below" | "left" | "right" } | null {
+  const { width, height } = size;
+  const right = view.left + view.width - width;
+  const bottom = view.top + view.height - height;
+  if (right < view.left || bottom < view.top) return null;
+  const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+  const x = clamp(el.left, view.left, right);
+  const y = clamp(el.top, view.top, bottom);
+  const spots = [
+    { side: "above" as const, left: x, top: el.top - height - GAP },
+    { side: "below" as const, left: x, top: el.top + el.height + GAP },
+    { side: "right" as const, left: el.left + el.width + GAP, top: y },
+    { side: "left" as const, left: el.left - width - GAP, top: y },
+  ].filter((s) => s.left >= view.left && s.left <= right && s.top >= view.top && s.top <= bottom);
+  const clear = (s: { left: number; top: number }) => !avoid.some((a) => overlaps({ ...s, width, height }, a));
+  for (const spot of spots) {
+    if (clear(spot)) return spot;
+    if (spot.side === "left" || spot.side === "right") continue;
+    for (const a of avoid) {
+      const moved = { ...spot, left: a.left + a.width + GAP };
+      if (moved.left <= right && clear(moved)) return moved;
+    }
+  }
+  return spots[0] ?? null;
+}
+
 /** Height of the section bar and its distance from the section's edge, in screen px. */
 export const BAR_HEIGHT = 32;
 const BAR_GAP = 8;

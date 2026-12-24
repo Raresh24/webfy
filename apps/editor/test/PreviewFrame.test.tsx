@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fontFacesFor } from "@webfy/renderer";
 import { createEmptySite, createStarterSite, type SiteDocument } from "@webfy/schema";
-import PreviewFrame from "../src/editor/canvas/PreviewFrame";
+import PreviewFrame, { type CanvasApi } from "../src/editor/canvas/PreviewFrame";
 import { addSection, moveSection, removeSection, setElementStyle, updateSectionProp } from "../src/editor/ops";
 import { mediaBase } from "../src/lib/api";
 import { previewFontUrl } from "../src/lib/fonts";
@@ -623,9 +623,48 @@ describe("PreviewFrame", () => {
       expect(calls.onMoveSection.mock.calls[0]![1]).toBeGreaterThan(1);
     });
 
-    it("puts element controls over the selected element", () => {
-      mount({ selectedSectionId: heroId, selectedElement: "title", elementControls: <button>Bold</button> });
-      expect(screen.getByText("Bold").parentElement).toHaveClass("overlay__controls");
+    it("shows the element controls for a selected element, not during a drag", () => {
+      const { get } = mount({ selectedSectionId: heroId, selectedElement: "title", elementControls: <button>Bold</button> });
+      const box = screen.getByText("Bold").parentElement!;
+      expect(box).toHaveClass("overlay__controls");
+      box.closest(".canvas")!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 800 }) as DOMRect;
+      fireEvent.scroll(get(heroId, "title").ownerDocument); // draws
+      expect(box.style.visibility).toBe("visible");
+      press(get(heroId, "title"), 110, 210);
+      moveTo(get(heroId, "title"), 200, 250);
+      expect(box.style.visibility).toBe("hidden");
+      release(get(heroId, "title"), 200, 250);
+      expect(box.style.visibility).toBe("visible");
+    });
+
+    it("writes and formats from outside the frame, and tells what is being written", () => {
+      const { doc: withText, sectionId: textId } = addSection(site, home.id, "text", 2);
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const onWriting = vi.fn();
+      const { d, get } = mount({ doc: withText, selectedSectionId: textId, selectedElement: "body", canvas, onWriting });
+      const exec = vi.fn();
+      Object.assign(d, { execCommand: exec, queryCommandState: (c: string) => c === "bold" });
+      canvas.current!.format("bold");
+      expect(exec).not.toHaveBeenCalled(); // nothing is being written
+      canvas.current!.write();
+      expect(get(textId, "body")).toHaveAttribute("contenteditable", "true");
+      expect(onWriting).toHaveBeenLastCalledWith({ rich: true, bold: true, italic: false });
+      canvas.current!.format("italic");
+      expect(exec).toHaveBeenLastCalledWith("italic");
+      fireEvent.blur(get(textId, "body"));
+      expect(onWriting).toHaveBeenLastCalledWith(null);
+    });
+
+    it("shows a style given to the text being written, without ending it", () => {
+      const { get, rerender } = mount();
+      fireEvent.doubleClick(get(heroId, "title"));
+      const title = get(heroId, "title");
+      rerender({ doc: setElementStyle(withCards, home.id, heroId, "title", { italic: true }) });
+      expect(get(heroId, "title")).toBe(title);
+      expect(title).toHaveAttribute("contenteditable");
+      expect(title).toHaveAttribute("data-wf-el", `${heroId}:title`);
+      rerender({ doc: withCards });
+      expect(title).not.toHaveAttribute("data-wf-el");
     });
   });
 });

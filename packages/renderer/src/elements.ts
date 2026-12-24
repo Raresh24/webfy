@@ -138,6 +138,37 @@ function colorCss(c: string, theme: Theme): string {
   return ANY_HEX.test(value) ? value : `var(--color-${c})`;
 }
 
+/** The theme colours as they are written for an element of this theme: hexes. */
+export function tokenColors(theme: Theme): Record<ColorToken, string> {
+  return Object.fromEntries(COLOR_TOKENS.map((t) => [t, colorCss(t, theme)])) as Record<ColorToken, string>;
+}
+
+/** The theme an element takes its colours from: its own look, that of the item it is in, of its section, the page. */
+function themeAt(doc: SiteDocument, section: Section, style: ElementStyle | undefined, box: ElementStyle | undefined): Theme {
+  return lookTheme(doc.theme, style?.look ?? box?.look ?? sectionLook(section.style));
+}
+
+/** `items.2` for `items.2.title`: the item a text is in; null for anything else. */
+const boxPath = (path: string): string | null => (/^[^.]+\.\d+(?=\.)/.exec(path) ?? [null])[0];
+
+/**
+ * The colours of an element as `elementCss` writes them: the theme colours on offer, and the text colour and
+ * background someone picked (null when not picked). A text in an item is on the item's background, in its colour.
+ */
+export function elementColors(
+  doc: SiteDocument,
+  section: Section,
+  path: string,
+): { tokens: Record<ColorToken, string>; color: string | null; background: string | null } {
+  const styles = elementStyles(section);
+  const style = styles.get(path);
+  const box = styles.get(boxPath(path) ?? "");
+  const theme = themeAt(doc, section, style, box);
+  const color = style?.color ?? (style?.background ? undefined : box?.color);
+  const background = style?.background ?? box?.background;
+  return { tokens: tokenColors(theme), color: color ? colorCss(color, theme) : null, background: background ? colorCss(background, theme) : null };
+}
+
 /** The text colour for a background: the soft one of two, or pure black where a mid tone needs it. */
 function inkOn(hex: string): string {
   const soft = contrast("#17181A", hex) >= contrast("#FFFFFF", hex) ? "#17181A" : "#FFFFFF";
@@ -157,7 +188,7 @@ function sizeCss(size: number): string {
 /** The child texts of an item or of paragraph text; they have colours of their own that a new one must reach. */
 const INNER = ":where(h3,p,blockquote,figcaption,span,strong,em,a)";
 
-function rules(doc: SiteDocument, section: Section, path: string, style: ElementStyle, boxLook?: string): string {
+function rules(doc: SiteDocument, section: Section, path: string, style: ElementStyle, box?: ElementStyle): string {
   const kind = elementKind(path);
   const selector = `[data-wf-el="${section.id}:${path}"]`;
   const out: string[] = [];
@@ -167,7 +198,7 @@ function rules(doc: SiteDocument, section: Section, path: string, style: Element
   const decls: string[] = [];
   const { background, font, size, bold, italic, align, x = 0, y = 0 } = style;
 
-  const theme = lookTheme(doc.theme, style.look ?? boxLook ?? sectionLook(section.style));
+  const theme = themeAt(doc, section, style, box);
   let color = style.color ? colorCss(style.color, theme) : null;
   if (background) {
     const fill = colorCss(background, theme);
@@ -215,8 +246,7 @@ export function elementCss(doc: SiteDocument): string {
       if (!isSafeId(section.id)) continue;
       const styles = elementStyles(section);
       for (const [path, style] of styles) {
-        const box = path.split(".").slice(0, 2).join(".");
-        out.push(rules(doc, section, path, style, box === path ? undefined : styles.get(box)?.look));
+        out.push(rules(doc, section, path, style, styles.get(boxPath(path) ?? "")));
       }
     }
   }

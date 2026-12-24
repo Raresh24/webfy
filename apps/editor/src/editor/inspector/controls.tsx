@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 /** A labelled on/off switch (`role="switch"`). */
 export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
@@ -68,6 +69,56 @@ export function LabelRow({ htmlFor, label, aside }: { htmlFor: string; label: st
         {label}
       </label>
       {aside}
+    </div>
+  );
+}
+
+/** Takes one setting back to what the page gives; stands beside the setting's label. */
+export function SameAsPage({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="insp-same" aria-label={`${label}: Same as page`} onClick={onClick}>
+      Same as page
+    </button>
+  );
+}
+
+/** A setting with many choices: a button with the current one, which opens the choices below it. */
+export function Picker({ label, value, preview, aside, children }: { label: string; value: string; preview?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  return (
+    <div
+      className="insp-field"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }}
+    >
+      <div className="insp-label-row">
+        <span className="insp-label">{label}</span>
+        {aside}
+      </div>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="insp-picker"
+        aria-label={`${label}: ${value}`}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        {preview}
+        <span className="insp-picker__value">{value}</span>
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id={id} className="insp-picker__panel">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

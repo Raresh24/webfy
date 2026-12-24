@@ -5,8 +5,10 @@ import { elementStyleAt, renderPreviewHtml, renderPreviewParts, type PreviewOpti
 import type { SiteDocument } from "@webfy/schema";
 import { mediaBase } from "../../lib/api";
 import { previewFontUrl } from "../../lib/fonts";
+import type { Shown } from "../inspector/elementStyling";
 import { clampDelta, toDesignPx } from "./geometry";
 import {
+  ELEMENT_SELECTOR,
   asElement,
   elementAt,
   elementPath,
@@ -26,6 +28,20 @@ export type Device = "desktop" | "tablet" | "phone";
 
 export const DEVICE_WIDTHS: Record<Device, number> = { desktop: 1280, tablet: 768, phone: 375 };
 const DEVICE_LABELS: Record<Device, string> = { desktop: "Desktop", tablet: "Tablet", phone: "Phone" };
+
+/** How the selected element shows in the page. `size` (px in the frame) only for a text or button. */
+export type Measured = Shown & { size: number | null };
+
+/** The text being written; `rich`: paragraph text, where the caret or selection is `bold` or `italic`. */
+export type WritingState = { rich: boolean; bold: boolean; italic: boolean };
+
+/** What controls outside the frame can do in it. */
+export type CanvasApi = {
+  /** Start writing in the selected element. */
+  write: () => void;
+  /** Make the selected words of the paragraph text being written bold or italic, or plain again. */
+  format: (mark: "bold" | "italic") => void;
+};
 
 type Props = {
   siteId: string;
@@ -47,9 +63,13 @@ type Props = {
   onNotice: (message: string) => void;
   /** Open the section picker: for an empty page, or for a new section after the given one. */
   onAddSection?: (afterSectionId?: string) => void;
-  /** Computed font size of the selected text in the preview; null when no text is selected. */
-  onMeasure?: (sizePx: number | null) => void;
-  /** Shown in a box that covers the selected element (see SelectionOverlay). */
+  /** How the selected element shows; null when none is selected. */
+  onMeasure?: (measured: Measured | null) => void;
+  /** The text being written; null when writing ends. */
+  onWriting?: (writing: WritingState | null) => void;
+  /** Filled with what controls outside the frame can do in it. */
+  canvas?: { current: CanvasApi | null };
+  /** Shown next to the selected element (see SelectionOverlay). */
   elementControls?: ReactNode;
 };
 
@@ -75,6 +95,20 @@ function keepPictures(old: Element, fresh: Element) {
     for (const { name } of Array.from(kept.attributes)) if (!img.hasAttribute(name)) kept.removeAttribute(name);
     for (const { name, value } of Array.from(img.attributes)) if (kept.getAttribute(name) !== value) kept.setAttribute(name, value);
     img.replaceWith(kept);
+  });
+}
+
+/** Give a section that is being written in the style hooks of its new markup, and leave everything else. */
+function updateHooks(live: Element, fresh: Element) {
+  const all = Array.from(live.querySelectorAll<HTMLElement>(ELEMENT_SELECTOR));
+  fresh.querySelectorAll<HTMLElement>(ELEMENT_SELECTOR).forEach((next) => {
+    for (const el of all.filter((e) => elementPath(e) === elementPath(next))) {
+      for (const name of ["data-wf-el", "data-wf-el-look"]) {
+        const value = next.getAttribute(name);
+        if (value === null) el.removeAttribute(name);
+        else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+      }
+    }
   });
 }
 
@@ -119,6 +153,17 @@ export default function PreviewFrame(props: Props) {
     }),
   );
   const isWriting = useCallback(() => writer.current() !== null, [writer]);
+  const writeRef = useRef<(el: HTMLElement | null) => boolean>(() => false); // from the loaded document
+  const reported = useRef("null");
+  const reportWriting = useCallback(() => {
+    const now = writer.current();
+    const on = (mark: string) => now !== null && now.rich && now.el.ownerDocument.queryCommandState?.(mark) === true;
+    const state = now && { rich: now.rich, bold: on("bold"), italic: on("italic") };
+    const key = JSON.stringify(state);
+    if (key === reported.current) return;
+    reported.current = key;
+    latest.current.onWriting?.(state);
+  }, [writer]);
 
   /** Select from the canvas: nothing scrolls. */
   const selectHere = useCallback((sectionId: string | null, path: string | null) => {
@@ -232,7 +277,10 @@ export default function PreviewFrame(props: Props) {
     let cursor: Element | null = main.firstElementChild;
     for (const { id, html } of parts.sections) {
       let el = existing.get(id) ?? null;
-      if (el && id !== editingId && rendered.html.get(id) !== html) {
+      if (el && id === editingId) {
+        const fresh = build(html);
+        if (fresh) updateHooks(el, fresh);
+      } else if (el && rendered.html.get(id) !== html) {
         const fresh = build(html);
         if (fresh) {
           el.replaceWith(fresh);
@@ -374,6 +422,8 @@ export default function PreviewFrame(props: Props) {
       return true;
     };
 
+    writeRef.current = (el) => write(el, null);
+
     d.addEventListener("pointerdown", (e) => {
       if (writer.has(e.target)) return; // the browser places the caret
       endEditing({ deferPatch: true });
@@ -512,6 +562,29 @@ export default function PreviewFrame(props: Props) {
     el?.scrollIntoView({ block: "nearest" });
   }, [applyScale, drag, endEditing, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
 
+  const { canvas } = props;
+  useEffect(() => {
+    if (!canvas) return;
+    canvas.current = {
+      write() {
+        const { selectedSectionId: id, selectedElement: path } = latest.current;
+        const d = frameDoc();
+        const section = d && findSection(d, id);
+        if (!section || path === null) return;
+        d.defaultView?.focus();
+        writeRef.current(findElement(section, path));
+      },
+      format(mark) {
+        if (!writer.current()?.rich) return;
+        frameDoc()?.execCommand(mark);
+        redrawRef.current();
+      },
+    };
+    return () => {
+      canvas.current = null;
+    };
+  }, [canvas, frameDoc, writer]);
+
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -572,6 +645,7 @@ export default function PreviewFrame(props: Props) {
               onDeleteSection={(id) => props.onDeleteSection?.(id)}
               onAddAfter={(id) => onAddSection?.(id)}
               onMeasure={props.onMeasure}
+              onDrawn={reportWriting}
               elementControls={props.elementControls}
             />
           )}

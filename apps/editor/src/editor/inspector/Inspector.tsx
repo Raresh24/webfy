@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { isSectionType } from "@webfy/renderer";
 import type { SiteDocument } from "@webfy/schema";
 import type { Editor, Selection } from "../useEditor";
+import ElementForm from "./ElementForm";
+import type { Shown } from "./elementStyling";
 import PageForm from "./PageForm";
 import SectionForm from "./SectionForm";
 import SiteForm from "./SiteForm";
@@ -14,18 +17,35 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "theme", label: "Theme" },
 ];
 
-type Props = { doc: SiteDocument; selection: Selection; apply: Editor["apply"] };
+type Props = {
+  doc: SiteDocument;
+  selection: Selection;
+  apply: Editor["apply"];
+  /** Path of the selected element in the selected section. */
+  selectedElement?: string | null;
+  /** Font size of that element on a desktop page, and how it shows. */
+  measuredSize?: number | null;
+  shown?: Shown | null;
+  onSelectElement?: (path: string | null) => void;
+  /** Bring the element's text colour forward, then call `onColourFocused`. */
+  focusColour?: boolean;
+  onColourFocused?: () => void;
+};
 
-export default function Inspector({ doc, selection, apply }: Props) {
+export default function Inspector(props: Props) {
+  const { doc, selection, apply, selectedElement = null, measuredSize = null, shown = null, onSelectElement, focusColour = false, onColourFocused } = props;
   const base = useId();
   const [tab, setTab] = useState<Tab>("selection");
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ selection: null, site: null, theme: null });
 
-  // Picking a section or a page (in the preview or the panels) brings its settings forward.
+  // Picking a page, a section or an element (in the preview or the panels) brings its settings forward.
   const { pageId, sectionId } = selection;
   useEffect(() => {
     setTab("selection");
-  }, [pageId, sectionId]);
+  }, [pageId, sectionId, selectedElement]);
+  useEffect(() => {
+    if (focusColour) setTab("selection");
+  }, [focusColour]);
 
   const page = doc.pages.find((p) => p.id === pageId);
   const section = sectionId ? page?.sections.find((s) => s.id === sectionId) : undefined;
@@ -74,7 +94,25 @@ export default function Inspector({ doc, selection, apply }: Props) {
         ) : tab === "site" ? (
           <SiteForm doc={doc} apply={apply} />
         ) : section ? (
-          <SectionForm key={section.id} doc={doc} section={section} pageId={pageId} apply={apply} />
+          <>
+            {selectedElement !== null && isSectionType(section.type) && (
+              <ElementForm
+                key={`${section.id}:${selectedElement}`}
+                doc={doc}
+                section={section}
+                pageId={pageId}
+                path={selectedElement}
+                measuredSize={measuredSize}
+                shown={shown}
+                apply={apply}
+                onClose={() => onSelectElement?.(null)}
+                onSelectElement={onSelectElement}
+                focusColour={focusColour}
+                onColourFocused={onColourFocused}
+              />
+            )}
+            <SectionForm key={section.id} doc={doc} section={section} pageId={pageId} apply={apply} />
+          </>
         ) : (
           <PageForm key={pageId} doc={doc} pageId={pageId} apply={apply} />
         )}

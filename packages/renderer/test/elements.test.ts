@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fontBytes } from "@webfy/fonts/data";
 import { createStarterSite, type Section, type SiteDocument } from "@webfy/schema";
-import { COLOR_TOKENS, SECTION_TYPES, STYLE_PACK_IDS, elementCss, elementStyleAt, elementStyles, readElementStyle, renderPreviewParts, renderSite } from "../src/index";
+import { COLOR_TOKENS, FONT_OPTIONS, SECTION_TYPES, STYLE_PACK_IDS, elementColors, elementCss, elementStyleAt, elementStyles, fontOptionCss, readElementStyle, renderPreviewParts, renderSite } from "../src/index";
 import { LIST_KEYS } from "../src/elements";
 import { contrast } from "../src/packs/color";
 import { themeVars } from "../src/theme";
@@ -39,6 +39,36 @@ describe("readElementStyle", () => {
     expect(readElementStyle({ color: "red;}body{display:none", font: "Nope", size: 9999, align: "x", x: "1", look: "zzz" })).toEqual({});
     expect(readElementStyle({ color: "#fff", background: "toString", size: NaN, bold: "yes", y: 1201, look: "constructor", font: "__proto__" })).toEqual({});
     for (const v of [null, undefined, "x", 3, [], [{ size: 20 }]]) expect(readElementStyle(v)).toEqual({});
+  });
+});
+
+describe("elementColors", () => {
+  it("gives the hexes that end up in the stylesheet, in the look the element has", () => {
+    for (const over of [{}, { look: "neo-brutalism" }, { look: "midnight" }]) {
+      const s = styled({ title: { color: "accent", background: "surface", ...over } });
+      const doc = site([s]);
+      const { color, background, tokens } = elementColors(doc, s, "title");
+      expect(color).toBe(tokens.accent);
+      expect(elementCss(doc)).toContain(`background:${background}!important;color:${color}!important`);
+    }
+  });
+  it("has none for what was not picked, and puts a card's text on the card's colours", () => {
+    const s = cards([{ box: { look: "midnight", background: "bg", color: "muted" }, title: { color: "#101010" }, "link.label": { background: "#FFFFFF" } }], {
+      style: { look: "ocean" },
+    });
+    const at = (path: string) => elementColors(site([s]), s, path);
+    expect(at("heading")).toMatchObject({ color: null, background: null, tokens: { accent: "#0A6680" } });
+    expect(at("items.0")).toMatchObject({ color: "#A6B0C8", background: "#0F1527" });
+    expect(at("items.0.title")).toMatchObject({ color: "#101010", background: "#0F1527", tokens: { accent: "#93A5FF" } });
+    expect(at("items.0.text")).toMatchObject({ color: "#A6B0C8", background: "#0F1527" });
+    expect(at("items.0.link.label")).toMatchObject({ color: null, background: "#FFFFFF" }); // gets a readable colour by itself
+  });
+});
+
+describe("fontOptionCss", () => {
+  it("has a face for every font on offer", () => {
+    const css = fontOptionCss((face) => `/f/${face.file}`);
+    for (const { stack } of FONT_OPTIONS) expect(css).toContain(`font-family:${stack.slice(0, stack.indexOf('"', 1) + 1)}`);
   });
 });
 

@@ -1,15 +1,18 @@
 export { escapeHtml, escapeAttr, safeUrl } from "./escape";
 export { themeCss, fontPairOf, PALETTES, FONT_PAIRS, type Palette, type FontPair } from "./theme";
+export { contrast } from "./packs/color";
 export { STYLE_PACKS, STYLE_PACK_IDS, packOf, type StylePack } from "./packs/index";
-export { fontFaceCss, fontAssetPath, fontFacesFor, siteFontFaces, type FontFace } from "./fonts";
+export { fontFaceCss, fontAssetPath, fontFacesFor, fontOptionCss, siteFontFaces, type FontFace } from "./fonts";
 export { FONT_OPTIONS, type FontOption } from "./font-options";
 export {
   COLOR_TOKENS,
+  elementColors,
   elementCss,
   elementKind,
   elementStyleAt,
   elementStyles,
   readElementStyle,
+  tokenColors,
   type ColorToken,
   type ElementKind,
   type ElementStyle,

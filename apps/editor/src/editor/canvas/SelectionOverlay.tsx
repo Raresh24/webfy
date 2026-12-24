@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-rea
 import type { Section } from "@webfy/schema";
 import { sectionLabel } from "../panels/sectionMeta";
 import { findElement, findSection, visibleRect } from "./frameDom";
-import { BAR_HEIGHT, barTop, type Rect } from "./geometry";
+import { BAR_HEIGHT, barTop, placeBeside, type Rect } from "./geometry";
+import type { Measured } from "./PreviewFrame";
 import type { DragMarks } from "./useCanvasDrag";
 import "./canvas.css";
 
@@ -27,17 +28,32 @@ type Props = {
   onDuplicateSection: (sectionId: string) => void;
   onDeleteSection: (sectionId: string) => void;
   onAddAfter: (sectionId: string) => void;
-  /** Computed font size of the selected text, in frame px; null for anything else. */
-  onMeasure?: (sizePx: number | null) => void;
-  /**
-   * Controls for the selected element. They live in a box that covers it on screen, with `data-side="below"` when
-   * there is no room above it.
-   */
+  /** How the selected element shows in the page; null without one. */
+  onMeasure?: (measured: Measured | null) => void;
+  /** After every draw. */
+  onDrawn?: () => void;
+  /** Controls for the selected element: placed next to it, away while it is dragged or out of view. */
   elementControls?: ReactNode;
 };
 
-/** Room above an element that its controls need, in screen px. */
-const CONTROLS_ROOM = 48;
+/** Room above the controls that their tooltips need, in screen px. */
+const TOOLTIP_ROOM = 34;
+
+/** How an element shows: its letters, or for an item only their colour. */
+function measure(el: HTMLElement): Measured | null {
+  const s = el.ownerDocument.defaultView?.getComputedStyle(el);
+  if (!s || el.dataset.wfBox !== undefined) return null;
+  const size = el.dataset.wfField === undefined ? NaN : parseFloat(s.fontSize);
+  const rtl = s.direction === "rtl";
+  const align = s.textAlign === "center" ? "center" : s.textAlign === "right" || s.textAlign === (rtl ? "start" : "end") ? "right" : "left";
+  return {
+    size: Number.isFinite(size) ? size : null,
+    bold: s.fontWeight === "bold" || Number(s.fontWeight) >= 600,
+    italic: s.fontStyle === "italic",
+    align,
+    color: s.color,
+  };
+}
 
 /**
  * Outlines, guides and section controls drawn over the preview, in the parent page. Positions are written straight
@@ -50,7 +66,7 @@ export default function SelectionOverlay(props: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const node = useRef<Record<string, HTMLElement | null>>({});
   const drawn = useRef(new WeakMap<HTMLElement, string>());
-  const measured = useRef<number | null>(null);
+  const measured = useRef("null");
   const set = (name: string) => (el: HTMLElement | null) => {
     node.current[name] = el;
   };
@@ -70,7 +86,7 @@ export default function SelectionOverlay(props: Props) {
   }, []);
 
   const redraw = useCallback(() => {
-    const { frameDoc, scale: getScale, marks, isWriting, selectedSectionId: sectionId, selectedElement, hoveredElement, hoveredSectionId: hovered, onMeasure } = latest.current;
+    const { frameDoc, scale: getScale, marks, isWriting, selectedSectionId: sectionId, selectedElement, hoveredElement, hoveredSectionId: hovered, onMeasure, onDrawn } = latest.current;
     const d = frameDoc();
     const scale = getScale();
     const view = { width: (d?.defaultView?.innerWidth ?? 0) * scale, height: (d?.defaultView?.innerHeight ?? 0) * scale };
@@ -91,17 +107,11 @@ export default function SelectionOverlay(props: Props) {
     const same = over !== null && over === el;
     place("hover", over?.isConnected && !same && !dragging && !over.hasAttribute("contenteditable") ? onScreen(visibleRect(over)) : null);
     const inView = rect && rect.width > 0 && !dragging && rect.top + rect.height > 0 && rect.top < view.height ? rect : null;
-    place("controls", inView);
-    if (inView) {
-      const side = inView.top < CONTROLS_ROOM ? "below" : "above";
-      const controls = node.current.controls;
-      if (controls && controls.dataset.side !== side) controls.dataset.side = side;
-    }
-    const size = el?.dataset.wfField !== undefined ? parseFloat(d?.defaultView?.getComputedStyle(el).fontSize ?? "") : NaN;
-    const next = Number.isFinite(size) ? size : null;
-    if (next !== measured.current) {
-      measured.current = next;
-      onMeasure?.(next);
+    const now = el && measure(el);
+    const key = JSON.stringify(now);
+    if (key !== measured.current) {
+      measured.current = key;
+      onMeasure?.(now);
     }
 
     const plus = (name: string, id: string | null) => {
@@ -112,6 +122,19 @@ export default function SelectionOverlay(props: Props) {
     };
     plus("plusSelected", sectionId);
     plus("plusHovered", hovered === sectionId ? null : hovered);
+
+    // After the bar and the "+", which the controls keep clear of.
+    const controls = node.current.controls;
+    const at = inView && controls ? controlsPlace(inView, controls) : null;
+    if (controls) {
+      const visibility = at ? "visible" : "hidden"; // not `hidden`: its size is needed to place it
+      if (controls.style.visibility !== visibility) controls.style.visibility = visibility;
+      if (at) {
+        place("controls", at);
+        const tip = at.side === "above" && at.room >= TOOLTIP_ROOM ? "top" : "bottom";
+        if (controls.dataset.tip !== tip) controls.dataset.tip = tip;
+      }
+    }
 
     const { guides, line } = marks;
     const area = guides && onScreen(guides.section);
@@ -128,7 +151,25 @@ export default function SelectionOverlay(props: Props) {
       "line",
       l && (l.width === 0 ? { left: inside(l.left, view.width), top: l.top, width: 4, height: l.height } : { ...l, top: inside(l.top, view.height), height: 4 }),
     );
+    onDrawn?.();
   }, [place]);
+
+  /** Place for the controls of an element at `rect`, in the whole canvas around the frame; `room`: px above them. */
+  function controlsPlace(rect: Rect, controls: HTMLElement) {
+    const root = rootRef.current!;
+    const origin = root.getBoundingClientRect();
+    const area = (root.closest(".canvas") ?? root).getBoundingClientRect();
+    const view = { left: area.left - origin.left + 4, top: area.top - origin.top + 4, width: area.width - 8, height: area.height - 8 };
+    const avoid = ["bar", "plusSelected"].flatMap((name) => {
+      const other = node.current[name];
+      if (!other || other.hidden) return [];
+      return [{ left: other.offsetLeft, top: other.offsetTop, width: other.offsetWidth, height: other.offsetHeight }];
+    });
+    // The outline is drawn 5 px around the element.
+    const outlined = { left: rect.left - 5, top: rect.top - 5, width: rect.width + 10, height: rect.height + 10 };
+    const at = placeBeside(outlined, { width: controls.offsetWidth, height: controls.offsetHeight }, view, avoid);
+    return at && { left: at.left, top: at.top, side: at.side, room: at.top - view.top };
+  }
 
   props.redrawRef.current = redraw;
   useLayoutEffect(redraw);
@@ -224,7 +265,7 @@ export default function SelectionOverlay(props: Props) {
           </div>
         )}
       </div>
-      <div ref={set("controls")} className="overlay__controls" hidden>
+      <div ref={set("controls")} className="overlay__controls" style={{ height: BAR_HEIGHT }}>
         {props.elementControls}
       </div>
     </div>

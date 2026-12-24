@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Palette as PaletteIcon } from "lucide-react";
-import { FONT_PAIRS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS, packOf } from "@webfy/renderer";
+import { FONT_PAIRS, LOOKS, PALETTES, STYLE_PACKS, STYLE_PACK_IDS, packOf } from "@webfy/renderer";
 import { type SiteDocument, type Theme } from "@webfy/schema";
 import { setPack, updateTheme } from "../ops";
 import type { Editor } from "../useEditor";
-import { Choice, LabelRow } from "./controls";
+import { Choice } from "./controls";
+import LookThumb, { lookThumbColors } from "./LookThumb";
 
 type Props = { doc: SiteDocument; apply: Editor["apply"] };
 
@@ -103,24 +104,11 @@ export default function ThemeForm({ doc, apply }: Props) {
               title="Your own palette, fonts and corners"
               onClick={() => pickPack(null)}
             >
-              <span
-                className="insp-palette__page"
-                aria-hidden="true"
-                style={{ background: classic.bg }}
-              >
-                <span className="insp-palette__text" style={{ background: classic.text }} />
-                <span
-                  className="insp-palette__text insp-palette__text--short"
-                  style={{ background: classic.muted }}
-                />
-                <span className="insp-palette__button" style={{ background: classic.accent }} />
-                <span className="insp-palette__band" style={{ background: classic.surface }} />
-              </span>
+              <LookThumb colors={classic} />
               <span className="insp-palette__name">Webfy classic</span>
             </button>
             {visibleIds.map((id) => {
               const p = STYLE_PACKS[id]!;
-              const v = p.tokens.vars;
               return (
                 <button
                   key={id}
@@ -130,15 +118,7 @@ export default function ThemeForm({ doc, apply }: Props) {
                   title={p.description}
                   onClick={() => pickPack(id)}
                 >
-                  <span className="insp-palette__page" aria-hidden="true" style={{ background: v["--color-bg"] }}>
-                    <span className="insp-palette__text" style={{ background: v["--color-text"] }} />
-                    <span
-                      className="insp-palette__text insp-palette__text--short"
-                      style={{ background: v["--color-muted"] }}
-                    />
-                    <span className="insp-palette__button" style={{ background: v["--color-accent-fill"] }} />
-                    <span className="insp-palette__band" style={{ background: v["--color-surface"] }} />
-                  </span>
+                  <LookThumb colors={lookThumbColors(LOOKS.find((l) => l.id === id)!)} />
                   <span className="insp-palette__name">{p.name}</span>
                 </button>
               );
@@ -176,13 +156,7 @@ export default function ThemeForm({ doc, apply }: Props) {
                     aria-pressed={theme.palette === key}
                     onClick={() => setTheme("palette", key)}
                   >
-                    {/* A miniature page in the palette's colours: background, a surface band, text and an accent button. */}
-                    <span className="insp-palette__page" aria-hidden="true" style={{ background: p.bg }}>
-                      <span className="insp-palette__text" style={{ background: p.text }} />
-                      <span className="insp-palette__text insp-palette__text--short" style={{ background: p.muted }} />
-                      <span className="insp-palette__button" style={{ background: p.accent }} />
-                      <span className="insp-palette__band" style={{ background: p.surface }} />
-                    </span>
+                    <LookThumb colors={p} />
                     <span className="insp-palette__name">{titleCase(key)}</span>
                   </button>
                 );

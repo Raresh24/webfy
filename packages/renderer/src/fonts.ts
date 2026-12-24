@@ -1,7 +1,7 @@
 import { FONT_FACES, type FontFace } from "@webfy/fonts";
 import type { SiteDocument, Theme } from "@webfy/schema";
 import { elementStyles } from "./elements";
-import { fontOption, stackFamily } from "./font-options";
+import { FONT_OPTIONS, fontOption, stackFamily } from "./font-options";
 import { lookTheme, usedLooks } from "./looks";
 import { packOf } from "./packs/index";
 import { fontPairOf } from "./theme";
@@ -42,6 +42,12 @@ const cssString = (s: string): string => `"${s.replace(/["\\\n\r\f]/g, (c) => `\
 /** `@font-face` rules for the families of one theme only, each subset limited by its unicode-range. */
 export function fontFaceCss(theme: Theme, urlFor: (face: FontFace) => string): string {
   return fontFaceRules(fontFacesFor(theme), urlFor);
+}
+
+/** `@font-face` rules for every FONT_OPTIONS family; a browser loads only the files of the letters it shows. */
+export function fontOptionCss(urlFor: (face: FontFace) => string): string {
+  const families = new Set(FONT_OPTIONS.map((f) => stackFamily(f.stack)));
+  return fontFaceRules(FONT_FACES.filter((face) => families.has(face.family)), urlFor);
 }
 
 export function fontFaceRules(faces: readonly FontFace[], urlFor: (face: FontFace) => string): string {
