@@ -16,6 +16,8 @@ body {
   min-height: 100vh;
   /* dvh leaves out a phone's address bar, so a short page does not scroll. */
   min-height: 100dvh;
+  /* The page may use the whole screen (viewport-fit=cover); on its side, a phone's notch is left free. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   font-family: var(--font-ui);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
@@ -1343,12 +1345,9 @@ a:hover {
 /* ---------- Touch sizes ---------- */
 /* Last in the file, to win over the base sizes above. */
 @media (max-width: 899px) {
-  .btn {
-    height: 40px;
-  }
-
+  .btn,
   .btn--sm {
-    height: 36px;
+    height: 40px;
   }
 
   .btn--block {

@@ -47,7 +47,11 @@ export default function PublishButton({ siteId, flush, status, onPublished, onUn
     const onDown = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setPopover(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPopover(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // used up: an open sheet below stays open
+      setPopover(null);
+    };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {

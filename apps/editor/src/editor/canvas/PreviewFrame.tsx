@@ -73,6 +73,8 @@ type Props = {
   onWriting?: (writing: WritingState | null) => void;
   /** Filled with what controls outside the frame can do in it. */
   canvas?: { current: CanvasApi | null };
+  /** Small screens: the page gets all the room, without the address bar above it. */
+  compact?: boolean;
   /** Shown next to the selected element (see SelectionOverlay). */
   elementControls?: ReactNode;
 };
@@ -120,7 +122,7 @@ function updateHooks(live: Element, fresh: Element) {
 }
 
 export default function PreviewFrame(props: Props) {
-  const { siteId, siteUrl, doc, pageId, device, selectedSectionId, selectedElement, onAddSection } = props;
+  const { siteId, siteUrl, doc, pageId, device, selectedSectionId, selectedElement, onAddSection, compact = false } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -384,7 +386,11 @@ export default function PreviewFrame(props: Props) {
 
   useEffect(() => {
     const el = markSelection();
-    if (el && !fromCanvasRef.current) el.scrollIntoView({ block: "nearest" });
+    if (el && !fromCanvasRef.current) {
+      // Above a sheet the frame is lower than most sections: show where the section starts.
+      const higher = latest.current.compact && el.getBoundingClientRect().height > (el.ownerDocument.defaultView?.innerHeight ?? 0);
+      el.scrollIntoView({ block: higher ? "start" : "nearest" });
+    }
     fromCanvasRef.current = false;
   }, [selectedSectionId, markSelection]);
 
@@ -611,7 +617,22 @@ export default function PreviewFrame(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  const frameHeight = box.height > 0 ? Math.max(0, box.height - FRAME_BAR) : 600;
+  const frameHeight = box.height > 0 ? Math.max(0, box.height - (compact ? 0 : FRAME_BAR)) : 600;
+
+  // A sheet that opens takes the lower part of the frame away: keep what is selected in sight.
+  const lastHeight = useRef(frameHeight);
+  useEffect(() => {
+    const shrunk = frameHeight < lastHeight.current;
+    lastHeight.current = frameHeight;
+    if (!compact || !shrunk || isWriting()) return;
+    const d = frameDoc();
+    const { selectedSectionId: id, selectedElement: path } = latest.current;
+    const section = d && findSection(d, id);
+    if (!section) return;
+    ((path !== null && findElement(section, path)) || section).scrollIntoView({ block: "nearest" });
+    redrawRef.current();
+  }, [compact, frameHeight, frameDoc, isWriting]);
+
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;
   const address = [siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, ""), page?.slug].filter(Boolean).join("/");
@@ -625,14 +646,16 @@ export default function PreviewFrame(props: Props) {
           style={{ width: deviceWidth * scale }}
           data-device={device}
         >
-          <div className="frame-bar" style={{ height: FRAME_BAR }}>
-            <span className="frame-bar__dots" aria-hidden="true" />
-            <span className="frame-bar__address">{address}</span>
-            <span className="frame-bar__size">
-              <span className="sr-only">{DEVICE_LABELS[device]}, </span>
-              {deviceWidth} px{percent < 100 ? `, ${percent}%` : ""}
-            </span>
-          </div>
+          {!compact && (
+            <div className="frame-bar" style={{ height: FRAME_BAR }}>
+              <span className="frame-bar__dots" aria-hidden="true" />
+              <span className="frame-bar__address">{address}</span>
+              <span className="frame-bar__size">
+                <span className="sr-only">{DEVICE_LABELS[device]}, </span>
+                {deviceWidth} px{percent < 100 ? `, ${percent}%` : ""}
+              </span>
+            </div>
+          )}
           <div className="canvas__page" style={{ height: frameHeight }}>
             <div className="canvas__viewport">
               <iframe

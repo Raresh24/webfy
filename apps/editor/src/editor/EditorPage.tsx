@@ -10,21 +10,26 @@ import Wordmark from "../components/Wordmark";
 import CanvasHint, { useCanvasHint } from "./canvas/CanvasHint";
 import ElementToolbar from "./canvas/ElementToolbar";
 import PreviewFrame, { type CanvasApi, type Device, type Measured, type WritingState } from "./canvas/PreviewFrame";
-import Inspector from "./inspector/Inspector";
+import BottomBar, { type Sheet } from "./BottomBar";
+import Inspector, { type Tab } from "./inspector/Inspector";
 import { MediaProvider } from "./media/useMedia";
 import PagesPanel from "./panels/PagesPanel";
 import SectionsPanel from "./panels/SectionsPanel";
 import PublishButton from "./PublishButton";
+import SheetHead from "./SheetHead";
 import TopBar from "./TopBar";
 import { duplicateSection, moveItem, moveSection, removeSection, setElementStyle, updateSectionProp } from "./ops";
 import { useAutosave } from "./useAutosave";
+import { useCompact } from "./useCompact";
 import { useEditor } from "./useEditor";
 import { useSelectedElement } from "./useSelectedElement";
 import "./editor.css";
+import "./compact.css"; // last: it overrides the panels' own files
 
 type LoadedSite = SiteSummary & { document: SiteDocument };
 
 const NOTICE_MS = 5000;
+const TAB_TITLES: Record<Tab, string> = { selection: "Edit", site: "Site", theme: "Theme" };
 
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof Element)) return false;
@@ -100,7 +105,34 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const navigate = useNavigate();
   const editor = useEditor(site.document);
   const { doc, selection, select, apply, undo, redo } = editor;
-  const [device, setDevice] = useState<Device>("desktop");
+  const compact = useCompact();
+  const [device, setDevice] = useState<Device>(() => (!compact ? "desktop" : window.innerWidth < 600 ? "phone" : "tablet"));
+  // The compact layout shows one side panel at a time, as a sheet; the wide one always shows both.
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [tall, setTall] = useState(false);
+  const [slide, setSlide] = useState(false); // a sheet that takes another one's place does not slide in
+  const [tab, setTab] = useState<Tab>("selection");
+  const barRef = useRef<HTMLElement>(null);
+  const openSheet = (next: Sheet | null, nextTab?: Tab) => {
+    if (next === null) setTall(false);
+    setSlide(sheet === null);
+    setSheet(next);
+    if (nextTab) setTab(nextTab);
+  };
+  const closeSheet = useCallback(() => {
+    // Before the panel is hidden, so that a field in it is left the normal way and saves its text.
+    barRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+    setSheet(null);
+    setTall(false);
+  }, []);
+  useEffect(() => {
+    if (!compact || sheet === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) closeSheet();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compact, sheet, closeSheet]);
   const [addOpen, setAddOpen] = useState(false); // the add-section dialog (panel button or canvas empty state)
   // For a new section after the given one: the picker inserts after the selected section.
   const openAddSection = useCallback(
@@ -239,8 +271,12 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
 
   return (
     <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush} saveStatus={autosave.status}>
-      <div className="editor">
-        <p className="editor__small-screen">The editor works best on a larger screen.</p>
+      <div
+        className="editor"
+        data-sheet={(compact && sheet) || undefined}
+        data-tall={(compact && tall) || undefined}
+        data-slide={slide || undefined}
+      >
         <TopBar
           siteName={doc.name}
           onBack={onBack}
@@ -252,6 +288,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
           onDevice={setDevice}
           status={autosave.status}
           issues={autosave.issues}
+          compact={compact}
           slot={
             <PublishButton
               siteId={site.id}
@@ -262,7 +299,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
             />
           }
         />
-        <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
+        <aside className="editor__panel editor__panel--left" aria-label="Pages and sections" hidden={compact && sheet !== "structure"}>
+          {compact && <SheetHead title="Pages and sections" tall={tall} onTall={setTall} onClose={closeSheet} />}
           <ErrorBoundary resetKey={resetKey}>
             <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
           </ErrorBoundary>
@@ -285,6 +323,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               doc={doc}
               pageId={selection.pageId}
               device={device}
+              compact={compact}
               selectedSectionId={selection.sectionId}
               onSelect={onSelectSection}
               selectedElement={selectedElement}
@@ -315,7 +354,10 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
                     writing={writing}
                     canvas={canvas}
                     apply={apply}
-                    onColour={() => setFocusColour(true)}
+                    onColour={() => {
+                      setFocusColour(true);
+                      if (compact) openSheet("settings", "selection");
+                    }}
                   />
                 )
               }
@@ -328,7 +370,9 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
             {hintShown && page !== undefined && page.sections.length > 0 && <CanvasHint onDismiss={dismissHint} />}
           </div>
         </main>
-        <aside className="editor__panel editor__panel--right" aria-label="Inspector">
+        {compact && <div className="editor__dock" />}
+        <aside className="editor__panel editor__panel--right" aria-label="Inspector" hidden={compact && sheet !== "settings"}>
+          {compact && <SheetHead title={TAB_TITLES[tab]} tall={tall} onTall={setTall} onClose={closeSheet} />}
           <ErrorBoundary resetKey={resetKey}>
             <Inspector
               doc={doc}
@@ -341,9 +385,12 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               onSelectElement={selectElement}
               focusColour={focusColour}
               onColourFocused={onColourFocused}
+              tab={tab}
+              onTab={setTab}
             />
           </ErrorBoundary>
         </aside>
+        {compact && <BottomBar ref={barRef} sheet={sheet} tab={tab} onOpen={openSheet} device={device} onDevice={setDevice} />}
       </div>
     </MediaProvider>
   );

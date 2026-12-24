@@ -41,7 +41,8 @@ export default function RowMenu({ label, items }: Props) {
     if (!r) return;
     const below = r.bottom + 4;
     const top = below + menuHeight > window.innerHeight - 8 && r.top - 4 - menuHeight > 8 ? r.top - 4 - menuHeight : below;
-    setPos({ top, left: Math.max(8, r.right - MENU_WIDTH) });
+    // On a low screen it may fit on neither side.
+    setPos({ top: Math.max(8, Math.min(top, window.innerHeight - 8 - menuHeight)), left: Math.max(8, r.right - MENU_WIDTH) });
     enabled()[0]?.focus();
   }, [open]);
 

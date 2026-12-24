@@ -74,6 +74,7 @@ import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
 import { addSection } from "../src/editor/ops";
 import { dragBy, layOut, loadFrame, type Box } from "./canvasHarness";
+import { stubWidth } from "./screenSize";
 
 const doc = createStarterSite("Corner Cafe");
 const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, messageCount: 0, kind: "builder" as const, document: doc };
@@ -213,6 +214,158 @@ describe("EditorPage", () => {
       inspector.broken = false;
       quiet.mockRestore();
     }
+  });
+
+  describe("compact layout", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function open(width: number, document: SiteDocument = doc) {
+      const size = stubWidth(width);
+      vi.mocked(api.getSite).mockResolvedValue({ site: { ...site, document } });
+      renderEditor();
+      await screen.findByRole("heading", { name: "Corner Cafe" });
+      await act(async () => {});
+      return size;
+    }
+    // Not by role: something hidden has no accessible name.
+    const panel = (name: string) => document.querySelector<HTMLElement>(`aside[aria-label="${name}"]`)!;
+    const structure = () => panel("Pages and sections");
+    const settings = () => panel("Inspector");
+    const bar = (name: string) => within(screen.getByRole("navigation", { name: "Editor" })).getByRole("button", { name });
+    const expectClosed = () => {
+      expect(structure()).toHaveAttribute("hidden");
+      expect(settings()).toHaveAttribute("hidden");
+    };
+
+    it("starts with both panels closed; the bar opens the right panel and tab", async () => {
+      await open(375);
+      expectClosed();
+      fireEvent.click(bar("Sections"));
+      expect(structure()).not.toHaveAttribute("hidden");
+      expect(settings()).toHaveAttribute("hidden");
+      fireEvent.click(bar("Edit"));
+      expect(structure()).toHaveAttribute("hidden");
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(screen.getByRole("tab", { name: "Selection", selected: true })).toBeInTheDocument();
+      fireEvent.click(bar("Theme"));
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(screen.getByRole("tab", { name: "Theme", selected: true })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: "Site" }));
+      expect(bar("Edit")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("the same button, Close and Escape close it, and the focus goes back to the button", async () => {
+      await open(375);
+      for (const [name, sheet] of [["Sections", structure], ["Edit", settings], ["Theme", settings]] as const) {
+        const closings = [
+          () => fireEvent.click(bar(name)),
+          () => fireEvent.click(within(sheet()).getByRole("button", { name: "Close" })),
+          () => fireEvent.keyDown(within(sheet()).getByRole("button", { name: "Close" }), { key: "Escape" }),
+        ];
+        for (const close of closings) {
+          fireEvent.click(bar(name));
+          within(sheet()).getByRole("button", { name: "Close" }).focus();
+          close();
+          expectClosed();
+          expect(bar(name)).toHaveFocus();
+        }
+      }
+    });
+
+    it("Escape that something in the sheet used does not close the sheet", async () => {
+      await open(375);
+      fireEvent.click(bar("Sections"));
+      fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Page title" }), { key: "Escape" });
+      expect(screen.queryByRole("textbox", { name: "Page title" })).not.toBeInTheDocument();
+      expect(structure()).not.toHaveAttribute("hidden");
+      fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(structure()).not.toHaveAttribute("hidden");
+    });
+
+    it("a sheet opens at its normal height again after a tall one was closed", async () => {
+      await open(375);
+      fireEvent.click(bar("Sections"));
+      fireEvent.click(within(structure()).getByRole("button", { name: "Make taller" }));
+      expect(within(structure()).getByRole("button", { name: "Make shorter" })).toBeInTheDocument();
+      fireEvent.click(bar("Sections"));
+      fireEvent.click(bar("Sections"));
+      expect(within(structure()).getByRole("button", { name: "Make taller" })).toBeInTheDocument();
+    });
+
+    it("a text that is only committed on leaving the field is kept when its sheet closes", async () => {
+      await open(375);
+      fireEvent.click(bar("Sections"));
+      fireEvent.click(screen.getByRole("button", { name: /^About\b/ }));
+      fireEvent.click(bar("Edit"));
+      const address = screen.getByRole("textbox", { name: /address/i });
+      act(() => address.focus());
+      fireEvent.change(address, { target: { value: "our-story" } });
+      fireEvent.click(bar("Edit"));
+      expect(frameProps.last?.doc.pages[1]!.slug).toBe("our-story");
+    });
+
+    it.each([
+      [599, "Phone"],
+      [600, "Tablet"],
+    ])("at %i px the preview starts on %s", async (width, name) => {
+      await open(width);
+      expect(screen.getByRole("button", { name, pressed: true })).toBeInTheDocument();
+    });
+
+    it("the canvas opens the section picker with every sheet closed", async () => {
+      const empty = structuredClone(doc);
+      empty.pages[0]!.sections = [];
+      await open(375, empty);
+      fireEvent.click(screen.getByRole("button", { name: "Add a section" }));
+      const dialog = screen.getByRole("dialog", { name: "Add a section" });
+      expectClosed();
+      fireEvent.click(within(dialog).getByRole("button", { name: /^Hero\b/ }));
+      expect(frameProps.last?.doc.pages[0]!.sections).toHaveLength(1);
+      expectClosed();
+    });
+
+    it("the preview has no address bar, and the top bar no second size toggle", async () => {
+      const size = await open(375);
+      expect(document.querySelector(".frame-bar")).toBeNull();
+      expect(screen.getAllByRole("group", { name: "Preview size" })).toHaveLength(1);
+      expect(within(screen.getByRole("banner")).queryByRole("group")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "All sites" })).toBeInTheDocument();
+      const frame = screen.getByTitle("Site preview");
+      size.resize(1200);
+      expect(document.querySelector(".frame-bar")).not.toBeNull();
+      expect(screen.getByTitle("Site preview")).toBe(frame); // not loaded again
+    });
+
+    it("the text colour of the element's toolbar opens the settings", async () => {
+      await open(375);
+      const d = loadFrame();
+      fireEvent.click(d.querySelector('[data-wf-field="title"]')!);
+      expectClosed();
+      fireEvent.click(document.querySelector('.eltools [aria-label="Text colour"]')!);
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(bar("Edit")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("growing to a wide window shows both panels again", async () => {
+      const size = await open(375);
+      fireEvent.click(bar("Theme"));
+      size.resize(1200);
+      expect(structure()).not.toHaveAttribute("hidden");
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(screen.queryByRole("navigation", { name: "Editor" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    });
+
+    it("on a wide window: no bottom bar, nothing hidden, the Desktop preview", async () => {
+      await open(1200);
+      expect(screen.queryByRole("navigation", { name: "Editor" })).not.toBeInTheDocument();
+      expect(structure()).not.toHaveAttribute("hidden");
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(screen.getByRole("button", { name: "Desktop", pressed: true })).toBeInTheDocument();
+    });
   });
 
   describe("dragging on the canvas", () => {

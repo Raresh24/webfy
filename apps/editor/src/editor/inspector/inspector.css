@@ -844,16 +844,6 @@
   }
 }
 
-@media (max-width: 899px) {
-  .insp-palettes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .insp-fonts {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Style picker: Webfy classic plus the style packs, three cards per row so that their names fit. */
 .insp-styles {
   grid-template-columns: repeat(3, minmax(0, 1fr));

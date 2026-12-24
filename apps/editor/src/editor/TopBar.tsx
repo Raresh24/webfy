@@ -21,13 +21,16 @@ type Props = {
   onDevice: (d: Device) => void;
   status: Status;
   issues: SaveIssue[];
+  /** Small screens: the preview sizes are in the bottom bar, and a save problem gets a line of its own. */
+  compact?: boolean;
   /** The Publish button. */
   slot?: ReactNode;
 };
 
-export default function TopBar({ siteName, onBack, canUndo, canRedo, onUndo, onRedo, device, onDevice, status, issues, slot }: Props) {
+export default function TopBar({ siteName, onBack, canUndo, canRedo, onUndo, onRedo, device, onDevice, status, issues, compact = false, slot }: Props) {
+  const problem = status !== "saved" && status !== "saving" && status !== "pending";
   return (
-    <header className="ed-topbar">
+    <header className="ed-topbar" data-problem={problem || undefined}>
       <div className="ed-topbar__start">
         <Mark size={22} />
         <Link to="/" className="ed-back" onClick={onBack} data-tooltip="All sites">
@@ -39,7 +42,7 @@ export default function TopBar({ siteName, onBack, canUndo, canRedo, onUndo, onR
         <h1 className="ed-topbar__name" title={siteName}>
           {siteName}
         </h1>
-        <DeviceToggle value={device} onChange={onDevice} />
+        {!compact && <DeviceToggle value={device} onChange={onDevice} />}
         <div className="ed-topbar__history">
           <button
             type="button"
