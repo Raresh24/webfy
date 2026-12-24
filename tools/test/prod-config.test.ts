@@ -26,6 +26,10 @@ custom_domain = true
 [[env.production.d1_databases]]
 binding = "DB"
 database_id = "${o.apiD1 ?? D1}"
+[env.production.assets]
+directory = "../../packages/fonts/files"
+binding = "FONTS"
+run_worker_first = true
 [env.production.triggers]
 crons = ["17 * * * *"]
 [env.production.observability]
@@ -129,6 +133,12 @@ describe("checkProdConfig", () => {
     const f = valid();
     f.editor = f.editor.replace("single-page-application", "404-page");
     expect(errors(f).join("\n")).toContain("not_found_handling");
+  });
+
+  it("rejects an API that would serve the font files itself", () => {
+    const f = valid();
+    f.api = f.api.replace("run_worker_first = true\n", "");
+    expect(errors(f).join("\n")).toContain("run_worker_first");
   });
 
   it("rejects missing crons and observability", () => {

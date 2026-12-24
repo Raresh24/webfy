@@ -933,5 +933,389 @@ export const FORME_STYLES: Readonly<Record<string, FormeStyle>> = {
       "base": 17,
       "ratio": 1.333
     }
+  },
+  "bento-grid": {
+    "id": "bento-grid",
+    "name": "Bento Grid",
+    "description": "Content lives in boxes of different sizes, like a bento box. Each tile tells a small story and carries its own micro-interaction.",
+    "pal": [
+      "#F2F1ED",
+      "#FFFFFF",
+      "#16161A",
+      "#6C47FF",
+      "#FF8A3D",
+      "#6A6A72"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Plus Jakarta Sans",
+      "displayWeight": 700,
+      "body": "Plus Jakarta Sans",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "24px",
+      "border": "1px solid rgba(22,22,26,.08)",
+      "shadow": "0 1px 2px rgba(22,22,26,.06), 0 12px 24px rgba(22,22,26,.06)",
+      "dur": "260ms",
+      "ease": "cubic-bezier(.3,.7,.2,1)",
+      "base": 16,
+      "ratio": 1.25
+    }
+  },
+  "anti-design-chaos": {
+    "id": "anti-design-chaos",
+    "name": "Anti-Design Chaos",
+    "description": "Rules broken on purpose: overlaps, rotations, colour clashes and inverted hierarchies. Controlled chaos, not an accident.",
+    "pal": [
+      "#F0F0F0",
+      "#FFFFFF",
+      "#000000",
+      "#0000FF",
+      "#FF00FF",
+      "#555555"
+    ],
+    "extra": [
+      "#FFFF00",
+      "#00FF66"
+    ],
+    "font": {
+      "display": "Anton",
+      "displayWeight": 400,
+      "body": "Courier Prime",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "mono"
+    },
+    "dna": {
+      "radius": "0",
+      "border": "2px solid #000000",
+      "shadow": "none",
+      "dur": "100ms",
+      "ease": "steps(2, end)",
+      "base": 18,
+      "ratio": 1.618
+    }
+  },
+  "isometric-world": {
+    "id": "isometric-world",
+    "name": "Isometric World",
+    "description": "Blocks and scenes at 30°, like a model city. Information becomes a world you can build.",
+    "pal": [
+      "#ECE6FF",
+      "#FFFFFF",
+      "#14213D",
+      "#FF6B6B",
+      "#4D96FF",
+      "#5E5A85"
+    ],
+    "extra": [
+      "#FFD93D",
+      "#6BCB77"
+    ],
+    "font": {
+      "display": "Rubik",
+      "displayWeight": 700,
+      "body": "Rubik",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "4px",
+      "border": "none",
+      "shadow": "12px 14px 0 rgba(20,33,61,.12)",
+      "dur": "280ms",
+      "ease": "cubic-bezier(.3,1.4,.5,1)",
+      "base": 16,
+      "ratio": 1.25
+    }
+  },
+  "scrollytelling": {
+    "id": "scrollytelling",
+    "name": "Scrollytelling",
+    "description": "Scrolling is the direction: scenes pinned to the screen that transform as you read. A story with a beginning and an end.",
+    "pal": [
+      "#0F1115",
+      "#1A1D24",
+      "#F1EEE6",
+      "#FFB347",
+      "#6FD3C5",
+      "#A6A39A"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Newsreader",
+      "displayWeight": 600,
+      "body": "Public Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "4px",
+      "border": "1px solid rgba(241,238,230,.12)",
+      "shadow": "none",
+      "dur": "500ms",
+      "ease": "cubic-bezier(.4,0,.2,1)",
+      "base": 18,
+      "ratio": 1.333
+    }
+  },
+  "kinetic-typography": {
+    "id": "kinetic-typography",
+    "name": "Kinetic Typography",
+    "description": "Words are the interface: letters stretch, ripple and react to the pointer. Imagery plays second fiddle.",
+    "pal": [
+      "#0E0E10",
+      "#17171A",
+      "#F5F2EA",
+      "#D7FF3A",
+      "#FF4D8D",
+      "#A3A3A8"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Bricolage Grotesque",
+      "displayWeight": 800,
+      "body": "DM Sans",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "999px",
+      "border": "1px solid #F5F2EA",
+      "shadow": "none",
+      "dur": "420ms",
+      "ease": "cubic-bezier(.16,1,.3,1)",
+      "base": 18,
+      "ratio": 1.5
+    }
+  },
+  "conversational-ui": {
+    "id": "conversational-ui",
+    "name": "Conversational UI",
+    "description": "The interface is a conversation: short questions, quick replies and cards appearing in the flow. Users talk instead of filling in forms.",
+    "pal": [
+      "#E3F3EA",
+      "#FFFFFF",
+      "#12281F",
+      "#0B7A55",
+      "#F59E0B",
+      "#4F655A"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Onest",
+      "displayWeight": 700,
+      "body": "Onest",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "20px",
+      "border": "1px solid rgba(27,34,54,.08)",
+      "shadow": "0 2px 8px rgba(27,34,54,.08)",
+      "dur": "280ms",
+      "ease": "cubic-bezier(.2,.8,.2,1)",
+      "base": 16,
+      "ratio": 1.2
+    }
+  },
+  "command-palette-saas": {
+    "id": "command-palette-saas",
+    "name": "Command-Palette SaaS",
+    "description": "Everything works from the keyboard: a ⌘K command palette, thin lines and an interface that gets out of the user's way.",
+    "pal": [
+      "#FAFAFB",
+      "#FFFFFF",
+      "#14151A",
+      "#5B5BD6",
+      "#12A594",
+      "#60646C"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Inter Tight",
+      "displayWeight": 600,
+      "body": "Inter",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "10px",
+      "border": "1px solid rgba(20,21,26,.10)",
+      "shadow": "0 8px 30px rgba(20,21,26,.12)",
+      "dur": "140ms",
+      "ease": "cubic-bezier(.2,0,0,1)",
+      "base": 14,
+      "ratio": 1.2
+    }
+  },
+  "data-dense-dashboard": {
+    "id": "data-dense-dashboard",
+    "name": "Data-Dense Dashboard",
+    "description": "As much useful information on screen as possible: tables, sparklines, filters and small figures. Efficiency beats decoration.",
+    "pal": [
+      "#D5DDE7",
+      "#F4F6F9",
+      "#1C2430",
+      "#0B7285",
+      "#C2410C",
+      "#4A5668"
+    ],
+    "extra": [],
+    "font": {
+      "display": "IBM Plex Sans",
+      "displayWeight": 600,
+      "body": "IBM Plex Sans",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "4px",
+      "border": "1px solid #CBD3DD",
+      "shadow": "none",
+      "dur": "120ms",
+      "ease": "ease-out",
+      "base": 13,
+      "ratio": 1.2
+    }
+  },
+  "rpg-quest-ui": {
+    "id": "rpg-quest-ui",
+    "name": "RPG Quest UI",
+    "description": "A quest log, inventory and stat bars in a parchment-and-wood setting. Work becomes an adventure.",
+    "pal": [
+      "#2A1F14",
+      "#3B2D1E",
+      "#F3E3C3",
+      "#E0A526",
+      "#6BBF59",
+      "#C2AD87"
+    ],
+    "extra": [
+      "#B3412E"
+    ],
+    "font": {
+      "display": "MedievalSharp",
+      "displayWeight": 400,
+      "body": "Alegreya Sans",
+      "bodyWeight": 400,
+      "displayFallback": "serif",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "6px",
+      "border": "3px double #C2AD87",
+      "shadow": "0 6px 0 #140E08",
+      "dur": "220ms",
+      "ease": "cubic-bezier(.3,1.2,.5,1)",
+      "base": 17,
+      "ratio": 1.25
+    }
+  },
+  "spatial-ui": {
+    "id": "spatial-ui",
+    "name": "Spatial UI",
+    "description": "Translucent windows on different depth planes, with shadows and parallax. Space becomes the navigation logic.",
+    "pal": [
+      "#B7B9EE",
+      "#F5F7FA",
+      "#12151C",
+      "#0A6FE0",
+      "#30B455",
+      "#3F4660"
+    ],
+    "extra": [
+      "#FF9F0A"
+    ],
+    "font": {
+      "display": "Lexend",
+      "displayWeight": 500,
+      "body": "Inter",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "32px",
+      "border": "1px solid rgba(255,255,255,.7)",
+      "shadow": "0 30px 60px rgba(30,40,70,.22), 0 2px 6px rgba(30,40,70,.12)",
+      "dur": "420ms",
+      "ease": "cubic-bezier(.2,.8,.2,1)",
+      "base": 16,
+      "ratio": 1.25
+    }
+  },
+  "immersive-3d": {
+    "id": "immersive-3d",
+    "name": "Immersive 3D",
+    "description": "Objects and scenes with real perspective, rotated by mouse or finger. Users explore instead of scrolling.",
+    "pal": [
+      "#14161B",
+      "#1E2128",
+      "#F2F0EA",
+      "#FF6B2C",
+      "#4DD0E1",
+      "#A4A8B3"
+    ],
+    "extra": [
+      "#FFC83D"
+    ],
+    "font": {
+      "display": "Syne",
+      "displayWeight": 800,
+      "body": "DM Sans",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "6px",
+      "border": "1px solid rgba(242,240,234,.16)",
+      "shadow": "0 40px 80px rgba(0,0,0,.5)",
+      "dur": "600ms",
+      "ease": "cubic-bezier(.2,.9,.2,1)",
+      "base": 16,
+      "ratio": 1.333
+    }
+  },
+  "spotlight-cursor": {
+    "id": "spotlight-cursor",
+    "name": "Spotlight Cursor",
+    "description": "Everything sits in the dark until the pointer lights it. Discovery becomes the main mechanic.",
+    "pal": [
+      "#07070A",
+      "#111116",
+      "#F2F2F5",
+      "#FFD166",
+      "#EF476F",
+      "#9A9AA8"
+    ],
+    "extra": [],
+    "font": {
+      "display": "Familjen Grotesk",
+      "displayWeight": 600,
+      "body": "Inter",
+      "bodyWeight": 400,
+      "displayFallback": "sans",
+      "bodyFallback": "sans"
+    },
+    "dna": {
+      "radius": "6px",
+      "border": "1px solid rgba(242,242,245,.12)",
+      "shadow": "none",
+      "dur": "120ms",
+      "ease": "cubic-bezier(.2,.8,.2,1)",
+      "base": 17,
+      "ratio": 1.333
+    }
   }
 };

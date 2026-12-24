@@ -29,6 +29,18 @@ import { CSS as Y2K_CHROME } from "./css/y2k-chrome";
 import { CSS as RETRO_DESKTOP } from "./css/retro-desktop";
 import { CSS as SKEUO_HARDWARE } from "./css/skeuo-hardware";
 import { CSS as WABI_SABI_MINIMAL } from "./css/wabi-sabi-minimal";
+import { CSS as BENTO_GRID } from "./css/bento-grid";
+import { CSS as ANTI_DESIGN_CHAOS } from "./css/anti-design-chaos";
+import { CSS as ISOMETRIC_WORLD } from "./css/isometric-world";
+import { CSS as SCROLLYTELLING } from "./css/scrollytelling";
+import { CSS as KINETIC_TYPOGRAPHY } from "./css/kinetic-typography";
+import { CSS as CONVERSATIONAL_UI } from "./css/conversational-ui";
+import { CSS as COMMAND_PALETTE_SAAS } from "./css/command-palette-saas";
+import { CSS as DATA_DENSE_DASHBOARD } from "./css/data-dense-dashboard";
+import { CSS as RPG_QUEST_UI } from "./css/rpg-quest-ui";
+import { CSS as SPATIAL_UI } from "./css/spatial-ui";
+import { CSS as IMMERSIVE_3D } from "./css/immersive-3d";
+import { CSS as SPOTLIGHT_CURSOR } from "./css/spotlight-cursor";
 
 export type { PackTokens } from "./tokens";
 
@@ -40,6 +52,8 @@ export interface StylePack {
   fonts: { heading: string; body: string };
   css: string;
   editorial: boolean;
+  /** Whether the stylesheet follows the pointer: sites that use the pack publish pointerJs (see js.ts). */
+  pointer: boolean;
 }
 
 const PACK_CSS: Record<string, string> = {
@@ -71,9 +85,22 @@ const PACK_CSS: Record<string, string> = {
   "retro-desktop": RETRO_DESKTOP,
   "skeuo-hardware": SKEUO_HARDWARE,
   "wabi-sabi-minimal": WABI_SABI_MINIMAL,
+  "bento-grid": BENTO_GRID,
+  "anti-design-chaos": ANTI_DESIGN_CHAOS,
+  "isometric-world": ISOMETRIC_WORLD,
+  "scrollytelling": SCROLLYTELLING,
+  "kinetic-typography": KINETIC_TYPOGRAPHY,
+  "conversational-ui": CONVERSATIONAL_UI,
+  "command-palette-saas": COMMAND_PALETTE_SAAS,
+  "data-dense-dashboard": DATA_DENSE_DASHBOARD,
+  "rpg-quest-ui": RPG_QUEST_UI,
+  "spatial-ui": SPATIAL_UI,
+  "immersive-3d": IMMERSIVE_3D,
+  "spotlight-cursor": SPOTLIGHT_CURSOR,
 };
 
 const EDITORIAL_PACKS = new Set(["editorial-magazine"]);
+const POINTER_PACKS = new Set(["kinetic-typography", "spatial-ui", "immersive-3d", "spotlight-cursor"]);
 
 function build(): Record<string, StylePack> {
   const out: Record<string, StylePack> = {};
@@ -88,6 +115,7 @@ function build(): Record<string, StylePack> {
       fonts,
       css: PACK_CSS[style.id] ?? "",
       editorial: EDITORIAL_PACKS.has(style.id),
+      pointer: POINTER_PACKS.has(style.id),
     };
   }
   return out;

@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import { fontBytes } from "@webfy/fonts/data";
 import { renderSite, validateForPublish } from "@webfy/renderer";
 import type { SiteKind } from "@webfy/schema";
 import type { AppEnv, Env } from "../env";
 import { HttpError } from "../errors";
 import { assertBuilder } from "../sites/kind";
+import { loadFonts } from "./fonts";
 import { deletePrefix, deployPrefix, putDeployFiles, siteUrl } from "./storage";
 
 const KEEP_DEPLOYS = 10;
@@ -86,6 +86,14 @@ export async function publishSite(
   if (!valid.ok) throw new HttpError(422, "invalid_site", { errors: valid.errors });
 
   await opts.guard?.();
+
+  let fontBytes: (file: string) => Uint8Array;
+  try {
+    fontBytes = await loadFonts(env, valid.doc);
+  } catch (e) {
+    console.error("fonts failed", site.id, e);
+    throw new HttpError(500, "publish_failed");
+  }
 
   const files = renderSite(valid.doc, { isDemo: opts.isDemo, fontBytes, siteUrl: siteUrl(env, site.slug) });
   const deployId = crypto.randomUUID();

@@ -1,5 +1,6 @@
 import type { Section, SiteDocument, Theme } from "@webfy/schema";
 import { elementStyles } from "./elements";
+import type { PointerUse } from "./js";
 import { STYLE_PACKS, packOf } from "./packs/index";
 import { PALETTES, themeDeclarations } from "./theme";
 
@@ -63,6 +64,13 @@ export function usedLooks(doc: SiteDocument): Map<string, { section: boolean; el
   };
   for (const page of doc.pages) page.sections.forEach(visit);
   return used;
+}
+
+/** Whether the page's pack or a look on it follows the pointer, and how. */
+export function usesPointer(doc: SiteDocument): PointerUse {
+  const packs = [packOf(doc.theme), ...[...usedLooks(doc).keys()].map((look) => packOf(lookTheme(doc.theme, look)))].filter((p) => p?.pointer);
+  if (packs.length === 0) return false;
+  return packs.some((p) => p!.css.includes("var(--wf-px")) ? "page" : "element";
 }
 
 // --- Scoping a pack stylesheet -------------------------------------------------------------------------------
@@ -166,6 +174,28 @@ function backdrop(decls: string[]): string | null {
   return `background-color:var(--color-bg)${tint ? `;background-image:linear-gradient(${color},${color})` : ""}`;
 }
 
+/**
+ * An element with a look has a background of its own, but the look's pack still sees the hero, banner or footer around
+ * it and picks colours for a backdrop that is not there. Those rules lose their ink and tints, unless they paint a whole background too.
+ * A hover or focus colour for text on the accent fill stays: such a rule goes with a fill the pack paints elsewhere, in a `::before`.
+ */
+const ON_FILL_STATE = /:(?:hover|focus-visible|active)(?![\w-])/;
+const GROUND = /\.wf-(?:hero|cta|footer)(?![\w]).*[\s>+~]/;
+const INK = /^(?:color|opacity|background(?:-color|-image)?|-webkit-text-fill-color|box-shadow|border(?:-color)?):/;
+const NO_PAINT = /^background(?:-color|-image)?:\s*(?:none|transparent|inherit|rgba\([^()]*\))\s*$/;
+
+function dropGroundInk(body: string): string {
+  const decls = splitTop(body, ";");
+  const paints = decls.some((d) => /^background(?:-color|-image)?:/.test(d) && !NO_PAINT.test(d));
+  return paints ? body : decls.filter((d) => !INK.test(d)).join(";");
+}
+
+/** The pack's radius for a box of text: a pill or an egg would cut off its letters. */
+function boxRadius(vars: string): string {
+  const radius = /--radius:([^;]*)/.exec(vars)?.[1]?.trim() ?? "";
+  return /[%/ ]/.test(radius) || parseFloat(radius) > 24 ? "1.5rem" : "var(--radius)";
+}
+
 interface Scope {
   where: string;
   /** Selector of the look root, or null for the page's own pack. */
@@ -174,6 +204,8 @@ interface Scope {
   globals: boolean;
   /** Set for a look: keeps its roots opaque (see `backing`), and holds the pack's own variables. */
   look?: Record<string, string>;
+  /** Set for the look of single elements (see `dropGroundInk`). */
+  element?: boolean;
 }
 
 /**
@@ -197,8 +229,18 @@ function scopeRules(css: string, scope: Scope): string[] {
       if (inner) out.push(`${node.prelude}{${inner}}`);
       continue;
     }
+    const all = splitTop(node.prelude, ",");
+    const fillsElsewhere = /(?:^|;)\s*color:\s*var\(--color-on-accent-fill\)/.test(node.body) && !/(?:^|;)\s*background/.test(node.body);
+    const onGround = scope.element ? all.filter((s) => GROUND.test(s) && !/__item\b/.test(s) && !(fillsElsewhere && ON_FILL_STATE.test(s))) : [];
+    if (onGround.length > 0 && onGround.length < all.length) {
+      const rest = all.filter((s) => !onGround.includes(s));
+      out.push(...scopeRules([rest, onGround].map((l) => `${l.join(",")}{${node.body}}`).join(""), scope));
+      continue;
+    }
+    if (onGround.length > 0) node.body = dropGroundInk(node.body);
+    if (onGround.length > 0 && node.body.trim() === "") continue;
     const selectors: string[] = [];
-    for (const selector of splitTop(node.prelude, ",")) {
+    for (const selector of all) {
       if (body === null) selectors.push(scopeSelector(selector, where));
       else if (selector === "body") selectors.push(body);
       else if (selector === ":root") {
@@ -245,16 +287,16 @@ export function pagePackCss(doc: SiteDocument): string {
 
 // How packs lay out repeated items. An item with a look or a background of its own needs padding where the design
 // around it has none; items that are boxes already keep theirs, because their pictures bleed by exactly that much.
-export const BOXED_GRID = new Set(["art-deco-luxe", "aurora-gradient", "botanical-earth", "claymorphism", "comic-halftone", "dopamine-playful", "grainy-gradient", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "pixel-art", "risograph-duotone", "y2k-chrome"]);
-export const BOXED_NUMBERED = new Set(["comic-halftone", "dopamine-playful", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "risograph-duotone", "y2k-chrome"]);
+export const BOXED_GRID = new Set(["anti-design-chaos", "art-deco-luxe", "aurora-gradient", "bento-grid", "botanical-earth", "claymorphism", "comic-halftone", "command-palette-saas", "conversational-ui", "data-dense-dashboard", "dopamine-playful", "grainy-gradient", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "pixel-art", "risograph-duotone", "rpg-quest-ui", "spatial-ui", "spotlight-cursor", "y2k-chrome"]);
+export const BOXED_NUMBERED = new Set(["anti-design-chaos", "bento-grid", "comic-halftone", "command-palette-saas", "conversational-ui", "data-dense-dashboard", "dopamine-playful", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "risograph-duotone", "rpg-quest-ui", "spatial-ui", "spotlight-cursor", "y2k-chrome"]);
 /** The number stands above the title instead of in the corner beside it. */
 export const STACKED_NUMBERED = new Set(["swiss-grid", "editorial-magazine"]);
-export const FLAT_TESTIMONIALS = new Set(["swiss-grid", "editorial-magazine", "wabi-sabi-minimal"]);
+export const FLAT_TESTIMONIALS = new Set(["editorial-magazine", "scrollytelling", "swiss-grid", "wabi-sabi-minimal"]);
 
 // The other side of each list. A test makes a new pack be put on one side.
-export const PADDED_GRID = new Set(["accessible-calm", "blueprint-technical", "dark-futuristic", "editorial-magazine", "neon-maximalism", "noir-cinematic", "organic-fluid", "retro-desktop", "skeuo-hardware", "soft-neumorphism", "swiss-grid", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
-export const CORNER_NUMBERED = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "dark-futuristic", "grainy-gradient", "neon-maximalism", "noir-cinematic", "organic-fluid", "pixel-art", "retro-desktop", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
-export const BOXED_TESTIMONIALS = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "comic-halftone", "dark-futuristic", "dopamine-playful", "grainy-gradient", "liquid-glass", "memphis-pop", "neo-brutalism", "neon-maximalism", "noir-cinematic", "organic-fluid", "paper-collage", "pixel-art", "retro-desktop", "risograph-duotone", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "y2k-chrome"]);
+export const PADDED_GRID = new Set(["accessible-calm", "blueprint-technical", "dark-futuristic", "editorial-magazine", "neon-maximalism", "noir-cinematic", "organic-fluid", "retro-desktop", "scrollytelling", "skeuo-hardware", "soft-neumorphism", "swiss-grid", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
+export const CORNER_NUMBERED = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "dark-futuristic", "grainy-gradient", "neon-maximalism", "noir-cinematic", "organic-fluid", "pixel-art", "retro-desktop", "scrollytelling", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
+export const BOXED_TESTIMONIALS = new Set(["accessible-calm", "anti-design-chaos", "art-deco-luxe", "aurora-gradient", "bento-grid", "blueprint-technical", "botanical-earth", "claymorphism", "comic-halftone", "command-palette-saas", "conversational-ui", "dark-futuristic", "data-dense-dashboard", "dopamine-playful", "grainy-gradient", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "neon-maximalism", "noir-cinematic", "organic-fluid", "paper-collage", "pixel-art", "retro-desktop", "risograph-duotone", "rpg-quest-ui", "skeuo-hardware", "soft-neumorphism", "spatial-ui", "spotlight-cursor", "synthwave-grid", "terminal-tui", "y2k-chrome"]);
 
 /** What to add to an item with its own background: nothing, padding, or padding around a number in the corner. */
 export function itemPadding(pack: string | undefined, type: string, variant: string): "own" | "pad" | "number" {
@@ -305,8 +347,10 @@ export function lookCss(doc: SiteDocument): string {
       out.push(
         `${root}{${vars}}`,
         `:where(${inElement}:not(.wf-btn)){${SURFACE};isolation:isolate}`,
-        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:var(--radius);border:var(--border,0);box-shadow:var(--shadow,none)}`,
-        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:var(--radius)}`,
+        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:${boxRadius(vars)};border:var(--border,0);box-shadow:var(--shadow,none)}`,
+        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:${boxRadius(vars)}}`,
+        // The shadow of a boxed text must not fall over the buttons after it.
+        ":where(.wf-hero__actions,.wf-cta__actions){position:relative}",
         // Texts over a fullbleed picture take the picture's text colour, but these have a background now.
         `.wf-hero--fullbleed :is(.wf-eyebrow,.wf-hero__subtitle):where(${inElement}){color:var(--color-text)}`,
         // The outline button takes its colours from around it: give it those of the look instead.
@@ -316,7 +360,7 @@ export function lookCss(doc: SiteDocument): string {
       if (pack) {
         const where = `:where(${inElement},${inElement} *)`;
         const globals = !used.section;
-        out.push(cached(`element ${id} ${globals}`, () => scopeRules(pack.css, { where, body: root, globals, look: pack.tokens.vars }).join("\n")));
+        out.push(cached(`element ${id} ${globals}`, () => scopeRules(pack.css, { where, body: root, globals, look: pack.tokens.vars, element: true }).join("\n")));
         // A page backdrop (a desktop, a sky) is not what a box of text sits on.
         out.push(`:where(${inElement}:not(.wf-btn)){background:var(--color-bg)}`);
       }

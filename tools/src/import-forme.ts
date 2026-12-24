@@ -27,6 +27,18 @@ export const PILOT_IDS = [
   "retro-desktop",
   "skeuo-hardware",
   "wabi-sabi-minimal",
+  "bento-grid",
+  "anti-design-chaos",
+  "isometric-world",
+  "scrollytelling",
+  "kinetic-typography",
+  "conversational-ui",
+  "command-palette-saas",
+  "data-dense-dashboard",
+  "rpg-quest-ui",
+  "spatial-ui",
+  "immersive-3d",
+  "spotlight-cursor",
 ] as const;
 
 export type FormeFallback = "sans" | "serif" | "mono" | "display";

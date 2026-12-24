@@ -214,13 +214,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
   - Y2K Chrome and the other wave C packs are untested on Safari for `backdrop-filter` and `mask`.
 - **Comic Halftone raw-red title (Design decision 4).** The hero title and the 404 `h1` use the raw red (`--color-accent-fill`) as text, with a 2px ink stroke and an ink offset shadow, at 48-80 px display size only: 3.17:1 on the yellow panel and 4.08:1 on cream (large text needs 3:1). Do not reuse that red for smaller text.
 - **Carousel focus ring.** The gallery carousel's focus ring can be clipped by its `overflow-x`; check all packs.
-- **Out of scope (not offered as packs), with reasons:**
-  - Bento grid: needs a tile layout of mixed-size cells, while Webfy sections are full-width bands (level 3, a new section type).
-  - Anti-design chaos: its signature is broken layout and overlapping, rotated blocks across sections; CSS on `wf-*` cannot do it without making content unreadable.
-  - Isometric world: needs isometric 3D scenes (SVG or JS illustrations), not a restyle.
-  - Scrollytelling: needs scroll-driven steps and sticky narrative scenes (JS, a new section type).
-  - Kinetic typography: its point is animated, split text (per-letter spans and JS timelines).
-  - Conversational UI, Command palette SaaS, Data-dense dashboard, RPG quest UI, Spatial UI, Immersive 3D, Spotlight cursor: interface patterns that need their own markup or JS, not looks for a marketing site.
+- **Out of scope:** the twelve styles left out here became packs in Plan 11.
 
 ### Done in Plan 9 (uploaded sites and site deletion)
 - **Site kind.** A site is `builder` or `upload`. Only real (invited) accounts can create upload sites (10 per user); demo users get `403 demo_limit` on every upload route and never see the choice.
@@ -265,3 +259,19 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **A moved text leaves its place empty** and can cover its neighbours. By design; phones and tablets get the natural order.
 - **The element toolbar can cover a neighbour** of the selected element, never the element itself.
 - **Not in scope:** moving a text to another section, new loose text boxes, resizing boxes, dragging by touch.
+
+### Done in Plan 11 (the last twelve Forme styles)
+- **Twelve packs, 40 in total: the whole atlas.** Bento Grid, Anti-Design Chaos, Isometric World, Scrollytelling, Kinetic Typography, Conversational UI, Command-Palette SaaS, Data-Dense Dashboard, RPG Quest UI, Spatial UI, Immersive 3D, Spotlight Cursor. No new section types: tiles are grid spans on the existing lists, bubbles are cards, cubes are gradients. Plan 8 had ruled them out because their widgets need markup.
+- **Fonts left the API bundle.** They are files behind the `FONTS` assets binding (`run_worker_first = true`, so the API's own address never serves them; `check-prod` fails without it). The bundle went from 2596 KiB to 315 KiB gzip (limit: 3072), so new fonts no longer eat into it. 14 new families, 65 in total.
+- **Pointer motion.** Four packs (`pointer: true`) follow the mouse: a small script publishes `--wf-px`, `--wf-mx`, `--wf-tx` and their twins; it does nothing for touch or reduced motion. The variables inherit, so `POINTER_CSS` resets them on every tracked element.
+- **Scroll motion** is CSS only (`animation-timeline` behind `@supports` and `prefers-reduced-motion`). The strips of Anti-Design and Kinetic slide with the scroll: endless motion would need a pause button (WCAG 2.2.2), and a test forbids `infinite` in the new packs.
+- **A look on one text or button was often invisible, in old packs too.** The look's pack still coloured it for the banner, hero or footer around it, although it has its own background (white on white in about 20 packs). `dropGroundInk` in `looks.ts` removes those colours. Sites that use such looks get the fix at their next publish.
+
+### From Plan 11 (open)
+- **Contrast of element looks in older packs.** A sweep of all 40 packs (every text and button of hero, CTA and footer with its own look) still measures: Claymorphism muted text 4.2 to 4.5:1, Y2K Chrome primary button 3.8 to 4.0:1, and display titles with an outline or a stacked shadow in Comic Halftone, Dopamine, Memphis, Paper Collage and Terminal, where the measurement may be wrong (it removes strokes and shadows): look at these by eye.
+- **Hover contrast in older packs.** The primary button on a fullbleed hero without a picture is close to unreadable on hover in Aurora Gradient and Y2K Chrome, also as the plain page pack: `css.ts:99` replaces the pack's gradient. As element looks, Memphis (3.9:1), Soft Neumorphism and Claymorphism (4.0) and Accessible Calm (4.3) are just under AA on hover. A fix changes published bytes of old packs.
+- **Not ported from the demos:** chat bot, command palette, sortable table and filters, drag inventory, city builder, cube controls, word field and scrambler, light hunt.
+- **Deviations:** Anti-Design and Kinetic strips show signs, not the demo's words (owners could not translate them); black text on magenta (Anti-Design) and dark text on coral and blue keys (Isometric) for AA; the RPG MP bar is gold (no blue in the palette); Command-Palette and Scrollytelling split heroes keep two columns; Spotlight titles rest at 62% ink so that they read without a mouse; Immersive 3D titles are smaller than the demo because Syne is very wide and Romanian words are long.
+- **Safari ignores `background-attachment:fixed` on iPhones:** the Spatial sky and the Spotlight light are then sized to the page, still readable.
+- **Scroll motion needs `animation-timeline`.** Browsers without it show the finished state.
+- **An element look on a fullbleed or banner primary button keeps the pack's inverted button,** which can be a pale pill without an edge on a pale page (Bento).

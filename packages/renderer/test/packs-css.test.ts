@@ -2,10 +2,129 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal", "bento-grid", "anti-design-chaos", "isometric-world", "scrollytelling", "kinetic-typography", "conversational-ui", "command-palette-saas", "data-dense-dashboard", "rpg-quest-ui", "spatial-ui", "immersive-3d", "spotlight-cursor"] as const;
+
+/** For every declaration of a property, the preludes of the blocks around it, joined with " | ". */
+function declarationParents(css: string, property: string): string[] {
+  const out: string[] = [];
+  const open: string[] = [];
+  let start = 0;
+  let quote = "";
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i]!;
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"') quote = ch;
+    else if (ch === "{" || ch === "}" || ch === ";") {
+      const text = css.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, "").trim();
+      if (ch === "{") open.push(text);
+      else if (new RegExp(`^(?:-webkit-)?${property}:`).test(text) && !/:none$/.test(text)) out.push(open.join(" | "));
+      if (ch === "}") open.pop();
+      start = i + 1;
+    }
+  }
+  return out;
+}
+
+it("declarationParents finds declarations and the blocks around them", () => {
+  const css = '@media (a){@supports (x:view()){.b{content:"{;";x:view();y:1}}}.c{x:1;x:none}';
+  expect(declarationParents(css, "x")).toEqual(["@media (a) | @supports (x:view()) | .b", ".c"]);
+});
+
+/** What every pack of Plan 11 keeps, whatever it looks like. */
+function commonChecks(css: string): void {
+  expect(css).toContain(".wf-form__status:empty{display:none}");
+  expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline:(?:[^;}]*[^.\d;}])?([2-9]|\d{2,})px/);
+  // Romanian comma-below needs line-height >= 1.1, also where the base rules are more specific.
+  for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  expect(css).toMatch(/\.wf-hero--editorial \.wf-hero__title\{[^}]*?line-height:1\.[1-9]/);
+  expect(css).toMatch(/\.wf-cta \.wf-cta__heading\{[^}]*?line-height:1\.[1-9]/);
+  // The scrim over a fullbleed picture belongs to the base stylesheet.
+  expect(css).not.toMatch(/\.wf-hero--fullbleed[^{},]*\.wf-hero__media::after/);
+  expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
+  // The page's reduced-motion rule shortens timed animations; scroll timelines ignore durations.
+  for (const parents of declarationParents(css, "animation-timeline")) {
+    expect(parents).toMatch(/@media \(prefers-reduced-motion:no-preference\)/);
+    expect(parents).toContain("@supports (animation-timeline:");
+  }
+  // Pointer variables always have a fallback: touch, keyboard and the editor preview never set them.
+  expect(css).not.toMatch(/var\(--wf-(?:px|py|mx|my|tx|ty)\)/);
+  // Motion that starts by itself and goes on for more than 5 seconds needs a pause button (WCAG 2.2.2).
+  expect(css).not.toMatch(/\binfinite\b/);
+  for (const parents of declarationParents(css, "backdrop-filter")) expect(parents).toMatch(/@supports[^|]*backdrop-filter/);
+}
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "bento-grid": (css) => {
+    commonChecks(css);
+    // Tiles of several sizes on a dense grid.
+    expect(css).toContain("grid-auto-flow:dense");
+    expect(css).toMatch(/grid-column:span 2/);
+    expect(css).toMatch(/grid-row:span 2/);
+    expect(css).toContain("translateY(-3px)");
+  },
+  "anti-design-chaos": (css) => {
+    commonChecks(css);
+    expect(css).toContain("steps(");
+    expect(css).toContain("rotate(");
+    expect(css).toContain("var(--color-x1)");
+    for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) expect(m[1]!.trim(), m[0]).toBe("0");
+  },
+  "isometric-world": (css) => {
+    commonChecks(css);
+    expect(css).toContain('url("data:image/svg+xml');
+    expect(css).toContain("translateY(-8px)");
+  },
+  scrollytelling: (css) => {
+    commonChecks(css);
+    expect(css).toContain("animation-timeline:scroll(");
+    expect(css).toContain("animation-timeline:view(");
+    expect(css).toContain("position:sticky");
+  },
+  "kinetic-typography": (css) => {
+    commonChecks(css);
+    expect(declarationParents(css, "font-weight").some((p) => p.includes("@keyframes"))).toBe(true);
+    expect(css).toContain("var(--wf-tx,0)");
+  },
+  "conversational-ui": (css) => {
+    commonChecks(css);
+    // The tail corner, on alternating sides.
+    expect(css).toContain("border-bottom-left-radius:6px");
+    expect(css).toContain("border-bottom-right-radius:6px");
+    expect(css).toContain(":nth-child(even)");
+  },
+  "command-palette-saas": (css) => {
+    commonChecks(css);
+    expect(css).toContain("ui-monospace");
+    expect(css).toContain("border-bottom-width:2px");
+  },
+  "data-dense-dashboard": (css) => {
+    commonChecks(css);
+    expect(css).toContain("tabular-nums");
+    expect(css).toContain(":nth-child(even)");
+  },
+  "rpg-quest-ui": (css) => {
+    commonChecks(css);
+    expect(css).toContain("inset 0 0 0 2px");
+    expect(css).toMatch(/:active[^{}]*\{[^}]*translateY\(3px\)/);
+  },
+  "spatial-ui": (css) => {
+    commonChecks(css);
+    expect(css).toContain("backdrop-filter:blur(");
+    expect(css).toContain("var(--wf-mx,50%)");
+  },
+  "immersive-3d": (css) => {
+    commonChecks(css);
+    expect(css).toContain("transform-style:preserve-3d");
+    expect(css).toContain("translateZ(");
+    expect(css).toContain("var(--wf-tx,0)");
+  },
+  "spotlight-cursor": (css) => {
+    commonChecks(css);
+    expect(css).toContain("var(--wf-px,50vw)");
+    expect(css).toContain("var(--wf-mx,50%)");
+  },
   "wabi-sabi-minimal": (css) => {
     // Slow 900ms motion, the SVG ink line, and no shadows at all.
     expect(css.includes("900ms") || css.includes("var(--dur)")).toBe(true);

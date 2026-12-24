@@ -69,6 +69,11 @@ export function checkProdConfig(files: { api: string; sites: string; editor: str
     }
   }
 
+  // Without this, Cloudflare serves the font files on the API's own address before the worker is asked.
+  if (isObj(api) && get(api, "assets", "run_worker_first") !== true) {
+    errors.push(`${FILES.api}: env.production.assets.run_worker_first must be true`);
+  }
+
   // Domains
   let appDomain = "";
   let sitesDomain = "";

@@ -18,6 +18,12 @@ SITES_URL_TEMPLATE = "http://{slug}.webfy.localhost:8788"
 binding = "SITES"
 bucket_name = "webfy-sites"
 
+# Font files copied into every published site. The worker runs first on every request, so they are not public here.
+[assets]
+directory = "../../packages/fonts/files"
+binding = "FONTS"
+run_worker_first = true
+
 # Secrets (set with `wrangler secret put`, or .dev.vars locally): ADMIN_TOKEN, TURNSTILE_SECRET
 
 [triggers]
@@ -46,6 +52,12 @@ SITES_URL_TEMPLATE = "https://{slug}.webfy.page"
 [[env.production.r2_buckets]]
 binding = "SITES"
 bucket_name = "webfy-sites"
+
+# Font files copied into every published site. The worker runs first on every request, so they are not public here.
+[env.production.assets]
+directory = "../../packages/fonts/files"
+binding = "FONTS"
+run_worker_first = true
 
 [[env.production.d1_databases]]
 binding = "DB"

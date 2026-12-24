@@ -129,7 +129,11 @@ describe("publish", () => {
         expect(obj.httpMetadata?.contentType).toBe("font/woff2");
         expect(obj.size).toBeGreaterThan(10_000);
         // A woff2 file starts with the "wOF2" signature: the bytes were stored as-is.
-        expect(new TextDecoder().decode((await obj.arrayBuffer()).slice(0, 4))).toBe("wOF2");
+        const data = await obj.arrayBuffer();
+        expect(new TextDecoder().decode(data.slice(0, 4))).toBe("wOF2");
+        // …and they are those of the file: its name holds the start of their SHA-256.
+        const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        expect(k).toContain(`.${sha.slice(0, 8)}.woff2`);
       }
     }
     expect(deploy.bytes).toBe(total);
@@ -272,6 +276,21 @@ describe("publish", () => {
     const over = await publish(d, id);
     expect(over.status).toBe(429);
     expect(await over.json()).toEqual({ error: "too_many_publishes" });
+  });
+
+  it("a missing font file fails the publish and leaves the previous deploy active", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-nofont");
+    const first = ((await (await publish(u, id)).json()) as PubRes).deploy;
+    // A style no other test publishes: loaded fonts are kept in memory.
+    await env.DB.prepare("UPDATE sites SET document = json_set(document, '$.theme.pack', 'rpg-quest-ui') WHERE id = ?").bind(id).run();
+    const spy = vi.spyOn(env.FONTS, "fetch").mockResolvedValue(new Response("not found", { status: 404 }));
+    const res = await publish(u, id);
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "publish_failed" });
+    const { deploys } = (await (await api(u.cookie, "GET", `/sites/${id}/deploys`)).json()) as { deploys: { id: string; active: boolean }[] };
+    expect(deploys.map((d) => [d.id, d.active])).toEqual([[first.id, true]]);
   });
 
   it("failed upload leaves previous deploy active and cleans up", async () => {

@@ -731,6 +731,216 @@ export const FONT_FACES: readonly FontFace[] = [
     "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
   },
   {
+    "family": "Plus Jakarta Sans Variable",
+    "file": "plus-jakarta-sans-latin.woff2",
+    "hash": "153fc85b",
+    "weight": "200 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Plus Jakarta Sans Variable",
+    "file": "plus-jakarta-sans-latin-ext.woff2",
+    "hash": "38e3b8fd",
+    "weight": "200 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Anton",
+    "file": "anton-latin-400.woff2",
+    "hash": "d0fa07ff",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Anton",
+    "file": "anton-latin-ext-400.woff2",
+    "hash": "0d17b788",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Rubik Variable",
+    "file": "rubik-latin.woff2",
+    "hash": "691cd1d9",
+    "weight": "300 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Rubik Variable",
+    "file": "rubik-latin-ext.woff2",
+    "hash": "09472f21",
+    "weight": "300 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Newsreader Variable",
+    "file": "newsreader-latin.woff2",
+    "hash": "62981321",
+    "weight": "200 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Newsreader Variable",
+    "file": "newsreader-latin-ext.woff2",
+    "hash": "ac6fa9ed",
+    "weight": "200 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Public Sans Variable",
+    "file": "public-sans-latin.woff2",
+    "hash": "5ed4d31c",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Public Sans Variable",
+    "file": "public-sans-latin-ext.woff2",
+    "hash": "3a00a32f",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Bricolage Grotesque Variable",
+    "file": "bricolage-grotesque-latin.woff2",
+    "hash": "183c5d98",
+    "weight": "200 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Bricolage Grotesque Variable",
+    "file": "bricolage-grotesque-latin-ext.woff2",
+    "hash": "a64346ad",
+    "weight": "200 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Onest Variable",
+    "file": "onest-latin.woff2",
+    "hash": "052df745",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Onest Variable",
+    "file": "onest-latin-ext.woff2",
+    "hash": "14e7d307",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Inter Tight Variable",
+    "file": "inter-tight-latin.woff2",
+    "hash": "77fefe8c",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Inter Tight Variable",
+    "file": "inter-tight-latin-ext.woff2",
+    "hash": "fd9bedda",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "IBM Plex Sans Variable",
+    "file": "ibm-plex-sans-latin.woff2",
+    "hash": "e2291e84",
+    "weight": "100 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "IBM Plex Sans Variable",
+    "file": "ibm-plex-sans-latin-ext.woff2",
+    "hash": "d160e209",
+    "weight": "100 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "MedievalSharp",
+    "file": "medievalsharp-latin-400.woff2",
+    "hash": "5cc53d21",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "MedievalSharp",
+    "file": "medievalsharp-latin-ext-400.woff2",
+    "hash": "eb1ae579",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Alegreya Sans",
+    "file": "alegreya-sans-latin-400.woff2",
+    "hash": "b2a5a35a",
+    "weight": "400",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Alegreya Sans",
+    "file": "alegreya-sans-latin-ext-400.woff2",
+    "hash": "c76008bc",
+    "weight": "400",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Alegreya Sans",
+    "file": "alegreya-sans-latin-700.woff2",
+    "hash": "5acd19a5",
+    "weight": "700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Alegreya Sans",
+    "file": "alegreya-sans-latin-ext-700.woff2",
+    "hash": "8f289f33",
+    "weight": "700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Lexend Variable",
+    "file": "lexend-latin.woff2",
+    "hash": "b7e7538f",
+    "weight": "100 900",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Lexend Variable",
+    "file": "lexend-latin-ext.woff2",
+    "hash": "b5d815d4",
+    "weight": "100 900",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Syne Variable",
+    "file": "syne-latin.woff2",
+    "hash": "68b623f0",
+    "weight": "400 800",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Syne Variable",
+    "file": "syne-latin-ext.woff2",
+    "hash": "83885b13",
+    "weight": "400 800",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
+    "family": "Familjen Grotesk Variable",
+    "file": "familjen-grotesk-latin.woff2",
+    "hash": "414d5dfe",
+    "weight": "400 700",
+    "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  {
+    "family": "Familjen Grotesk Variable",
+    "file": "familjen-grotesk-latin-ext.woff2",
+    "hash": "c53f18ec",
+    "weight": "400 700",
+    "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+  },
+  {
     "family": "Bowlby One",
     "file": "archivo-black-latin-ext-400.woff2",
     "hash": "a69dfe4f",
@@ -813,5 +1023,19 @@ export const FONT_FACES: readonly FontFace[] = [
     "hash": "0afa0101",
     "weight": "400",
     "unicodeRange": "U+0102-0103,U+015E-015F,U+0162-0163,U+0218-021B"
+  },
+  {
+    "family": "Rubik Variable",
+    "file": "onest-latin-ext.woff2",
+    "hash": "14e7d307",
+    "weight": "300 900",
+    "unicodeRange": "U+0162-0163"
+  },
+  {
+    "family": "Bricolage Grotesque Variable",
+    "file": "plus-jakarta-sans-latin-ext.woff2",
+    "hash": "38e3b8fd",
+    "weight": "200 800",
+    "unicodeRange": "U+0162-0163"
   }
 ];

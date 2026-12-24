@@ -27,7 +27,7 @@ const styleRules = (css: string) => preludes(css).filter((p) => !p.startsWith("@
 describe("LOOKS", () => {
   it("lists the palettes, then the packs, with their colours", () => {
     expect(LOOKS.map((l) => l.id)).toEqual([...Object.keys(PALETTES), ...STYLE_PACK_IDS]);
-    expect(LOOKS).toHaveLength(33);
+    expect(LOOKS).toHaveLength(45);
     for (const l of LOOKS) for (const c of Object.values(l.colors)) expect(c, l.id).toMatch(/^#[0-9A-Fa-f]{6}$/);
     expect(LOOKS.find((l) => l.id === "midnight")).toMatchObject({ kind: "palette", scheme: "dark", name: "Midnight" });
   });
@@ -168,4 +168,32 @@ describe("FONT_OPTIONS", () => {
   });
   const families1 = (stack: string) => siteFontFaces(site([null], {}, {})).concat(allFaces()).filter((f) => stack.startsWith(`"${f.family}"`));
   const allFaces = () => STYLE_PACK_IDS.flatMap((pack) => fontFacesFor({ ...site([null]).theme, pack })).concat(["inter", "classic", "mono-accent"].flatMap((fontPair) => fontFacesFor({ ...site([null]).theme, fontPair })));
+});
+
+describe("a pack on one element", () => {
+  const css = (type: "hero" | "cta" | "footer", variant: string, path: string, pack: string) => {
+    const doc = createStarterSite("T") as SiteDocument;
+    const section = doc.pages[0]!.sections[0]!;
+    Object.assign(section, { type, variant, style: { elements: { [path]: { look: pack } } } });
+    return lookCss(doc);
+  };
+  it("does not take the ink of a banner, hero or footer that the element does not sit on", () => {
+    // The element has its own background: these colours were picked for another one.
+    expect(STYLE_PACKS["immersive-3d"]!.css).toMatch(/\.wf-cta--banner \.wf-btn--secondary\{color:/);
+    expect(css("cta", "banner", "secondary.label", "immersive-3d")).not.toMatch(/\.wf-cta--banner \.wf-btn--secondary:where\([^{]*\{color:/);
+    expect(STYLE_PACKS["bento-grid"]!.css).toMatch(/\.wf-hero--split \.wf-eyebrow/);
+    expect(css("hero", "split", "eyebrow", "bento-grid")).not.toMatch(/\.wf-hero--split \.wf-eyebrow:where\([^{]*\{[^}]*(?<!-)color:var\(--color-on-accent-fill\)/);
+    expect(css("footer", "columns", "text", "anti-design-chaos")).not.toMatch(/\.wf-footer--columns \.wf-footer__text:where\([^{]*\{[^}]*(?<!-)color:var\(--color-bg\)/);
+  });
+  it("keeps the hover colour of a button whose fill is painted by a pseudo-element", () => {
+    expect(css("hero", "fullbleed", "primary.label", "art-deco-luxe")).toMatch(/\.wf-hero--fullbleed \.wf-btn:hover:where\([^{]*\{color:var\(--color-on-accent-fill\)/);
+  });
+  it("rounds a box of text without cutting off its letters", () => {
+    expect(css("hero", "split", "title", "kinetic-typography")).toContain("border-radius:1.5rem;border:");
+    expect(css("hero", "split", "title", "organic-fluid")).toContain("border-radius:1.5rem;border:");
+    expect(css("hero", "split", "title", "bento-grid")).toContain("border-radius:var(--radius);border:");
+  });
+  it("keeps rules that paint the background as well", () => {
+    expect(css("cta", "banner", "primary.label", "immersive-3d")).toMatch(/\.wf-cta--banner \.wf-btn--primary:where\([^{]*\{background:var\(--color-bg\);color:var\(--color-text\)/);
+  });
 });

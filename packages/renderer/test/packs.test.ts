@@ -52,12 +52,14 @@ function accentSoftBand(id: string): { vars: Record<string, string>; surface: st
 }
 
 describe("style pack ids", () => {
-  it("are exactly the twenty-eight packs", () => {
+  it("are exactly the forty packs", () => {
     expect(STYLE_PACK_IDS).toEqual([
       "neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine",
       "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth",
       "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art",
       "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal",
+      "bento-grid", "anti-design-chaos", "isometric-world", "scrollytelling", "kinetic-typography", "conversational-ui",
+      "command-palette-saas", "data-dense-dashboard", "rpg-quest-ui", "spatial-ui", "immersive-3d", "spotlight-cursor",
     ]);
   });
 });
