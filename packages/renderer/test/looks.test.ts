@@ -27,7 +27,7 @@ const styleRules = (css: string) => preludes(css).filter((p) => !p.startsWith("@
 describe("LOOKS", () => {
   it("lists the palettes, then the packs, with their colours", () => {
     expect(LOOKS.map((l) => l.id)).toEqual([...Object.keys(PALETTES), ...STYLE_PACK_IDS]);
-    expect(LOOKS).toHaveLength(33);
+    expect(LOOKS).toHaveLength(45);
     for (const l of LOOKS) for (const c of Object.values(l.colors)) expect(c, l.id).toMatch(/^#[0-9A-Fa-f]{6}$/);
     expect(LOOKS.find((l) => l.id === "midnight")).toMatchObject({ kind: "palette", scheme: "dark", name: "Midnight" });
   });

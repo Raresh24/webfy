@@ -8,7 +8,7 @@ import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
-import { lookCss, pagePackCss } from "./looks";
+import { lookCss, pagePackCss, usesPointer } from "./looks";
 import { themeCss } from "./theme";
 
 export interface RenderedFile {
@@ -78,7 +78,7 @@ export function renderSite(
   const cssPath = hashed("site", "css", css);
   const hasGallery = doc.pages.some((page) => page.sections.some((s) => s.type === "gallery"));
   const hasForm = doc.pages.some((page) => page.sections.some((s) => s.type === "form"));
-  const js = siteJs({ menu: hasNavbar, gallery: hasGallery, form: hasForm });
+  const js = siteJs({ menu: hasNavbar, gallery: hasGallery, form: hasForm, pointer: usesPointer(doc) });
   const jsPath = js === null ? null : hashed("site", "js", js);
   const assets = { css: cssPath, js: jsPath };
   const siteUrl = opts.siteUrl.replace(/\/+$/, "");

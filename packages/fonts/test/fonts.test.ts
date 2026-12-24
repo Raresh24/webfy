@@ -37,7 +37,7 @@ describe("@webfy/fonts", () => {
 
   it("registers stand-in faces after the family's own faces", () => {
     const families = new Set(FONT_FACES.filter(isStandIn).map((f) => f.family));
-    expect(families.size).toBe(11);
+    expect(families.size).toBe(13);
     for (const family of families) {
       const own = FONT_FACES.filter((f) => f.family === family);
       const firstStandIn = own.findIndex(isStandIn);
@@ -62,7 +62,7 @@ describe("@webfy/fonts", () => {
 
   it("ships a licence file for every family", () => {
     const slugs = new Set(FONT_FACES.map((f) => f.file.replace(/-latin(-ext)?(-\d+)?\.woff2$/, "")));
-    expect(slugs.size).toBe(51);
+    expect(slugs.size).toBe(65);
     for (const slug of slugs) {
       const apache = APACHE.has(slug);
       const file = apache ? `APACHE-${slug}.txt` : `OFL-${slug}.txt`;
@@ -123,6 +123,20 @@ describe("@webfy/fonts", () => {
       "DM Mono",
       "Cormorant Garamond Variable",
       "Karla Variable",
+      "Plus Jakarta Sans Variable",
+      "Anton",
+      "Rubik Variable",
+      "Newsreader Variable",
+      "Public Sans Variable",
+      "Bricolage Grotesque Variable",
+      "Onest Variable",
+      "Inter Tight Variable",
+      "IBM Plex Sans Variable",
+      "MedievalSharp",
+      "Alegreya Sans",
+      "Lexend Variable",
+      "Syne Variable",
+      "Familjen Grotesk Variable",
     ]) {
       expect(families, name).toContain(name);
     }
@@ -132,7 +146,7 @@ describe("@webfy/fonts", () => {
     for (const face of FONT_FACES) {
       const bytes = read(face.file);
       expect(face.hash).toBe(createHash("sha256").update(bytes).digest("hex").slice(0, 8));
-      expect(fontBytes(face.file)).toEqual(bytes);
+      expect(Buffer.compare(fontBytes(face.file), bytes), face.file).toBe(0);
     }
   });
 

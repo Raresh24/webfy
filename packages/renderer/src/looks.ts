@@ -65,6 +65,12 @@ export function usedLooks(doc: SiteDocument): Map<string, { section: boolean; el
   return used;
 }
 
+/** Whether the page's pack or a look on it follows the pointer. */
+export function usesPointer(doc: SiteDocument): boolean {
+  if (packOf(doc.theme)?.pointer) return true;
+  return [...usedLooks(doc).keys()].some((look) => packOf(lookTheme(doc.theme, look))?.pointer);
+}
+
 // --- Scoping a pack stylesheet -------------------------------------------------------------------------------
 
 interface CssNode {
@@ -245,16 +251,16 @@ export function pagePackCss(doc: SiteDocument): string {
 
 // How packs lay out repeated items. An item with a look or a background of its own needs padding where the design
 // around it has none; items that are boxes already keep theirs, because their pictures bleed by exactly that much.
-export const BOXED_GRID = new Set(["art-deco-luxe", "aurora-gradient", "botanical-earth", "claymorphism", "comic-halftone", "dopamine-playful", "grainy-gradient", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "pixel-art", "risograph-duotone", "y2k-chrome"]);
-export const BOXED_NUMBERED = new Set(["comic-halftone", "dopamine-playful", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "risograph-duotone", "y2k-chrome"]);
+export const BOXED_GRID = new Set(["anti-design-chaos", "art-deco-luxe", "aurora-gradient", "bento-grid", "botanical-earth", "claymorphism", "comic-halftone", "command-palette-saas", "conversational-ui", "data-dense-dashboard", "dopamine-playful", "grainy-gradient", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "pixel-art", "risograph-duotone", "rpg-quest-ui", "spatial-ui", "spotlight-cursor", "y2k-chrome"]);
+export const BOXED_NUMBERED = new Set(["anti-design-chaos", "bento-grid", "comic-halftone", "command-palette-saas", "conversational-ui", "data-dense-dashboard", "dopamine-playful", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "paper-collage", "risograph-duotone", "rpg-quest-ui", "spatial-ui", "spotlight-cursor", "y2k-chrome"]);
 /** The number stands above the title instead of in the corner beside it. */
 export const STACKED_NUMBERED = new Set(["swiss-grid", "editorial-magazine"]);
-export const FLAT_TESTIMONIALS = new Set(["swiss-grid", "editorial-magazine", "wabi-sabi-minimal"]);
+export const FLAT_TESTIMONIALS = new Set(["editorial-magazine", "scrollytelling", "swiss-grid", "wabi-sabi-minimal"]);
 
 // The other side of each list. A test makes a new pack be put on one side.
-export const PADDED_GRID = new Set(["accessible-calm", "blueprint-technical", "dark-futuristic", "editorial-magazine", "neon-maximalism", "noir-cinematic", "organic-fluid", "retro-desktop", "skeuo-hardware", "soft-neumorphism", "swiss-grid", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
-export const CORNER_NUMBERED = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "dark-futuristic", "grainy-gradient", "neon-maximalism", "noir-cinematic", "organic-fluid", "pixel-art", "retro-desktop", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
-export const BOXED_TESTIMONIALS = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "comic-halftone", "dark-futuristic", "dopamine-playful", "grainy-gradient", "liquid-glass", "memphis-pop", "neo-brutalism", "neon-maximalism", "noir-cinematic", "organic-fluid", "paper-collage", "pixel-art", "retro-desktop", "risograph-duotone", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "y2k-chrome"]);
+export const PADDED_GRID = new Set(["accessible-calm", "blueprint-technical", "dark-futuristic", "editorial-magazine", "neon-maximalism", "noir-cinematic", "organic-fluid", "retro-desktop", "scrollytelling", "skeuo-hardware", "soft-neumorphism", "swiss-grid", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
+export const CORNER_NUMBERED = new Set(["accessible-calm", "art-deco-luxe", "aurora-gradient", "blueprint-technical", "botanical-earth", "claymorphism", "dark-futuristic", "grainy-gradient", "neon-maximalism", "noir-cinematic", "organic-fluid", "pixel-art", "retro-desktop", "scrollytelling", "skeuo-hardware", "soft-neumorphism", "synthwave-grid", "terminal-tui", "wabi-sabi-minimal"]);
+export const BOXED_TESTIMONIALS = new Set(["accessible-calm", "anti-design-chaos", "art-deco-luxe", "aurora-gradient", "bento-grid", "blueprint-technical", "botanical-earth", "claymorphism", "comic-halftone", "command-palette-saas", "conversational-ui", "dark-futuristic", "data-dense-dashboard", "dopamine-playful", "grainy-gradient", "immersive-3d", "isometric-world", "kinetic-typography", "liquid-glass", "memphis-pop", "neo-brutalism", "neon-maximalism", "noir-cinematic", "organic-fluid", "paper-collage", "pixel-art", "retro-desktop", "risograph-duotone", "rpg-quest-ui", "skeuo-hardware", "soft-neumorphism", "spatial-ui", "spotlight-cursor", "synthwave-grid", "terminal-tui", "y2k-chrome"]);
 
 /** What to add to an item with its own background: nothing, padding, or padding around a number in the corner. */
 export function itemPadding(pack: string | undefined, type: string, variant: string): "own" | "pad" | "number" {

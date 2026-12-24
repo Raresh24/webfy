@@ -99,7 +99,45 @@ else{var c=d&&typeof d.error==="string"&&Object.prototype.hasOwnProperty.call(CO
 })();
 `;
 
-export function siteJs(features: { menu: boolean; gallery: boolean; form: boolean }): string | null {
-  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : "", features.form ? FORM_JS : ""].filter(Boolean);
+/**
+ * Tells the stylesheet where the mouse is, for packs with `pointer`: `--wf-px`/`--wf-py` on `:root` (px in the
+ * viewport) and, on the element under it, `--wf-mx`/`--wf-my` (percent) and `--wf-tx`/`--wf-ty` (-1 to 1 from its
+ * centre). Only for a mouse or pen, and not with reduced motion; the stylesheets have fallbacks for everyone else.
+ */
+export const POINTER_JS = `(function(){
+var root=document.documentElement,SEL=".wf-cards__item,.wf-testimonials__item,.wf-gallery__item,.wf-btn,.wf-hero";
+var still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)");
+var last=null,queued=false,hot=[];
+function clear(list){list.forEach(function(n){n.style.removeProperty("--wf-tx");n.style.removeProperty("--wf-ty");});}
+function draw(){
+queued=false;
+if(!last)return;
+var x=last.clientX,y=last.clientY,now=[],n=last.target&&last.target.closest?last.target.closest(SEL):null;
+root.style.setProperty("--wf-px",x+"px");
+root.style.setProperty("--wf-py",y+"px");
+while(n){now.push(n);n=n.parentElement?n.parentElement.closest(SEL):null;}
+clear(hot.filter(function(h){return now.indexOf(h)<0;}));
+hot=now;
+now.map(function(el){return[el,el.getBoundingClientRect()];}).forEach(function(p){
+var s=p[0].style,r=p[1];
+if(!r.width||!r.height)return;
+var fx=Math.min(1,Math.max(0,(x-r.left)/r.width)),fy=Math.min(1,Math.max(0,(y-r.top)/r.height));
+s.setProperty("--wf-mx",(fx*100).toFixed(1)+"%");
+s.setProperty("--wf-my",(fy*100).toFixed(1)+"%");
+s.setProperty("--wf-tx",(fx*2-1).toFixed(3));
+s.setProperty("--wf-ty",(fy*2-1).toFixed(3));
+});
+}
+document.addEventListener("pointermove",function(e){
+if(e.pointerType==="touch"||(still&&still.matches))return;
+last=e;
+if(!queued){queued=true;window.requestAnimationFrame(draw);}
+},{passive:true});
+root.addEventListener("pointerleave",function(){last=null;clear(hot);hot=[];root.style.removeProperty("--wf-px");root.style.removeProperty("--wf-py");});
+})();
+`;
+
+export function siteJs(features: { menu: boolean; gallery: boolean; form: boolean; pointer: boolean }): string | null {
+  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : "", features.form ? FORM_JS : "", features.pointer ? POINTER_JS : ""].filter(Boolean);
   return parts.length ? parts.join("\n") : null;
 }

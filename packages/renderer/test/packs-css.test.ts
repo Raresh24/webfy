@@ -2,10 +2,98 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PACKS } from "../src/index";
 
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
-const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal"] as const;
+const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal", "bento-grid", "anti-design-chaos", "isometric-world", "scrollytelling", "kinetic-typography", "conversational-ui", "command-palette-saas", "data-dense-dashboard", "rpg-quest-ui", "spatial-ui", "immersive-3d", "spotlight-cursor"] as const;
+
+/** What every pack of Plan 11 keeps, whatever it looks like. */
+function commonChecks(css: string): void {
+  expect(css).toContain(".wf-form__status:empty{display:none}");
+  expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline:[^;}]*\b([2-9]|\d{2,})px/);
+  // Romanian comma-below needs line-height >= 1.1, also where the base rules are more specific.
+  for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
+  expect(css).toMatch(/\.wf-hero--editorial \.wf-hero__title\{[^}]*?line-height:1\.[1-9]/);
+  expect(css).toMatch(/\.wf-cta \.wf-cta__heading\{[^}]*?line-height:1\.[1-9]/);
+  // The scrim over a fullbleed picture belongs to the base stylesheet.
+  expect(css).not.toMatch(/\.wf-hero--fullbleed[^{},]*\.wf-hero__media::after/);
+  expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
+  // The page has its own reduced-motion rule for timed animations; scroll timelines ignore durations.
+  for (const part of css.split("animation-timeline:").slice(0, -1)) expect(part).toMatch(/@media \(prefers-reduced-motion:no-preference\)/);
+  if (css.includes("animation-timeline:")) expect(css).toContain("@supports (animation-timeline:");
+  // Pointer variables always have a fallback: touch, keyboard and the editor preview never set them.
+  expect(css).not.toMatch(/var\(--wf-(?:px|py|mx|my|tx|ty)\)/);
+  if (css.includes("backdrop-filter")) expect(css.split("@supports")[0]).not.toMatch(/backdrop-filter:/);
+}
 
 /** Pack-specific assertions, keyed by pack id. */
 const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = {
+  "bento-grid": (css) => {
+    commonChecks(css);
+    // Tiles of several sizes on a dense grid.
+    expect(css).toContain("grid-auto-flow:dense");
+    expect(css).toMatch(/grid-column:span 2/);
+    expect(css).toMatch(/grid-row:span 2/);
+    expect(css).toContain("translateY(-3px)");
+  },
+  "anti-design-chaos": (css) => {
+    commonChecks(css);
+    expect(css).toContain("steps(");
+    expect(css).toContain("rotate(");
+    expect(css).toContain("var(--color-x1)");
+    for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) expect(m[1]!.trim(), m[0]).toBe("0");
+  },
+  "isometric-world": (css) => {
+    commonChecks(css);
+    expect(css).toContain('url("data:image/svg+xml');
+    expect(css).toContain("translateY(-8px)");
+  },
+  scrollytelling: (css) => {
+    commonChecks(css);
+    expect(css).toContain("animation-timeline:scroll(");
+    expect(css).toContain("animation-timeline:view(");
+    expect(css).toContain("position:sticky");
+  },
+  "kinetic-typography": (css) => {
+    commonChecks(css);
+    expect(css).toMatch(/@keyframes [\w-]+\{[^@]*font-weight:/);
+    expect(css).toContain("var(--wf-tx,0)");
+  },
+  "conversational-ui": (css) => {
+    commonChecks(css);
+    // The tail corner, on alternating sides.
+    expect(css).toContain("border-bottom-left-radius:6px");
+    expect(css).toContain("border-bottom-right-radius:6px");
+    expect(css).toContain(":nth-child(even)");
+  },
+  "command-palette-saas": (css) => {
+    commonChecks(css);
+    expect(css).toContain("ui-monospace");
+    expect(css).toContain("border-bottom-width:2px");
+  },
+  "data-dense-dashboard": (css) => {
+    commonChecks(css);
+    expect(css).toContain("tabular-nums");
+    expect(css).toContain(":nth-child(even)");
+  },
+  "rpg-quest-ui": (css) => {
+    commonChecks(css);
+    expect(css).toContain("inset 0 0 0 2px");
+    expect(css).toMatch(/:active[^{}]*\{[^}]*translateY\(3px\)/);
+  },
+  "spatial-ui": (css) => {
+    commonChecks(css);
+    expect(css).toContain("backdrop-filter:blur(");
+    expect(css).toContain("var(--wf-mx,50%)");
+  },
+  "immersive-3d": (css) => {
+    commonChecks(css);
+    expect(css).toContain("transform-style:preserve-3d");
+    expect(css).toContain("translateZ(");
+    expect(css).toContain("var(--wf-tx,0)");
+  },
+  "spotlight-cursor": (css) => {
+    commonChecks(css);
+    expect(css).toContain("var(--wf-px,50vw)");
+    expect(css).toContain("var(--wf-mx,50%)");
+  },
   "wabi-sabi-minimal": (css) => {
     // Slow 900ms motion, the SVG ink line, and no shadows at all.
     expect(css.includes("900ms") || css.includes("var(--dur)")).toBe(true);

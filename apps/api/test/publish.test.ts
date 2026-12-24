@@ -1,3 +1,4 @@
+import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
@@ -272,6 +273,25 @@ describe("publish", () => {
     const over = await publish(d, id);
     expect(over.status).toBe(429);
     expect(await over.json()).toEqual({ error: "too_many_publishes" });
+  });
+
+  it("does not serve the font files itself", async () => {
+    const res = await SELF.fetch("http://api.test/inter-latin.woff2");
+    expect(res.status).toBe(404);
+    expect((await res.arrayBuffer()).byteLength).toBeLessThan(1000);
+  });
+
+  it("a missing font file fails the publish and leaves the previous deploy active", async () => {
+    const u = await realUser();
+    const id = await newSite(u, "pub-nofont");
+    const first = ((await (await publish(u, id)).json()) as PubRes).deploy;
+    const spy = vi.spyOn(env.FONTS, "fetch").mockResolvedValue(new Response("not found", { status: 404 }));
+    const res = await publish(u, id);
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "publish_failed" });
+    const { deploys } = (await (await api(u.cookie, "GET", `/sites/${id}/deploys`)).json()) as { deploys: { id: string; active: boolean }[] };
+    expect(deploys.map((d) => [d.id, d.active])).toEqual([[first.id, true]]);
   });
 
   it("failed upload leaves previous deploy active and cleans up", async () => {

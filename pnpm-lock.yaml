@@ -10,9 +10,6 @@ importers:
 
   apps/api:
     dependencies:
-      '@webfy/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@webfy/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
