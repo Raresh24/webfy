@@ -23,6 +23,8 @@ type Props = {
   apply: Editor["apply"];
   /** Path of the selected element in the selected section. */
   selectedElement?: string | null;
+  /** Another number for every selection someone makes; the same while the element only changes place. */
+  elementPick?: number;
   /** Font size of that element on a desktop page, and how it shows. */
   measuredSize?: number | null;
   shown?: Shown | null;
@@ -33,7 +35,7 @@ type Props = {
 };
 
 export default function Inspector(props: Props) {
-  const { doc, selection, apply, selectedElement = null, measuredSize = null, shown = null, onSelectElement, focusColour = false, onColourFocused } = props;
+  const { doc, selection, apply, selectedElement = null, elementPick = 0, measuredSize = null, shown = null, onSelectElement, focusColour = false, onColourFocused } = props;
   const base = useId();
   const [tab, setTab] = useState<Tab>("selection");
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ selection: null, site: null, theme: null });
@@ -42,7 +44,7 @@ export default function Inspector(props: Props) {
   const { pageId, sectionId } = selection;
   useEffect(() => {
     setTab("selection");
-  }, [pageId, sectionId, selectedElement]);
+  }, [pageId, sectionId, selectedElement !== null, elementPick]);
   useEffect(() => {
     if (focusColour) setTab("selection");
   }, [focusColour]);
@@ -97,7 +99,7 @@ export default function Inspector(props: Props) {
           <>
             {selectedElement !== null && isSectionType(section.type) && (
               <ElementForm
-                key={`${section.id}:${selectedElement}`}
+                key={`${section.id}:${elementPick}`}
                 doc={doc}
                 section={section}
                 pageId={pageId}

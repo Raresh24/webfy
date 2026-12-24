@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent, typ
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
 import type { Section } from "@webfy/schema";
 import { SectionTile, sectionLabel } from "../panels/sectionMeta";
+import { backgroundBehind } from "./cssColor";
 import { findElement, findSection, visibleRect } from "./frameDom";
 import { BAR_HEIGHT, barTop, placeBeside, type Rect } from "./geometry";
 import type { Measured } from "./PreviewFrame";
@@ -39,7 +40,7 @@ type Props = {
 /** Room above the controls that their tooltips need, in screen px. */
 const TOOLTIP_ROOM = 34;
 
-/** How an element shows: its letters, or for an item only their colour. */
+/** How an element shows: its letters, or for an item only their colours. */
 function measure(el: HTMLElement): Measured | null {
   const s = el.ownerDocument.defaultView?.getComputedStyle(el);
   if (!s || el.dataset.wfBox !== undefined) return null;
@@ -52,6 +53,7 @@ function measure(el: HTMLElement): Measured | null {
     italic: s.fontStyle === "italic",
     align,
     color: s.color,
+    background: backgroundBehind(el),
   };
 }
 

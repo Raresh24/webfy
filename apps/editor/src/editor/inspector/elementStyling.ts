@@ -15,20 +15,21 @@ import { setElementStyle } from "../ops";
 import type { Editor } from "../useEditor";
 
 /** How the preview shows an element, whoever decided it (the page, a style pack or the person). */
-export type Shown = { bold: boolean; italic: boolean; align: "left" | "center" | "right"; color: string };
+export type Shown = { bold: boolean; italic: boolean; align: "left" | "center" | "right"; color: string; background: string };
 
 export type ElementRef = { doc: SiteDocument; section: Section; pageId: string; path: string };
 
 const MIN_SIZE = 10;
 const MAX_SIZE = 160;
 
-/** The next font size: small steps for small letters, larger ones for headings. */
+/** The next font size: small steps for small letters, larger ones for headings; the same size at the ends. */
 export function stepSize(size: number, direction: 1 | -1): number {
   const from = Math.round(size);
   // Going down, 24 and 64 still belong to the smaller steps, so that up and down meet at the same sizes.
   const at = direction > 0 ? from : from - 1;
   const step = at < 24 ? 2 : at < 64 ? 4 : 8;
-  return Math.min(MAX_SIZE, Math.max(MIN_SIZE, from + direction * step));
+  const next = Math.min(MAX_SIZE, Math.max(MIN_SIZE, from + direction * step));
+  return (next - size) * direction > 0 ? next : size; // the page's own size may be outside the range
 }
 
 function topField(section: Section, key: string): FieldDef | undefined {
@@ -73,17 +74,21 @@ export function elementStyling(at: ElementRef, apply: Editor["apply"], measuredS
   const style = elementStyleAt(section, path);
   const kind: ElementKind = elementKind(path);
   const size = style.size ?? (measuredSize === null ? null : Math.round(measuredSize));
-  /** `live`: many changes in a row (a drag in the colour picker, quick clicks on +) are one undo step. */
-  const set = (patch: Partial<ElementStyle>, live?: string) =>
-    apply((d) => setElementStyle(d, pageId, section.id, path, patch), live ? { key: `style:${section.id}:${path}:${live}` } : undefined);
+  /** `live`: many changes in a row (quick clicks on +) are one undo step; with `hold` also slow ones (a colour picker). */
+  const set = (patch: Partial<ElementStyle>, live?: string, hold?: boolean) =>
+    apply((d) => setElementStyle(d, pageId, section.id, path, patch), live ? { key: `style:${section.id}:${path}:${live}`, hold } : undefined);
   return {
     kind,
     style,
     set,
     size,
     canStep: (direction: 1 | -1) => size !== null && stepSize(size, direction) !== size,
-    step(direction: 1 | -1) {
-      if (size !== null) set({ size: stepSize(size, direction) }, "size");
+    /** Returns the new size; null when there is no step in that direction. */
+    step(direction: 1 | -1): number | null {
+      const next = size === null ? null : stepSize(size, direction);
+      if (next === null || next === size) return null;
+      set({ size: next }, "size");
+      return next;
     },
     bold: style.bold ?? shown?.bold ?? false,
     italic: style.italic ?? shown?.italic ?? false,

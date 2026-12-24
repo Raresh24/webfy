@@ -4,7 +4,7 @@ import { elementColors, type ElementKind } from "@webfy/renderer";
 import type { Section, SiteDocument } from "@webfy/schema";
 import type { Editor } from "../useEditor";
 import ColorField from "./ColorField";
-import { SameAsPage } from "./controls";
+import { SameAsPage, useSizeStatus } from "./controls";
 import { elementStyling, elementTitle, isHardToRead, type Shown } from "./elementStyling";
 import FontField from "./FontField";
 import LookField from "./LookField";
@@ -35,7 +35,7 @@ const ALIGNS = [
   { value: "right", label: "Right", Icon: AlignRight },
 ] as const;
 
-/** Style of the selected element, over what the page and its section give it. */
+/** Style of the selected element, over what the page and its section give it. Give each new selection a new key. */
 export default function ElementForm(props: Props) {
   const { doc, section, pageId, path, measuredSize, shown = null, apply, onClose, onSelectElement, focusColour, onColourFocused } = props;
   const sizeId = useId();
@@ -45,27 +45,29 @@ export default function ElementForm(props: Props) {
   const colourRef = useRef<HTMLDivElement>(null);
   const s = elementStyling({ doc, section, pageId, path }, apply, measuredSize, shown);
   const { kind, style, set } = s;
+  const [sizeStatus, saySize] = useSizeStatus(s.size);
   const { tokens } = elementColors(doc, section, path);
   const { tokens: around } = elementColors(doc, section, "");
   const item = kind === "item" ? null : (/^[^.]+\.\d+(?=\.)/.exec(path)?.[0] ?? null); // the card the text is in
   const letters = kind === "text" || kind === "button";
   const Icon = ICONS[kind];
 
-  // The settings of what was just selected are at the top.
+  // The settings of what was just selected are at the top. Not again when the element only changes place.
   useEffect(() => {
     const panel = rootRef.current?.closest(".editor__panel");
     if (panel) panel.scrollTop = 0;
-  }, [path, section.id]);
+  }, []);
 
   useEffect(() => {
     if (!focusColour) return;
     const field = colourRef.current;
     field?.scrollIntoView?.({ block: "nearest" });
     (field?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? field?.querySelector("button"))?.focus({ preventScroll: true });
-    // The focus ring alone does not show after a mouse click: point the field out once.
+    // The focus ring alone does not show after a mouse click: point the field out once, without fading if so asked.
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     field?.animate?.([{ backgroundColor: "var(--accent-soft)", boxShadow: "0 0 0 8px var(--accent-soft)" }, { backgroundColor: "transparent", boxShadow: "0 0 0 8px transparent" }], {
       duration: 1200,
-      easing: "ease-in",
+      easing: still ? "steps(1, end)" : "ease-in",
     });
     onColourFocused?.();
   }, [focusColour, onColourFocused]);
@@ -109,13 +111,15 @@ export default function ElementForm(props: Props) {
               label="Text colour"
               value={style.color}
               tokens={tokens}
-              onChange={(color, live) => set({ color }, live ? "color" : undefined)}
+              shown={shown?.color ?? tokens.text}
+              onChange={(color, gesture) => set({ color }, gesture && `color:${gesture}`, true)}
             />
             <ColorField
               label="Background"
               value={style.background}
               tokens={tokens}
-              onChange={(background, live) => set({ background }, live ? "background" : undefined)}
+              shown={shown?.background ?? tokens.bg}
+              onChange={(background, gesture) => set({ background }, gesture && `background:${gesture}`, true)}
             />
             {isHardToRead({ doc, section, pageId, path }, s.size) && (
               <p className="insp-caution" role="status">
@@ -138,14 +142,15 @@ export default function ElementForm(props: Props) {
                   {style.size !== undefined && <SameAsPage label="Size" onClick={() => set({ size: undefined })} />}
                 </div>
                 <div className="insp-stepper" role="group" aria-labelledby={sizeId}>
-                  <button type="button" aria-label="Smaller text" disabled={!s.canStep(-1)} onClick={() => s.step(-1)}>
+                  <button type="button" aria-label="Smaller text" aria-disabled={!s.canStep(-1) || undefined} onClick={() => saySize(s.step(-1))}>
                     <Minus size={14} aria-hidden="true" />
                   </button>
-                  <output>{s.size ?? "\u2013"}</output>
-                  <button type="button" aria-label="Larger text" disabled={!s.canStep(1)} onClick={() => s.step(1)}>
+                  <span className="insp-stepper__value">{s.size ?? "\u2013"}</span>
+                  <button type="button" aria-label="Larger text" aria-disabled={!s.canStep(1) || undefined} onClick={() => saySize(s.step(1))}>
                     <Plus size={14} aria-hidden="true" />
                   </button>
                 </div>
+                {sizeStatus}
               </div>
               <div className="insp-field">
                 <div className="insp-label-row">

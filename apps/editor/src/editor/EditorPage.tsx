@@ -112,7 +112,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   );
   const page = doc.pages.find((p) => p.id === selection.pageId);
   const section = page?.sections.find((s) => s.id === selection.sectionId);
-  const [selectedElement, selectElement] = useSelectedElement(section);
+  const [selectedElement, selectElement, elementPick] = useSelectedElement(section);
   const [measured, setMeasured] = useState<Measured | null>(null);
   // Sizes are stored for a desktop page; a smaller preview shows smaller letters.
   const measuredSize = device === "desktop" ? (measured?.size ?? null) : null;
@@ -305,6 +305,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
                 section &&
                 selectedElement !== null && (
                   <ElementToolbar
+                    key={elementPick}
                     doc={doc}
                     section={section}
                     pageId={selection.pageId}
@@ -334,6 +335,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               selection={selection}
               apply={apply}
               selectedElement={selectedElement}
+              elementPick={elementPick}
               measuredSize={measuredSize}
               shown={measured}
               onSelectElement={selectElement}

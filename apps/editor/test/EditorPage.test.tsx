@@ -288,5 +288,33 @@ describe("EditorPage", () => {
       expect(current()).toEqual(withCards);
       expect(frameProps.last?.selectedElement).toBe("items.0");
     });
+
+    it("the style panel stays as it is while the selected card changes place, and starts at the top for a new selection", async () => {
+      const { get } = await open(withCards);
+      const panel = document.querySelector<HTMLElement>(".editor__panel--right")!;
+      const button = (name: string | RegExp) => within(panel).getByRole("button", { name });
+      const click = (el: Element) => act(() => void fireEvent.click(el));
+      const same = (path: string) => {
+        expect(frameProps.last?.selectedElement).toBe(path);
+        expect(button(/^Look:/)).toHaveAttribute("aria-expanded", "true");
+        expect(panel.scrollTop).toBe(300);
+      };
+      click(get(cardsId, '[data-wf-item="items.1"]'));
+      click(button(/^Look:/));
+      panel.scrollTop = 300;
+      same("items.1");
+      click(button("Move card 2 up"));
+      same("items.0");
+      click(screen.getByRole("button", { name: /^Undo/ }));
+      same("items.1");
+      click(button("Remove card 1"));
+      same("items.0");
+      click(screen.getByRole("button", { name: /^Undo/ }));
+      same("items.1");
+
+      click(get(cardsId, '[data-wf-item="items.2"]'));
+      expect(button(/^Look:/)).toHaveAttribute("aria-expanded", "false");
+      expect(panel.scrollTop).toBe(0);
+    });
   });
 });

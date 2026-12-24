@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
 import ElementToolbar from "../src/editor/canvas/ElementToolbar";
@@ -24,7 +24,7 @@ function setup(id: string, path: string, { doc = site, writing = null as Writing
         pageId={home.id}
         path={path}
         measuredSize={48}
-        shown={{ bold: true, italic: false, align: "left", color: "rgb(1, 2, 3)" }}
+        shown={{ bold: true, italic: false, align: "left", color: "rgb(1, 2, 3)", background: "rgb(255, 255, 255)" }}
         writing={writing}
         canvas={{ current: canvas }}
         apply={ed.apply}
@@ -79,6 +79,42 @@ describe("ElementToolbar", () => {
     await user.click(button("Italic"));
     expect(canvas.format.mock.calls).toEqual([["bold"], ["italic"]]);
     expect(style()).toBeUndefined();
+  });
+
+  it("is one stop for Tab; arrows, Home and End go through its buttons", async () => {
+    const { user } = setup(heroId, "title");
+    const stops = () => screen.getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.getAttribute("aria-label"));
+    expect(stops()).toEqual(["Write"]);
+    await user.tab();
+    expect(button("Write")).toHaveFocus();
+    for (const [key, name] of [["ArrowRight", "Smaller text"], ["ArrowLeft", "Write"], ["ArrowLeft", "Text colour"], ["ArrowRight", "Write"], ["End", "Text colour"], ["Home", "Write"], ["ArrowRight", "Smaller text"]] as const) {
+      await user.keyboard(`{${key}}`);
+      expect(button(name)).toHaveFocus();
+      expect(stops()).toEqual([name]);
+    }
+    await user.tab();
+    expect(screen.getByRole("toolbar")).not.toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(button("Smaller text")).toHaveFocus();
+  });
+
+  it("still has a stop for Tab when the button that was it goes away", async () => {
+    const { user } = setup(heroId, "title", { doc: setElementStyle(site, home.id, heroId, "title", { x: 9 }) });
+    act(() => button("Reset position").focus());
+    await user.keyboard("{Enter}");
+    expect(button("Write").tabIndex).toBe(0);
+  });
+
+  it("says a new size to screen readers, and only then", async () => {
+    const { user, ed } = setup(heroId, "title");
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("");
+    await user.click(button("Larger text"));
+    expect(status).toHaveTextContent("Size 52");
+    act(() => ed().undo());
+    expect(status).toHaveTextContent("");
+    await user.click(button("Larger text"));
+    expect(status).toHaveTextContent("Size 52");
   });
 
   it("never takes the focus from the page: a press on it is not a press anywhere else", () => {

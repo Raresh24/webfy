@@ -18,11 +18,18 @@ export function followElement(before: Section, after: Section, path: string): st
   return now.length >= old.length ? path : null;
 }
 
-/** The selected element of the selected section. It goes with the section: another section selected means none. */
-export function useSelectedElement(section: Section | undefined): [string | null, (path: string | null) => void] {
+/**
+ * The selected element of the selected section. It goes with the section: another section selected means none.
+ * `pick` changes with every selection someone makes, not when the element only gets another path.
+ */
+export function useSelectedElement(section: Section | undefined): [path: string | null, select: (path: string | null) => void, pick: number] {
   // `section`: the one `path` was right for; null until the first render after the selection.
   const [selected, setSelected] = useState<{ path: string; section: Section | null } | null>(null);
-  const select = useCallback((path: string | null) => setSelected(path === null ? null : { path, section: null }), []);
+  const [pick, setPick] = useState(0);
+  const select = useCallback((path: string | null) => {
+    setSelected(path === null ? null : { path, section: null });
+    setPick((n) => n + 1);
+  }, []);
 
   let current = selected;
   if (selected && selected.section !== section) {
@@ -31,5 +38,5 @@ export function useSelectedElement(section: Section | undefined): [string | null
     current = path === null || !section ? null : { path, section };
     setSelected(current); // during render, so nothing ever sees the old path with the new section
   }
-  return [current?.path ?? null, select];
+  return [current?.path ?? null, select, pick];
 }

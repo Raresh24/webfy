@@ -652,6 +652,25 @@ describe("PreviewFrame", () => {
       expect(box.style.visibility).toBe("visible");
     });
 
+    it("measures the colour behind an element, also through see-through layers", () => {
+      const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+      const last = () => calls.onMeasure.mock.lastCall?.[0]?.background;
+      const title = get(heroId, "title");
+      const section = title.closest<HTMLElement>("[data-wf-section]")!;
+      const draw = () => fireEvent.scroll(d);
+      section.style.background = "rgb(0, 0, 0)";
+      for (let el = title.parentElement!; el !== section; el = el.parentElement!) el.style.background = "transparent";
+      title.style.background = "transparent";
+      draw();
+      expect(last()).toBe("rgb(0, 0, 0)");
+      title.style.background = "rgba(255, 255, 255, 0.5)";
+      draw();
+      expect(last()).toBe("rgb(128, 128, 128)");
+      title.style.background = "rgb(1, 2, 3)";
+      draw();
+      expect(last()).toBe("rgb(1, 2, 3)");
+    });
+
     it("writes and formats from outside the frame, and tells what is being written", () => {
       const { doc: withText, sectionId: textId } = addSection(site, home.id, "text", 2);
       const canvas: { current: CanvasApi | null } = { current: null };

@@ -73,6 +73,17 @@ export function LabelRow({ htmlFor, label, aside }: { htmlFor: string; label: st
   );
 }
 
+/** Says a size to screen readers after `say(size)`; quiet when it changes in another way, such as an undo. */
+export function useSizeStatus(size: number | null): [status: ReactNode, say: (size: number | null) => void] {
+  const [said, say] = useState<number | null>(null);
+  const status = (
+    <span className="sr-only" role="status">
+      {said !== null && said === size ? `Size ${said}` : ""}
+    </span>
+  );
+  return [status, say];
+}
+
 /** Takes one setting back to what the page gives; stands beside the setting's label. */
 export function SameAsPage({ label, onClick }: { label: string; onClick: () => void }) {
   return (

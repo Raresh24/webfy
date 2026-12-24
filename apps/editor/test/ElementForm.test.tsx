@@ -4,6 +4,7 @@ import { FONT_OPTIONS } from "@webfy/renderer";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
 import ElementForm from "../src/editor/inspector/ElementForm";
 import Inspector from "../src/editor/inspector/Inspector";
+import { stepSize, type Shown } from "../src/editor/inspector/elementStyling";
 import { addSection, setElementStyle } from "../src/editor/ops";
 import { setupEditor } from "./inspectorHarness";
 
@@ -12,12 +13,12 @@ const home = start.pages[0]!;
 const heroId = home.sections[1]!.id;
 const { doc: site, sectionId: cardsId } = addSection(start, home.id, "cards", 2);
 
-function setup(path: string, { id = heroId, doc = site, size = 48 as number | null } = {}) {
+function setup(path: string, { id = heroId, doc = site, size = 48 as number | null, shown = null as Shown | null } = {}) {
   const onClose = vi.fn();
   const onSelectElement = vi.fn();
   const at = (d: SiteDocument) => d.pages[0]!.sections.find((s) => s.id === id)!;
   const env = setupEditor(
-    (ed) => <ElementForm doc={ed.doc} section={at(ed.doc)} pageId={home.id} path={path} measuredSize={size} apply={ed.apply} onClose={onClose} onSelectElement={onSelectElement} />,
+    (ed) => <ElementForm doc={ed.doc} section={at(ed.doc)} pageId={home.id} path={path} measuredSize={size} shown={shown} apply={ed.apply} onClose={onClose} onSelectElement={onSelectElement} />,
     doc,
   );
   const style = () => (at(env.ed().doc).style?.elements as Record<string, unknown> | undefined)?.[path];
@@ -88,10 +89,74 @@ describe("ElementForm", () => {
   it("a drag in the colour picker is one undo step", () => {
     const { ed, style, group } = setup("title");
     const own = group("Text colour").getByLabelText("Your own colour");
-    for (const value of ["#110000", "#220000", "#cc2200"]) fireEvent.change(own, { target: { value } });
+    for (const value of ["#110000", "#220000", "#cc2200"]) fireEvent.input(own, { target: { value } });
+    fireEvent.change(own);
     expect(style()).toEqual({ color: "#cc2200" });
     act(() => ed().undo());
     expect(ed().doc).toEqual(site);
+  });
+
+  it("stays one undo step however long the pauses in the open picker are; closing it ends the step", () => {
+    const { ed, style, group } = setup("title");
+    const own = group("Text colour").getByLabelText("Your own colour");
+    const now = vi.spyOn(Date, "now");
+    let at = 1_000_000;
+    const input = (value: string) => {
+      now.mockReturnValue((at += 5000));
+      fireEvent.input(own, { target: { value } });
+    };
+    for (const end of [() => fireEvent.change(own), () => fireEvent.blur(own)]) {
+      input("#110000");
+      input("#cc2200");
+      end();
+      now.mockReturnValue(at + 1); // at once, but in a new opening
+      fireEvent.input(own, { target: { value: "#00aa00" } });
+      fireEvent.change(own);
+      expect(style()).toEqual({ color: "#00aa00" });
+      act(() => ed().undo());
+      expect(style()).toEqual({ color: "#cc2200" });
+      act(() => ed().undo());
+      expect(ed().doc).toEqual(site);
+    }
+    now.mockRestore();
+  });
+
+  describe("your own colour, when none is set", () => {
+    const shown = (color: string, background: string): Shown => ({ bold: false, italic: false, align: "left", color, background });
+    const own = (group: string) => within(screen.getByRole("group", { name: group })).getByLabelText<HTMLInputElement>("Your own colour");
+
+    it("starts from the colours the page shows", () => {
+      setup("title", { shown: shown("rgb(18, 52, 86)", "rgb(250, 240, 230)") });
+      expect(own("Text colour").value).toBe("#123456");
+      expect(own("Background").value).toBe("#faf0e6");
+    });
+
+    it("takes black when the page shows another colour", () => {
+      const { style } = setup("title", { shown: shown("rgb(18, 52, 86)", "rgb(255, 255, 255)") });
+      fireEvent.input(own("Text colour"), { target: { value: "#000000" } });
+      expect(style()).toEqual({ color: "#000000" });
+      fireEvent.input(own("Background"), { target: { value: "#000000" } });
+      expect(style()).toEqual({ color: "#000000", background: "#000000" });
+    });
+
+    it("takes black when the page shows black already: from the picker's change, once", () => {
+      const { ed, style } = setup("title", { shown: shown("rgb(0, 0, 0)", "rgb(255, 255, 255)") });
+      expect(own("Text colour").value).toBe("#000000");
+      fireEvent.change(own("Text colour"));
+      expect(style()).toEqual({ color: "#000000" });
+      act(() => ed().undo());
+      expect(ed().doc).toEqual(site);
+    });
+
+    it("offers the shown colour once the picker was opened, as browsers say nothing when it is chosen there", async () => {
+      const { user, style } = setup("title", { shown: shown("rgb(0, 0, 0)", "rgb(255, 255, 255)") });
+      expect(screen.queryByRole("button", { name: /Use this colour/ })).toBeNull();
+      await user.click(own("Text colour"));
+      await user.click(button("Text colour: Use this colour, #000000"));
+      expect(style()).toEqual({ color: "#000000" });
+      expect(screen.queryByRole("button", { name: /Use this colour/ })).toBeNull();
+      expect(own("Text colour")).toHaveFocus();
+    });
   });
 
   it("lists every font in its own letters, and loads them only when the list opens", async () => {
@@ -120,11 +185,30 @@ describe("ElementForm", () => {
 
   it("stops at the ends, and asks for Desktop when the size there is not known", () => {
     setup("title", { size: 160 });
-    expect(button("Larger text")).toBeDisabled();
+    expect(button("Larger text")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Larger text")).toBeEnabled(); // it keeps the focus
     document.body.replaceChildren();
     setup("title", { size: null });
-    expect(button("Smaller text")).toBeDisabled();
+    expect(button("Smaller text")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Switch to Desktop to change the size.")).toBeInTheDocument();
+  });
+
+  it.each([[8, -1, 8], [8, 1, 10], [5, 1, 10], [200, 1, 200], [200, -1, 160], [9.6, -1, 9.6], [160, 1, 160]] as const)(
+    "a size outside the range never steps the wrong way: %d, %d: %d",
+    (size, direction, expected) => expect(stepSize(size, direction)).toBe(expected),
+  );
+
+  it("keeps the focus on the button that reaches the end, where a press does nothing more; says the size", async () => {
+    const { user, ed, style } = setup("title", { size: 152 });
+    const said = () => screen.getAllByRole("status").map((e) => e.textContent).join("");
+    expect(said()).toBe("");
+    await user.click(button("Larger text"));
+    expect(button("Larger text")).toHaveFocus();
+    expect(said()).toBe("Size 160");
+    const before = ed().doc;
+    await user.keyboard("{Enter}");
+    expect(ed().doc).toBe(before);
+    expect(style()).toEqual({ size: 160 });
   });
 
   it("writes bold, italic and alignment", async () => {
@@ -210,5 +294,24 @@ describe("Inspector with a selected element", () => {
     again();
     expect(within(screen.getByRole("group", { name: "Text colour" })).getAllByRole("button")[0]).toHaveFocus();
     expect(onColourFocused).toHaveBeenCalled();
+  });
+
+  it.each([false, true])("points the colour out, without movement when that is asked for (%s)", (reduced) => {
+    const animate = vi.fn();
+    Object.assign(Element.prototype, { animate });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduced && query === "(prefers-reduced-motion: reduce)" }));
+    try {
+      setupEditor(
+        (e) => (
+          <Inspector doc={e.doc} selection={{ pageId: home.id, sectionId: heroId }} apply={e.apply} selectedElement="title" focusColour onColourFocused={() => {}} />
+        ),
+        site,
+      );
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.calls[0]![1].easing).toBe(reduced ? "steps(1, end)" : "ease-in");
+    } finally {
+      vi.unstubAllGlobals();
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
   });
 });
