@@ -1,3 +1,4 @@
+import { SECTION_TYPES, isSectionType } from "@webfy/renderer";
 import type { Section } from "@webfy/schema";
 import { asElement, fieldOf, fieldValue, placeCaret, readText, writeMode } from "./frameDom";
 import { serializeRichText } from "./richText";
@@ -14,6 +15,8 @@ type Writing = {
   /** The text the document should hold now. */
   last: string;
   changed: boolean;
+  /** The text is empty now, which its section does not take: the document still has the text from before. */
+  held: boolean;
   /** The content after the last change that was accepted. */
   accepted: Node;
 };
@@ -26,6 +29,21 @@ type Env = {
 
 /** What paragraph text takes: text, deletion, paragraphs, line breaks, bold, italic and history. */
 const RICH_INPUT = /^(insert(Text|CompositionText|FromComposition|ReplacementText|Transpose|Paragraph|LineBreak)|delete.*|format(Bold|Italic)|history(Undo|Redo))$/;
+
+/** Whether a section stops working when the text at `path` is empty (it worked before). */
+function needsText(section: Section | null, path: string): boolean {
+  if (!section || !isSectionType(section.type)) return false;
+  const schema = SECTION_TYPES[section.type].propsSchema;
+  const props = structuredClone(section.props);
+  if (!schema.safeParse(props).success) return false;
+  const keys = path.split(".");
+  const last = keys.pop()!;
+  let at: unknown = props;
+  for (const key of keys) at = (at as Record<string, unknown> | undefined)?.[key];
+  if (typeof at !== "object" || at === null) return false;
+  (at as Record<string, unknown>)[last] = "";
+  return !schema.safeParse(props).success;
+}
 
 /** Writing in place, in one element of the preview at a time. */
 export function createWriter(env: Env) {
@@ -70,6 +88,7 @@ export function createWriter(env: Env) {
         original,
         last: original,
         changed: false,
+        held: false,
         accepted: el.cloneNode(true),
       };
       if (rich && !el.firstElementChild) {
@@ -98,7 +117,9 @@ export function createWriter(env: Env) {
 
     /** Put the text from before back into the document (same undo step as quick typing). */
     revert() {
-      if (now?.changed) env.onInlineEdit(now.sectionId, now.path, now.original);
+      if (!now) return;
+      now.held = false;
+      if (now.changed) env.onInlineEdit(now.sectionId, now.path, now.original);
     },
 
     input(e: Event) {
@@ -111,6 +132,9 @@ export function createWriter(env: Env) {
         return;
       }
       now.accepted = now.el.cloneNode(true);
+      // Never in the document, so never in the undo history either.
+      now.held = text.trim() === "" && needsText(env.section(now.sectionId), now.path);
+      if (now.held) return;
       now.changed = true;
       now.last = text;
       env.onInlineEdit(now.sectionId, now.path, text);

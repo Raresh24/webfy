@@ -29,7 +29,7 @@ export const text: SectionDefinition<TextProps> = {
     const heading = props.heading?.trim() ? `<h2 class="wf-text__heading"${fieldAttr(ctx, "heading")}>${escapeHtml(props.heading)}</h2>` : "";
     return (
       `<section ${rootAttrs("text", variant)}><div class="wf-container wf-text__inner">` +
-      `${heading}<div class="wf-text__body wf-prose${variant === "editorial" ? " wf-text__body--editorial" : ""}"${fieldAttr(ctx, "body")}>${renderRichText(props.body)}</div>` +
+      `${heading}<div class="wf-text__body wf-prose${variant === "editorial" ? " wf-text__body--editorial" : ""}"${fieldAttr(ctx, "body")}>${renderRichText(props.body, ctx.mode === "preview")}</div>` +
       `</div></section>`
     );
   },

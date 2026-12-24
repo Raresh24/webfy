@@ -101,7 +101,7 @@ export default function PreviewFrame(props: Props) {
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
   const catchUpRef = useRef(false); // a patch waits until the click or drag is over
   const revealRef = useRef(false); // scroll to the selected section after the next patch
-  const writtenRef = useRef<{ sectionId: string; path: string; original: string } | null>(null); // to check after the next patch
+  const writtenRef = useRef<{ sectionId: string; path: string } | null>(null); // to check after the next patch
   const repairsRef = useRef(0); // documents written again since the last good load
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hoveredElement = useRef<HTMLElement | null>(null);
@@ -167,21 +167,16 @@ export default function PreviewFrame(props: Props) {
     return el;
   }, [frameDoc]);
 
-  /** After writing, once the page shows the result: an empty text may be gone or may have broken its section. */
+  /** After writing, once the page shows the result: an empty text is gone from most of them. */
   const checkWritten = useCallback((d: Document) => {
     const written = writtenRef.current;
     if (!written) return;
     writtenRef.current = null;
-    const { doc: current, pageId: page, onNotice, onInlineEdit } = latest.current;
-    const { sectionId, path, original } = written;
+    const { doc: current, pageId: page, onNotice } = latest.current;
+    const { sectionId, path } = written;
     const section = findSection(d, sectionId);
     if (!section || fieldValue(sectionOf(current, page, sectionId), path)?.trim() !== "") return;
-    if (section.hasAttribute("data-wf-invalid")) {
-      onInlineEdit(sectionId, path, original);
-      onNotice("This text can't be empty, so it was put back.");
-    } else if (!findElement(section, path)) {
-      onNotice("Empty text removed. Undo to bring it back.");
-    }
+    if (!findElement(section, path)) onNotice("Empty text removed. Undo to bring it back.");
   }, []);
 
   /** Bring the live iframe document in line with the latest document without reloading it. */
@@ -275,7 +270,12 @@ export default function PreviewFrame(props: Props) {
     (opts?: { deferPatch?: boolean }) => {
       const was = writer.stop();
       if (!was) return;
-      if (was.changed) writtenRef.current = { sectionId: was.sectionId, path: was.path, original: was.original };
+      if (was.held) {
+        if (was.last !== was.original) latest.current.onInlineEdit(was.sectionId, was.path, was.original);
+        latest.current.onNotice("This text can't be empty, so it was put back.");
+      } else if (was.changed) {
+        writtenRef.current = { sectionId: was.sectionId, path: was.path };
+      }
       renderedRef.current.html.delete(was.sectionId); // force a re-render from the document
       if (opts?.deferPatch) catchUpRef.current = true;
       else patch();

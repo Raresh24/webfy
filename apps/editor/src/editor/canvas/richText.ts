@@ -6,7 +6,8 @@ const BLOCKS = new Set(["P", "DIV", "LI", "UL", "OL", "BLOCKQUOTE", "PRE", "H1",
 
 function markOf(node: Node): Mark | null {
   if (node.nodeName !== "A") return MARKS[node.nodeName] ?? null;
-  const href = (node as Element).getAttribute("data-wf-href");
+  const a = node as Element;
+  const href = a.getAttribute("data-wf-src-href") ?? a.getAttribute("data-wf-href"); // as typed, before the safe one
   // The source format ends an address at a space or a bracket.
   return href ? `a:${href.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}` : null;
 }

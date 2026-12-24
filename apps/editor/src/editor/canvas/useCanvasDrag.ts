@@ -270,9 +270,14 @@ export function createCanvasDrag(env: DragEnv) {
     return done;
   }
 
+  /** The click of a press, if any, comes right after the pointer is up: from then on clicks count again. */
+  const settle = () => void setTimeout(() => (suppressClick = false), 0);
+
   function cancel() {
     if (!press) return;
     stop();
+    // The button is still down; it may come up over the page or over the frame (see `release`).
+    if (suppressClick) window.addEventListener("pointerup", settle, { capture: true, once: true });
     env.onRelease();
   }
 
@@ -294,11 +299,12 @@ export function createCanvasDrag(env: DragEnv) {
   }
 
   function release(e: PointerEvent) {
-    if (!press || e.pointerId !== press.pointerId) return;
+    if (!press) return settle();
+    if (e.pointerId !== press.pointerId) return;
     const done = stop();
     // At once, so the page never shows the old place for a frame.
     if (done) flushSync(() => done.commit());
-    setTimeout(() => (suppressClick = false), 0); // the click of this press, if any, comes before
+    settle();
     env.onRelease();
   }
 

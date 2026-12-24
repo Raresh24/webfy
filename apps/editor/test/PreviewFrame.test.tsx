@@ -395,6 +395,17 @@ describe("PreviewFrame", () => {
       expect(calls.onInlineEdit).toHaveBeenLastCalledWith(textId, "body", "One **two**\n\nThree");
     });
 
+    it("keeps link addresses as they were typed, also ones the site cannot use", () => {
+      const { doc: added, sectionId: textId } = addSection(site, home.id, "text", 2);
+      const source = "Visit [our shop](www.example.com), see [the menu](menu.html) or [write](mailto:a@b.co).";
+      const { get, calls } = mount({ doc: updateSectionProp(added, home.id, textId, "body", source) });
+      fireEvent.doubleClick(get(textId, "body"));
+      const body = get(textId, "body");
+      body.querySelector("p")!.append(" Bye");
+      fireEvent.input(body);
+      expect(calls.onInlineEdit).toHaveBeenLastCalledWith(textId, "body", `${source} Bye`);
+    });
+
     it("stops text at its limit and says so", () => {
       const { doc: withText, sectionId: textId } = addSection(site, home.id, "text", 2);
       const { get, calls } = mount({ doc: withText });
@@ -438,8 +449,8 @@ describe("PreviewFrame", () => {
       expect(calls.onSelect).toHaveBeenLastCalledWith(null);
     });
 
-    it("says that an emptied optional text is gone, and puts back one that cannot be empty", () => {
-      const { d, get, calls, rerender } = mount({ selectedSectionId: heroId, selectedElement: "subtitle" });
+    it("says that an emptied optional text is gone", () => {
+      const { get, calls, rerender } = mount({ selectedSectionId: heroId, selectedElement: "subtitle" });
       const empty = (id: string, path: string, base: SiteDocument) => {
         fireEvent.doubleClick(get(id, path));
         get(id, path).textContent = "";
@@ -454,12 +465,29 @@ describe("PreviewFrame", () => {
       expect(get(heroId, "subtitle")).toBeNull();
       expect(calls.onNotice).toHaveBeenLastCalledWith("Empty text removed. Undo to bring it back.");
       expect(calls.onSelectElement).toHaveBeenLastCalledWith(null);
+    });
 
+    it("never hands over an empty text that cannot be empty, and puts the old one back", () => {
       const { doc: withForm, sectionId: formId } = addSection(site, home.id, "form", 2);
-      rerender({ doc: withForm, selectedElement: null });
-      empty(formId, "submitLabel", withForm);
-      expect(d.querySelector("[data-wf-invalid]")).not.toBeNull();
-      expect(calls.onInlineEdit).toHaveBeenLastCalledWith(formId, "submitLabel", "Send message");
+      const { d, get, calls } = mount({ doc: withForm });
+      const clear = () => {
+        fireEvent.doubleClick(get(formId, "submitLabel"));
+        get(formId, "submitLabel").textContent = "";
+        fireEvent.input(get(formId, "submitLabel"));
+      };
+      clear();
+      fireEvent.blur(get(formId, "submitLabel"));
+      expect(calls.onInlineEdit).not.toHaveBeenCalled();
+      expect(calls.onNotice).toHaveBeenLastCalledWith("This text can't be empty, so it was put back.");
+      expect(get(formId, "submitLabel").textContent).toBe("Send message");
+      expect(d.querySelector("[data-wf-invalid]")).toBeNull();
+
+      clear();
+      get(formId, "submitLabel").textContent = "Go"; // empty only on the way to another text
+      fireEvent.input(get(formId, "submitLabel"));
+      fireEvent.blur(get(formId, "submitLabel"));
+      expect(calls.onInlineEdit.mock.calls).toEqual([[formId, "submitLabel", "Go"]]);
+      expect(calls.onNotice).toHaveBeenCalledTimes(1);
     });
 
     it("a drag of 60 px moves the element once, a drag of 3 px never", () => {
@@ -520,6 +548,20 @@ describe("PreviewFrame", () => {
         expect(title).not.toHaveAttribute("style", expect.stringContaining("translate"));
       }
       expect(calls.onMoveElement).not.toHaveBeenCalled();
+    });
+
+    it("the first click after a drag that Escape ended selects again", async () => {
+      const { d, get, calls } = mount();
+      const title = get(heroId, "title");
+      press(title, 110, 210);
+      moveTo(title, 200, 250);
+      fireEvent.keyDown(d.body, { key: "Escape" });
+      release(title, 200, 250);
+      fireEvent.click(title); // the click of that press: not a selection
+      calls.onSelectElement.mockClear();
+      await new Promise((r) => setTimeout(r, 5));
+      fireEvent.click(get(heroId, "subtitle"));
+      expect(calls.onSelectElement).toHaveBeenLastCalledWith("subtitle");
     });
 
     it("does not touch the page during a drag, and catches up after it", async () => {

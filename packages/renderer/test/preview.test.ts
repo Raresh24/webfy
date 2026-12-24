@@ -11,6 +11,24 @@ const withSections = (doc: SiteDocument, fn: (s: SiteDocument["pages"][number]["
   return copy;
 };
 
+describe("link addresses in paragraph text", () => {
+  const withBody = (body: string) => withSections(starter(), (s) => void s.push({ id: "t", type: "text", variant: "single", props: { body } }));
+
+  it("the preview keeps the address as typed, escaped, next to the safe one", () => {
+    const doc = withBody('[a](www.example.com) [b](x"onclick="y) [c](javascript:alert`1`)');
+    const { html } = renderPreviewParts(doc, doc.pages[0]!.id).sections.at(-1)!;
+    expect(html).toContain('<a data-wf-href="#" data-wf-src-href="www.example.com">a</a>');
+    expect(html).toContain('data-wf-src-href="x&quot;onclick=&quot;y"');
+    expect(html).not.toMatch(/\shref=/);
+  });
+
+  it("the published page has no trace of it", () => {
+    const doc = withBody("[a](www.example.com)");
+    const ctx = makeRenderContext(doc, doc.pages[0]!, { isDemo: false, mode: "publish" });
+    expect(renderSectionSafe(doc.pages[0]!.sections.at(-1)!, ctx)).toContain('<p><a href="#">a</a></p>');
+  });
+});
+
 describe("preview rendering", () => {
   it("renders one part per section of the starter home page", () => {
     const doc = starter();

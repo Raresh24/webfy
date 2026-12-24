@@ -249,6 +249,34 @@ describe("EditorPage", () => {
       expect(screen.getByRole("button", { name: /^Undo/ })).toBeDisabled();
     });
 
+    it("undo never lands on a required text left empty, however long the pause was", async () => {
+      const { doc: withForm, sectionId: formId } = addSection(doc, home.id, "form", 2);
+      const { current, get } = await open(withForm);
+      const label = () => (current()?.pages[0]!.sections[2]!.props as { submitLabel: string }).submitLabel;
+      const button = () => get(formId, '[data-wf-field="submitLabel"]');
+      const now = vi.spyOn(Date, "now");
+      const at = Date.now();
+      fireEvent.doubleClick(button());
+      const seen: string[] = [];
+      ["Send", "", ""].forEach((text, i) => {
+        now.mockReturnValue(at + i * 2000);
+        button().textContent = text;
+        fireEvent.input(button());
+        seen.push(label());
+      });
+      now.mockReturnValue(at + 9000);
+      fireEvent.blur(button());
+      seen.push(label());
+      const undo = screen.getByRole("button", { name: /^Undo/ });
+      while (!(undo as HTMLButtonElement).disabled) {
+        fireEvent.click(undo);
+        seen.push(label());
+      }
+      now.mockRestore();
+      expect(seen).not.toContain("");
+      expect(current()).toEqual(withForm);
+    });
+
     it("a moved card stays selected at its new place, and after undo at the old one", async () => {
       const { current, get } = await open(withCards);
       const titles = () => (current()?.pages[0]!.sections[2]!.props.items as { title: string }[]).map((i) => i.title);

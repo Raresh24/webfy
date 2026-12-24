@@ -54,7 +54,7 @@ export const textImage: SectionDefinition<TextImageProps> = {
     const content =
       `<div class="wf-text-image__content">${eyebrow}` +
       `<h2 class="wf-text-image__heading"${fieldAttr(ctx, "heading")}>${escapeHtml(props.heading)}</h2>` +
-      `<div class="wf-text-image__body wf-prose"${fieldAttr(ctx, "body")}>${renderRichText(props.body)}</div>` +
+      `<div class="wf-text-image__body wf-prose"${fieldAttr(ctx, "body")}>${renderRichText(props.body, ctx.mode === "preview")}</div>` +
       `${link ? `<div class="wf-text-image__link">${link}</div>` : ""}</div>`;
     const media = `<div class="wf-text-image__media"${boxAttr(ctx, "image")}>${img || ART}</div>`;
     return `<section ${rootAttrs("text-image", variant)}><div class="wf-container wf-text-image__inner">${content}${media}</div></section>`;
