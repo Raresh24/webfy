@@ -354,8 +354,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         data-sheet={(compact && sheet) || undefined}
         data-tall={(compact && tall) || undefined}
         data-slide={slide || undefined}
-        data-keyboard={keyboard > 0 || undefined}
-        style={keyboard > 0 ? ({ "--keyboard": `${keyboard}px` } as CSSProperties) : undefined}
+        data-keyboard={keyboard.open || undefined}
+        style={keyboard.open ? ({ "--keyboard": `${keyboard.covered}px` } as CSSProperties) : undefined}
       >
         <TopBar
           siteName={doc.name}
@@ -423,7 +423,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               onMeasure={setMeasured}
               onWriting={setWriting}
               canvas={canvas}
-              covered={keyboard > 0 ? keyboard + DOCK_HEIGHT : 0}
+              covered={keyboard.open ? keyboard.covered + DOCK_HEIGHT : 0}
               elementControls={compact ? null : elementControls}
             />
           </ErrorBoundary>

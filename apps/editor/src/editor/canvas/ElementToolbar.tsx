@@ -24,7 +24,9 @@ export default function ElementToolbar({ measuredSize, shown, writing, canvas, a
   const letters = s.kind === "text" || s.kind === "button";
   const [sizeStatus, saySize] = useSizeStatus(s.size);
   const [stop, setStop] = useState(""); // label of the button that Tab goes to: the last one that had the focus
-  if (s.kind === "image" && !s.moved) return null;
+  // A picture has no quick controls: over the page there is nothing to show, in the dock its name fills the row.
+  const name = s.kind === "image" && onNotice !== undefined && <span className="overlay__name">{elementTitle(at.section, at.path)}</span>;
+  if (s.kind === "image" && !s.moved) return name ? <div className="overlay__tools">{name}</div> : null;
   const ends = onNotice !== undefined && writing !== null; // no Escape or Enter on most phones
   const labels = [
     ...(letters ? [ends ? "Done" : "Write", "Smaller text", "Larger text", "Bold", "Italic"] : []),
@@ -69,6 +71,7 @@ export default function ElementToolbar({ measuredSize, shown, writing, canvas, a
   return (
     // The page keeps the focus: writing goes on, and arrow keys still move the element.
     <div className="overlay__tools eltools" role="toolbar" aria-label={elementTitle(at.section, at.path)} onMouseDown={(e) => e.preventDefault()} onKeyDown={onKeyDown}>
+      {name}
       {letters && (
         <>
           {ends ? (
@@ -81,9 +84,11 @@ export default function ElementToolbar({ measuredSize, shown, writing, canvas, a
           )}
           <span className="eltools__line" aria-hidden="true" />
           {button("Smaller text", <Minus size={14} aria-hidden="true" />, () => step(-1), { off: noStep(-1) })}
-          <span className="eltools__size" aria-hidden="true">
-            {s.size ?? "\u2013"}
-          </span>
+          {(s.size !== null || !onNotice) && (
+            <span className="eltools__size" aria-hidden="true">
+              {s.size ?? "\u2013"}
+            </span>
+          )}
           {sizeStatus}
           {button("Larger text", <Plus size={14} aria-hidden="true" />, () => step(1), { off: noStep(1) })}
           <span className="eltools__line" aria-hidden="true" />

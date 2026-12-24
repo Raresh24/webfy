@@ -63,6 +63,7 @@ describe("the dock of the selection", () => {
   beforeEach(() => localStorage.setItem("webfy:canvas-hint", "1"));
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -101,9 +102,10 @@ describe("the dock of the selection", () => {
     expect(names()[0]).toBe("Move section up");
   });
 
-  it("image and card: no buttons that do nothing", async () => {
+  it("image and card: what it is, and no buttons that do nothing", async () => {
     const { tap } = await open();
     tap(heroId, "[data-wf-box]");
+    expect(dock()).toHaveTextContent(/^Image$/);
     expect(names()).toEqual(["Select Hero section", "Edit settings"]);
     tap(cardsId, '[data-wf-item="items.0"]');
     expect(names()).toEqual(["Select Cards section", "Text colour", "Edit settings"]);
@@ -164,9 +166,9 @@ describe("the dock of the selection", () => {
   });
 
   it("is moved above the keyboard while writing", async () => {
-    const viewport = Object.assign(new EventTarget(), { height: 667, offsetTop: 0 });
+    const viewport = Object.assign(new EventTarget(), { height: 667, offsetTop: 0, scale: 1 });
     const { tap } = await open();
-    vi.stubGlobal("innerHeight", 667);
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(667);
     vi.stubGlobal("visualViewport", viewport);
     tap(heroId, '[data-wf-field="title"]');
     fireEvent.click(inDock("Write"));
@@ -178,6 +180,12 @@ describe("the dock of the selection", () => {
     });
     expect(editor).toHaveAttribute("data-keyboard");
     expect(editor.style.getPropertyValue("--keyboard")).toBe("300px");
+    act(() => {
+      viewport.offsetTop = 300; // the browser moved the page up by all of it
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    expect(editor).toHaveAttribute("data-keyboard");
+    expect(editor.style.getPropertyValue("--keyboard")).toBe("0px");
     fireEvent.click(inDock("Done"));
     expect(editor).not.toHaveAttribute("data-keyboard");
   });
@@ -190,12 +198,14 @@ describe("the dock of the selection", () => {
       fireEvent.click(inDock(name));
       expect(screen.getByText("Switch to Desktop to change the size")).toBeInTheDocument();
     }
+    expect(dock()!.querySelector(".eltools__size")).toBeNull();
     expect(frame.doc).toEqual(doc);
   });
 
   it("a size that was set can be changed in the phone preview too", async () => {
     const { tap } = await open(375, setElementStyle(doc, home.id, heroId, "title", { size: 48 }));
     tap(heroId, '[data-wf-field="title"]');
+    expect(dock()!.querySelector(".eltools__size")).toHaveTextContent("48");
     fireEvent.click(inDock("Larger text"));
     expect(sections()[1]!.style).toMatchObject({ elements: { title: { size: 52 } } });
     expect(screen.queryByText("Switch to Desktop to change the size")).toBeNull();

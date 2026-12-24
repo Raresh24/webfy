@@ -1349,7 +1349,7 @@ a:hover {
 
 /* ---------- Touch sizes ---------- */
 /* Last in the file, to win over the base sizes above. */
-@media (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
+@media (max-width: 899px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
   .btn,
   .btn--sm {
     height: 40px;

@@ -10,6 +10,7 @@ import { clampDelta, toDesignPx } from "./geometry";
 import {
   ELEMENT_SELECTOR,
   asElement,
+  caretRect,
   elementAt,
   elementPath,
   fieldValue,
@@ -100,6 +101,8 @@ const MAX_REPAIRS = 3;
 const HOVER_GRACE_MS = 250;
 /** The "+" sits half over the next section; WebKit reports that section before the button is entered. */
 const HOVER_DELAY_MS = 60;
+/** The click of a tap comes a moment after the finger is up; when none came by then, there is none. */
+const TAP_CLICK_MS = 350;
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -154,6 +157,8 @@ export default function PreviewFrame(props: Props) {
   const pendingRef = useRef<PreviewParts | null>(null); // the parts written into srcdoc, awaiting load
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
   const catchUpRef = useRef(false); // a patch waits until the click or drag is over
+  const tapRef = useRef(false); // a tap is over, and its click is still to come
+  const catchUpTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const revealRef = useRef(false); // scroll to the selected section after the next patch
   const writtenRef = useRef<{ sectionId: string; path: string } | null>(null); // to check after the next patch
   const repairsRef = useRef(0); // documents written again since the last good load
@@ -174,6 +179,7 @@ export default function PreviewFrame(props: Props) {
   );
   const isWriting = useCallback(() => writer.current() !== null, [writer]);
   const writeRef = useRef<(el: HTMLElement | null) => boolean>(() => false); // from the loaded document
+  const caretClearRef = useRef<() => void>(() => {});
   const reported = useRef("null");
   const reportWriting = useCallback(() => {
     const now = writer.current();
@@ -226,8 +232,12 @@ export default function PreviewFrame(props: Props) {
       latest.current.onDragged?.();
     },
     onNotice: (message) => latest.current.onNotice(message),
-    // The click (if any) is dispatched right after the pointer comes up; catch up once it has been handled.
-    onRelease: () => setTimeout(() => flushRef.current(), 0),
+    // The click (if any) is dispatched right after the pointer comes up, that of a tap later; catch up once it has been handled.
+    onRelease: (tap) => {
+      tapRef.current = tap;
+      clearTimeout(catchUpTimer.current);
+      catchUpTimer.current = setTimeout(() => flushRef.current(), tap ? TAP_CLICK_MS : 0);
+    },
   });
 
   // Selection/hover outlines are drawn at 2 / scale CSS px so they stay 2 px on screen (CSSOM, never a style attribute in HTML).
@@ -260,7 +270,7 @@ export default function PreviewFrame(props: Props) {
   const patch = useCallback(() => {
     const d = frameDoc();
     if (!d) return;
-    if (drag.pressed()) {
+    if (drag.pressed() || tapRef.current) {
       // Replacing what is under the pointer would lose the click or the drag.
       catchUpRef.current = true;
       return;
@@ -368,7 +378,14 @@ export default function PreviewFrame(props: Props) {
   const flushCatchUp = useCallback(() => {
     if (catchUpRef.current) patch();
   }, [patch]);
-  flushRef.current = flushCatchUp;
+  /** No click of a tap is waited for any more. */
+  const endTap = useCallback(() => {
+    tapRef.current = false;
+    clearTimeout(catchUpTimer.current);
+    flushCatchUp();
+  }, [flushCatchUp]);
+  flushRef.current = endTap;
+  useEffect(() => () => clearTimeout(catchUpTimer.current), []);
 
   /** Load a whole new frame document from the latest document. */
   const writeDocument = useCallback(() => {
@@ -379,6 +396,7 @@ export default function PreviewFrame(props: Props) {
     drag.cancel();
     loadedRef.current = false;
     catchUpRef.current = false;
+    tapRef.current = false;
     writtenRef.current = null;
     const opts = previewOptions(site);
     pendingRef.current = renderPreviewParts(current, page, opts);
@@ -465,7 +483,8 @@ export default function PreviewFrame(props: Props) {
     let touch = false; // the last press was a finger's; not every browser says so of a click
     d.addEventListener("pointerdown", (e) => {
       touch = e.pointerType === "touch";
-      if (touch && e.isPrimary) drag.forget();
+      if (touch && !e.isPrimary) return drag.cancel(); // a second finger: zooming, or a mistake
+      if (touch) drag.forget();
       if (writer.has(e.target)) return; // the browser places the caret
       // A finger may be about to scroll: nothing changes before it is a tap (`click`) or was held.
       if (touch) return drag.pressFrame(e, asElement(e.target));
@@ -522,6 +541,8 @@ export default function PreviewFrame(props: Props) {
       const el = elementAt(target);
       const path = el && elementPath(el);
       const { selectedSectionId, selectedElement: selectedPath } = latest.current;
+      // The page under the finger is not needed any more, except by a menu button, which opens after this.
+      if (tapRef.current && !target?.closest("summary")) endTap();
       endEditing();
       if (touch) {
         d.defaultView?.focus(); // a field outside the frame saves its text, and its keyboard goes
@@ -530,6 +551,7 @@ export default function PreviewFrame(props: Props) {
       }
       selectHere(id, path);
     });
+    d.addEventListener("click", () => tapRef.current && setTimeout(endTap, 0));
     d.addEventListener("dblclick", (e) => {
       if (drag.ignoresClick() || writer.has(e.target)) return;
       // The first click may have re-rendered the section under the pointer.
@@ -543,7 +565,11 @@ export default function PreviewFrame(props: Props) {
     d.addEventListener("dragstart", (e) => e.preventDefault());
 
     d.addEventListener("beforeinput", writer.beforeInput);
-    d.addEventListener("input", writer.input);
+    d.addEventListener("input", (e) => {
+      writer.input(e);
+      caretClearRef.current();
+    });
+    d.addEventListener("selectionchange", () => caretClearRef.current());
     d.addEventListener("paste", writer.paste);
 
     /** Move the selected element by 1 px (10 with Shift), inside its section; false when it does not move freely. */
@@ -617,7 +643,7 @@ export default function PreviewFrame(props: Props) {
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [applyScale, drag, endEditing, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
+  }, [applyScale, drag, endEditing, endTap, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
 
   const { canvas } = props;
   useEffect(() => {
@@ -693,16 +719,17 @@ export default function PreviewFrame(props: Props) {
   }, [box.width, compact, drag, frameHeight, frameDoc, isWriting]);
 
   // The browser moves the caret clear of the keyboard, but knows nothing of the dock on top of it.
-  useEffect(() => {
+  caretClearRef.current = () => {
     const el = writer.current()?.el;
     const iframe = iframeRef.current;
     if (covered === 0 || !el || !iframe) return;
-    const range = el.ownerDocument.getSelection();
-    const caret = range?.rangeCount ? range.getRangeAt(0).getBoundingClientRect() : null;
-    const { bottom } = caret && caret.height > 0 ? caret : el.getBoundingClientRect();
-    const over = iframe.getBoundingClientRect().top + bottom * scaleRef.current + 8 - (window.innerHeight - covered);
-    if (over > 0) el.ownerDocument.defaultView?.scrollBy(0, over / scaleRef.current);
-  }, [covered, writer]);
+    const { top, bottom } = caretRect(el) ?? el.getBoundingClientRect();
+    const over = iframe.getBoundingClientRect().top + bottom * scaleRef.current + 8 - (document.documentElement.clientHeight - covered);
+    // Never past its own start: a whole text may be higher than what is left of the page.
+    const by = Math.min(over / scaleRef.current, Math.max(0, top));
+    if (by > 0) el.ownerDocument.defaultView?.scrollBy(0, by);
+  };
+  useEffect(() => caretClearRef.current(), [covered]);
 
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;

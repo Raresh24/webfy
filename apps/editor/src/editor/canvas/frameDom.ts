@@ -91,6 +91,25 @@ export function placeCaret(doc: Document, el: HTMLElement, point: { x: number; y
   sel.addRange(range);
 }
 
+/** Where the caret is, or the moving end of the selection; null outside `el`. */
+export function caretRect(el: HTMLElement): DOMRect | null {
+  const sel = el.ownerDocument.getSelection();
+  const node = sel?.focusNode;
+  if (!sel || !node || !el.contains(node)) return null;
+  const range = el.ownerDocument.createRange();
+  range.setStart(node, sel.focusOffset);
+  const caret = range.getBoundingClientRect();
+  if (caret.height > 0) return caret;
+  // Safari gives a caret no size: take the letter before it. An empty line has no letters, only its box.
+  if (node.nodeType === 3 && sel.focusOffset > 0) {
+    range.setStart(node, sel.focusOffset - 1);
+    const letter = range.getBoundingClientRect();
+    if (letter.height > 0) return letter;
+  }
+  const line = node.childNodes[sel.focusOffset] ?? node;
+  return asElement(line)?.getBoundingClientRect() ?? null;
+}
+
 /** The element an event targets. */
 export function asElement(t: EventTarget | null): Element | null {
   const n = t as Node | null;

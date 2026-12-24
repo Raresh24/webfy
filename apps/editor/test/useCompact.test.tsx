@@ -26,6 +26,9 @@ describe("useCompact", () => {
     ["a big phone on its side", 932, 430, true, true],
     ["a low window with a mouse", 932, 430, false, false],
     ["a tablet on its side", 1180, 820, true, false],
+    ["a tablet on its side whose window the keyboard made low", 1180, 420, true, false],
+    ["the widest phone on its side", 1000, 480, true, true],
+    ["a small tablet on its side with a keyboard", 1001, 480, true, false],
   ])("%s", (_, width, height, coarse, compact) => {
     stubWidth(width, { height, coarse });
     expect(renderHook(() => useCompact()).result.current).toBe(compact);

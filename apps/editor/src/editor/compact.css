@@ -6,7 +6,7 @@
   display: none;
 }
 
-@media (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
+@media (max-width: 899px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
   /* ---------- Shell ---------- */
   .editor {
     --bar-pad: var(--space-2);
@@ -686,7 +686,7 @@
 }
 
 /* A phone on its side: the sheet stands next to the page, and the bars get lower. */
-@media (max-height: 480px) and (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
+@media (max-height: 480px) and (max-width: 899px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
   .editor {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -744,7 +744,7 @@
   }
 }
 
-@media (max-width: 899px) and (hover: hover), (max-height: 480px) and (pointer: coarse) and (hover: hover) {
+@media (max-width: 899px) and (hover: hover), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) and (hover: hover) {
   .ed-back::after {
     display: block;
     font-size: var(--text-xs);

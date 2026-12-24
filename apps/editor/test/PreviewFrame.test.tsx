@@ -882,6 +882,86 @@ describe("PreviewFrame", () => {
         expect(calls.onSelectElement).not.toHaveBeenCalled();
       });
 
+      it("a second finger in the text being written ends the hold of the first one", () => {
+        const { get, calls, rerender } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "title"));
+        touch.down(get(cardsId, card), 110, 820);
+        rerender({ doc: updateSectionProp(withCards, home.id, cardsId, "heading", "Waited") });
+        touch.secondFinger(get(heroId, "title"), 110, 210);
+        wait(1000);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable");
+        expect(get(cardsId, "heading")).toHaveTextContent("Waited");
+      });
+
+      it("a second finger ends the drag of a section by its handle, and starts none", () => {
+        const { d, calls } = mount({ selectedSectionId: heroId });
+        const handle = screen.getByRole("button", { name: "Drag to reorder Hero", hidden: true });
+        const finger = (type: string, y: number, fields = {}) =>
+          act(() => void pointer(handle, type, 10, y, type === "pointerup" ? 0 : 1, { pointerId: 7, pointerType: "touch", ...fields }));
+        finger("pointerdown", 100);
+        finger("pointermove", 1000);
+        expect(d.querySelector("[data-wf-drag=section]")).not.toBeNull();
+        finger("pointerdown", 110, { pointerId: 8, isPrimary: false });
+        expect(d.querySelector("[data-wf-drag]")).toBeNull();
+        finger("pointermove", 1000, { pointerId: 8, isPrimary: false });
+        finger("pointermove", 1050, { pointerId: 8, isPrimary: false });
+        expect(d.querySelector("[data-wf-drag]")).toBeNull();
+        finger("pointerup", 1000);
+        expect(calls.onMoveSection).not.toHaveBeenCalled();
+      });
+
+      it("a change that arrives in the middle of a tap waits for its click", () => {
+        const { get, calls, rerender } = mount();
+        const change = (title: string) => rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", title) });
+        const lift = (el: Element) => void pointer(el, "pointerup", 110, 210, 0, { pointerId: 7, pointerType: "touch" });
+        const title = get(heroId, "title");
+        touch.down(title, 110, 210);
+        change("One");
+        lift(title);
+        wait(100); // the click of a touch comes in its own time
+        change("Two");
+        expect(title.isConnected).toBe(true);
+        fireEvent.click(title);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("title");
+        expect(get(heroId, "title")).toHaveTextContent("Two");
+
+        const next = get(heroId, "title");
+        touch.down(next, 110, 210);
+        change("Three");
+        lift(next);
+        wait(349);
+        expect(next.isConnected).toBe(true);
+        wait(1); // no click came
+        expect(get(heroId, "title")).toHaveTextContent("Three");
+      });
+
+      it("a tap that starts to write shows a change that waited first", () => {
+        const { get, rerender } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        const title = get(heroId, "title");
+        touch.down(title, 110, 210);
+        rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", "New") });
+        touch.up(title, 110, 210);
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable");
+        expect(get(heroId, "title")).toHaveTextContent("New");
+      });
+
+      it("a click that still comes after a drag or a hold does nothing, however late", () => {
+        const { get, calls } = mount();
+        for (const to of [910, 110]) {
+          const el = get(cardsId, card);
+          touch.hold(el, 110, 820);
+          touch.move(el, to, 820);
+          pointer(el, "pointerup", to, 820, 0, { pointerId: 7, pointerType: "touch" }); // its touchend was lost
+          wait(300);
+          calls.onSelectElement.mockClear();
+          fireEvent.click(get(heroId, "title"));
+          expect(calls.onSelectElement).not.toHaveBeenCalled();
+          touch.tap(get(heroId, "subtitle"));
+          expect(calls.onSelectElement).toHaveBeenLastCalledWith("subtitle");
+        }
+      });
+
       it("scrolling while writing goes on writing; picking something up ends it", () => {
         const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title" });
         touch.tap(get(heroId, "title"));
@@ -1014,6 +1094,37 @@ describe("PreviewFrame", () => {
         resize(375, 540);
         expect(by).toHaveBeenCalledWith(0, 20);
       });
+    });
+
+    it("keeps the caret above the dock on the keyboard, also while it moves", () => {
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(667);
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const { d, get, rerender } = mount({ compact: true, selectedSectionId: heroId, selectedElement: "title", canvas });
+      const win = d.defaultView as unknown as Window & { Range: typeof Range };
+      let bottom = 300;
+      win.Range.prototype.getBoundingClientRect = () => new DOMRect(0, bottom - 20, 0, 20);
+      const by = vi.fn();
+      win.scrollBy = by as typeof win.scrollBy;
+      canvas.current!.write();
+      const type = () => fireEvent.input(get(heroId, "title"));
+      bottom = 500;
+      type(); // no keyboard: nothing covers it
+      expect(by).not.toHaveBeenCalled();
+      bottom = 300;
+      rerender({ covered: 349 });
+      type();
+      expect(by).not.toHaveBeenCalled();
+      bottom = 330;
+      type();
+      expect(by.mock.calls).toEqual([[0, 20]]); // 330 + 8 - (667 - 349)
+      bottom = 320;
+      fireEvent(d, new Event("selectionchange"));
+      expect(by).toHaveBeenLastCalledWith(0, 10);
+      canvas.current!.done();
+      by.mockClear();
+      fireEvent(d, new Event("selectionchange"));
+      expect(by).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
     });
 
     it("done ends the writing and keeps the text", () => {

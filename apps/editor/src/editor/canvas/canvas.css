@@ -2,6 +2,7 @@
 
 .canvas__viewport {
   height: 100%;
+  overflow: hidden; /* for browsers without clip */
   overflow: clip; /* not hidden: scrolling to a section must not scroll the frame itself away */
   border-radius: inherit;
 }
