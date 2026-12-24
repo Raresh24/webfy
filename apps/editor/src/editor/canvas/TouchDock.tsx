@@ -29,8 +29,16 @@ export default function TouchDock({ section, index, count, element, elementContr
     if (rowRef.current) rowRef.current.scrollLeft = 0;
   }, [section.id, element, writing]);
 
+  // The button that selects the section is gone once it did: someone on a keyboard goes on from the settings button.
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  const keepFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (keepFocus.current) settingsRef.current?.focus();
+    keepFocus.current = false;
+  }, [element]);
+
   const settings = (
-    <button type="button" className="overlay__btn" aria-label="Edit settings" onClick={onSettings}>
+    <button ref={settingsRef} type="button" className="overlay__btn" aria-label="Edit settings" onClick={onSettings}>
       <SlidersHorizontal size={14} aria-hidden="true" />
     </button>
   );
@@ -42,7 +50,15 @@ export default function TouchDock({ section, index, count, element, elementContr
           <SectionToolbar section={section} index={index} count={count} {...actions} extra={settings} />
         ) : (
           <>
-            <button type="button" className="overlay__btn dock__section" aria-label={`Select ${sectionLabel(section.type)} section`} onClick={onSelectSection}>
+            <button
+              type="button"
+              className="overlay__btn dock__section"
+              aria-label={`Select ${sectionLabel(section.type)} section`}
+              onClick={(e) => {
+                keepFocus.current = e.currentTarget === document.activeElement;
+                onSelectSection();
+              }}
+            >
               <SectionTile type={section.type} />
             </button>
             <div className="dock__scroll" ref={rowRef}>

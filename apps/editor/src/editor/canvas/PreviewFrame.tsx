@@ -482,6 +482,8 @@ export default function PreviewFrame(props: Props) {
 
     let touch = false; // the last press was a finger's; not every browser says so of a click
     d.addEventListener("pointerdown", (e) => {
+      // Presses in the frame never reach the editor's page: tell it, so that an open menu or popup there closes.
+      iframeRef.current?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       touch = e.pointerType === "touch";
       if (touch && !e.isPrimary) return drag.cancel(); // a second finger: zooming, or a mistake
       if (touch) drag.forget();
@@ -699,7 +701,12 @@ export default function PreviewFrame(props: Props) {
     const now = { width: box.width, height: frameHeight, sheet: sheet != null, docked };
     lastRoom.current = now;
     const lost = last.height - frameHeight;
-    if (!compact || lost <= 0 || isWriting() || drag.dragging()) return;
+    if (!compact || lost <= 0 || drag.dragging()) return;
+    if (isWriting()) {
+      // Turned while writing: the text may be below the edge now.
+      if (now.width !== last.width) writer.current()?.el.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const reveal = now.sheet !== last.sheet ? now.sheet : now.width !== last.width;
     if (!reveal && !(docked && !last.docked)) return;
     const d = frameDoc();
@@ -716,7 +723,7 @@ export default function PreviewFrame(props: Props) {
       if (by > 0) d.defaultView?.scrollBy(0, by);
     }
     redrawRef.current();
-  }, [box.width, compact, drag, frameHeight, frameDoc, isWriting]);
+  }, [box.width, compact, drag, frameHeight, frameDoc, isWriting, writer]);
 
   // The browser moves the caret clear of the keyboard, but knows nothing of the dock on top of it.
   caretClearRef.current = () => {

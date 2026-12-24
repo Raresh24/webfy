@@ -74,7 +74,7 @@ import { ApiError, api } from "../src/lib/api";
 import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
 import { addSection } from "../src/editor/ops";
-import { dragBy, layOut, loadFrame, moveTo, press, type Box } from "./canvasHarness";
+import { dragBy, layOut, loadFrame, moveTo, press, touch, type Box } from "./canvasHarness";
 import { stubWidth } from "./screenSize";
 
 const doc = createStarterSite("Corner Cafe");
@@ -425,6 +425,16 @@ describe("EditorPage", () => {
       expect(structure()).not.toHaveAttribute("hidden");
       fireEvent.keyDown(handle, { key: "Escape", code: "Escape" });
       expectClosed();
+    });
+
+    it("a press in the page closes an open menu: the page is another document", async () => {
+      await open(375);
+      const d = loadFrame();
+      fireEvent.click(bar("Sections"));
+      fireEvent.click(screen.getByRole("button", { name: "Options for Hero" }));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      touch.tap(d.querySelector("[data-wf-section]")!);
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
 
     it("on a wide window: no bottom bar, nothing hidden, the Desktop preview", async () => {

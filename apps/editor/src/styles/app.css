@@ -1350,6 +1350,11 @@ a:hover {
 /* ---------- Touch sizes ---------- */
 /* Last in the file, to win over the base sizes above. */
 @media (max-width: 899px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
+  /* A field the browser scrolls to (an empty one it asks for) must not land under the sticky bar. */
+  html {
+    scroll-padding-top: calc(var(--topbar-height) + var(--space-10));
+  }
+
   .btn,
   .btn--sm {
     height: 40px;

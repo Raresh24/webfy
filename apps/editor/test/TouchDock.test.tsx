@@ -59,6 +59,15 @@ const inDock = (name: string) => within(dock()!).getByRole("button", { name });
 const settings = () => document.querySelector<HTMLElement>('aside[aria-label="Inspector"]')!;
 const sections = () => frame.doc!.pages[0]!.sections;
 
+it("goes on from the settings button when the section is selected from the keyboard", async () => {
+  const { tap } = await open();
+  tap(heroId, '[data-wf-field="title"]');
+  const select = inDock("Select Hero section");
+  act(() => select.focus());
+  fireEvent.click(select);
+  expect(inDock("Edit settings")).toHaveFocus();
+});
+
 describe("the dock of the selection", () => {
   beforeEach(() => localStorage.setItem("webfy:canvas-hint", "1"));
   afterEach(() => {

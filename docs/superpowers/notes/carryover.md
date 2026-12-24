@@ -302,4 +302,6 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Narrow phones scroll the dock sideways** to reach the last controls of a text (at 320 px Italic and Text colour).
 - **A pen works like a mouse:** it writes with a double tap.
 - **A tablet with the desktop layout** keeps the small controls of the desktop, for example the kind picker (29 and 46 px).
+- **Presses in the preview do not reach the editor's page.** `PreviewFrame` repeats each one as a `pointerdown` on the iframe element; a new menu or popup must close on that event (not on `mousedown` or `click`).
+- **Deleting from the dock with a keyboard** drops the focus to the page body, and deleting from the tall Sections sheet shows no notice (the canvas with it is covered). Undo works in both.
 - **`e2e:webkit` has no touch:** Safari's engine was tested with a mouse only.

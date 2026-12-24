@@ -319,7 +319,9 @@ def by_touch(browser, base, errors):
     box = link.bounding_box()
     check("8. the live address is shown, on the screen", link.get_attribute("href") == LIVE_URL and box["x"] >= 0 and box["x"] + box["width"] <= PHONE[0], str(box))
     check("8. publishing happened once", fake.publishes == 1, str(fake.publishes))
-    page.keyboard.press("Escape")
+    frame_box = page.get_by_title("Site preview").bounding_box()
+    finger.tap(frame_box["x"] + 40, frame_box["y"] + frame_box["height"] - 60)
+    check("8. a tap on the page closes the popup", page.get_by_text("Your site is live").count() == 0)
 
     # 9. undo
     steps = undo_everything(page)
