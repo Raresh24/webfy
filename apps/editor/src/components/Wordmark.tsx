@@ -1,13 +1,23 @@
 import { Link } from "react-router";
 
-/** The Webfy mark: a page drawn as three stacked blocks (header, body, footer) — what the product builds. */
+/** Two lines per band: the cut of the woven W for small sizes. The three-line drawing is in docs/images/brand. */
+const WOVEN_W =
+  "M58.10 16L57.90 16.57L61.60 27.05L65.50 16ZM65.90 51.13L53.50 16L46.10 16L62.20 61.62ZM60.10 67.57L41.90 16L34.50 16L56.40 78.05ZM5.90 16L-1.50 16L22.50 84L29.90 84ZM17.50 16L10.10 16L34.10 84L41.50 84ZM89.90 16L82.50 16L58.50 84L65.90 84ZM101.50 16L94.10 16L70.10 84L77.50 84ZM42.10 49.43L38.40 38.95L34.10 51.13L37.80 61.62ZM47.90 65.87L44.20 55.38L39.90 67.57L43.60 78.05Z";
+
+/** "webfy" in Michroma (OFL), as outlines, so the app loads no extra font. */
+const LETTERS =
+  "M17.83 84.00 2.44 43.88H10.03L22.25 78.60H22.32L35.66 43.88H42.35L55.55 78.60H55.62L67.98 43.88H75.57L60.18 84.00H51.26L39.04 51.51H38.97L26.75 84.00ZM128.40 72.09Q128.40 76.58 127.06 79.16Q125.72 81.74 122.97 82.92Q120.22 84.10 115.95 84.44Q111.69 84.77 105.80 84.77Q99.08 84.77 94.40 84.09Q89.71 83.41 86.84 81.30Q83.97 79.19 82.66 74.98Q81.35 70.77 81.35 63.73Q81.35 56.91 82.62 52.80Q83.90 48.69 86.75 46.60Q89.61 44.51 94.26 43.81Q98.91 43.11 105.63 43.11Q113.32 43.11 118.37 44.19Q123.42 45.27 125.91 48.30Q128.40 51.33 128.40 57.18V65.79H88.07Q88.11 70.24 88.70 72.93Q89.29 75.61 91.07 76.97Q92.85 78.32 96.38 78.76Q99.92 79.19 105.80 79.19Q111.09 79.19 114.35 78.99Q117.61 78.78 119.30 78.06Q120.99 77.35 121.58 75.92Q122.17 74.49 122.17 72.09ZM105.63 48.69Q99.95 48.69 96.49 49.10Q93.02 49.52 91.21 50.72Q89.40 51.93 88.75 54.29Q88.11 56.66 88.07 60.53H122.00V57.18Q122.00 54.68 121.42 53.02Q120.85 51.37 119.17 50.41Q117.50 49.45 114.25 49.07Q110.99 48.69 105.63 48.69ZM161.73 84.77Q155.29 84.77 150.85 83.79Q146.41 82.82 143.87 79.40V84.00H137.18V30.51H143.87V48.44Q146.41 45.06 150.85 44.09Q155.29 43.11 161.73 43.11Q168.49 43.11 173.17 43.81Q177.86 44.51 180.75 46.60Q183.64 48.69 184.96 52.80Q186.28 56.91 186.28 63.73Q186.28 70.77 184.96 74.98Q183.64 79.19 180.75 81.30Q177.86 83.41 173.17 84.09Q168.49 84.77 161.73 84.77ZM179.60 63.73Q179.60 58.75 179.09 55.76Q178.59 52.76 176.88 51.25Q175.17 49.73 171.57 49.21Q167.97 48.69 161.73 48.69Q156.05 48.69 152.54 49.21Q149.02 49.73 147.14 51.25Q145.26 52.76 144.56 55.76Q143.87 58.75 143.87 63.73Q143.87 68.89 144.56 71.99Q145.26 75.08 147.14 76.63Q149.02 78.18 152.54 78.69Q156.05 79.19 161.73 79.19Q167.97 79.19 171.57 78.69Q175.17 78.18 176.88 76.63Q178.59 75.08 179.09 71.99Q179.60 68.89 179.60 63.73ZM200.77 84.00V48.97H194.08V43.88H200.77V42.14Q200.77 36.43 202.63 33.36Q204.50 30.30 208.45 29.15Q212.40 28.00 218.64 28.00H226.40V33.43H218.60Q213.62 33.43 211.25 34.06Q208.89 34.69 208.17 36.55Q207.46 38.41 207.46 42.14V43.88H226.40V48.97H207.46V84.00ZM239.63 97.37V91.80Q243.22 91.80 245.57 91.64Q247.92 91.49 249.50 90.77Q251.09 90.06 252.36 88.46Q253.63 86.86 255.02 84.00H252.79L230.50 43.88H238.17L257.25 79.02L273.31 43.88H281.14L260.80 86.23Q259.45 89.05 258.00 91.14Q256.55 93.23 254.38 94.62Q252.20 96.01 248.68 96.69Q245.17 97.37 239.63 97.37Z";
+
+/** One solid band per stroke: the only cut that still reads as a W at icon size. Same drawing as public/favicon.svg. */
+const SOLID_W =
+  "M59 76.52L66.25 56.80L51.25 16L36.75 16ZM23.75 84L38.25 84L13.25 16L-1.25 16ZM101.25 16L86.75 16L61.75 84L76.25 84ZM41 76.52L47.25 59.52L40 39.80L33.75 56.80Z";
+
+/** The Webfy icon, for places with no room for the name. */
 export function Mark({ size = 20 }: { size?: number }) {
   return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <rect x="1" y="1" width="18" height="18" rx="5" fill="var(--accent)" />
-      <rect x="5" y="5" width="10" height="2.25" rx="1.1" fill="#fff" />
-      <rect x="5" y="8.9" width="10" height="4.2" rx="1.1" fill="#fff" fillOpacity=".72" />
-      <rect x="5" y="14.9" width="5.5" height="1.6" rx=".8" fill="#fff" fillOpacity=".5" />
+    <svg className="mark" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <rect width="100" height="100" rx="20" fill="var(--brand)" />
+      <path fill="#fff" fillRule="evenodd" transform="translate(9.00 9.00) scale(0.82)" d={SOLID_W} />
     </svg>
   );
 }
@@ -15,8 +25,10 @@ export function Mark({ size = 20 }: { size?: number }) {
 export default function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link to={to} className="wordmark" aria-label="Webfy home">
-      <Mark />
-      <span>webfy</span>
+      <svg viewBox="-1.5 16 399.70 81.37" fill="currentColor" aria-hidden="true" focusable="false">
+        <path fillRule="evenodd" d={WOVEN_W} />
+        <path transform="translate(117.06 0)" d={LETTERS} />
+      </svg>
     </Link>
   );
 }

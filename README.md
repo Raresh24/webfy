@@ -1,5 +1,10 @@
 # Webfy
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/webfy-logo-white.svg">
+  <img src="docs/images/brand/webfy-logo.svg" alt="Webfy logo" width="320">
+</picture>
+
 Webfy is a website builder. You build multi-page sites in a visual, section-based editor, then publish them with one click to your own subdomain. Published sites are plain static HTML and CSS served from the edge, with a contact form that sends messages to your dashboard. It runs on Cloudflare Workers, D1 and R2, and the whole thing is a TypeScript monorepo.
 
 It is a portfolio project: built end to end (editor, API, publishing pipeline, hosting) by one person with an AI assistant, with tests at every layer.
