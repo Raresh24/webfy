@@ -277,9 +277,11 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 ### Done in Plan 12 (audio in uploaded sites)
 - **Formats.** `m4a`, `aac`, `flac`, `oga`, `opus` and `weba` joined `mp3`, `ogg` and `wav` on the upload allow-list. The per-file limit went from 10 MB to 25 MB; the 50 MB per version did not change.
 - **Range requests on upload sites.** `apps/sites/src/range.ts`: one range gives 206, one past the end 416, anything else (several ranges, malformed) the whole file. A request with `Range` costs one extra R2 read (`head`, then `get`). Builder sites have no Range support; they serve no audio or video files.
-- **File names.** Letters of any script and common punctuation (`'`, `&`, `!`, brackets, dashes) are allowed. Paths are stored in NFC, the editor converts them, and the sites worker converts the requested address, so links written on macOS in decomposed form work. Zip names without the UTF-8 flag (macOS) are read as UTF-8 when they are valid UTF-8.
+- **File names.** Letters of any script, emoji and common punctuation (`'`, `&`, `!`, brackets, dashes, curly quotes) are allowed. Paths are stored in NFC, the editor converts them, and the sites worker converts the requested address, so links written on macOS in decomposed form work. Zip names without the UTF-8 flag (macOS) are read as UTF-8 (fflate's `filenameDecoder`).
 
 ### From Plan 12 (open)
 - **Names in old Windows code pages** (a zip without the UTF-8 flag whose names are not UTF-8) are still skipped, and listed as such.
 - **Not allowed:** AIFF, WMA, AMR and MIDI, which browsers do not play (Safari alone plays AIFF).
+- **Very long addresses give 500.** R2 keys end at 1,024 bytes; a requested path beyond that makes the sites worker throw instead of answering 404 (older than Plan 12, found in its review).
+- **Real Safari is not tested.** All nine formats were uploaded through the UI, then played and seeked in Chromium and WebKitGTK, whose media layer (GStreamer) is not the one in Safari. Raw `.aac` files play in WebKitGTK but cannot seek (they carry no duration); `.m4a` has no such limit.
 - **No audio block in the editor.** Audio works on uploaded sites only; a site built in the editor cannot hold an audio file.

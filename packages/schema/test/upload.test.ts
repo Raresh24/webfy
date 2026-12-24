@@ -38,6 +38,8 @@ describe("validateUploadPath", () => {
     "music/It’s Mine – Part 2.mp3",
     "music/Ploaie în mai.mp3",
     "音楽/曲.mp3",
+    "music/AC⚡DC… “live” · 30°.mp3",
+    "music/❤️ 🎵.mp3",
   ])("accepts %s", (p) => {
     expect(validateUploadPath(p)).toEqual({ ok: true });
   });
@@ -55,6 +57,8 @@ describe("validateUploadPath", () => {
     ["Ploaie i\u0302n mai.mp3", "bad_segment"], // not NFC
     ["a\u202Egnp.mp3", "bad_segment"], // bidi override
     ["a\u0000.mp3", "bad_segment"],
+    ["\u3164.mp3", "bad_segment"], // invisible, though Unicode calls it a letter
+    ["a\uFFFD.mp3", "bad_segment"],
     ["a#1.mp3", "bad_segment"],
     ["a?.mp3", "bad_segment"],
     ["100%.mp3", "bad_segment"],

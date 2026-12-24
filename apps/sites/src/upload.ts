@@ -109,6 +109,7 @@ export async function serveUpload(
     if (!obj) return plain(404, "Not found");
     if (slice) {
       status = 206;
+      h.set("Content-Length", String(slice.length));
       h.set("Content-Range", `bytes ${slice.offset}-${slice.offset + slice.length - 1}/${size}`);
     }
   }

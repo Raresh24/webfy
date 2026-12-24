@@ -521,6 +521,7 @@ describe("audio on upload sites (Range requests)", () => {
     const res = await ranged(range);
     expect(res.status).toBe(206);
     expect(res.headers.get("content-range")).toBe(contentRange);
+    expect(res.headers.get("content-length")).toBe(String(body.length));
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("etag")).toBeTruthy();
     expect(await res.text()).toBe(body);

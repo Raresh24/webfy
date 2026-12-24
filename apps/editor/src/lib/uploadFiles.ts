@@ -52,17 +52,11 @@ function normalizePath(p: string): string {
 }
 
 /**
- * macOS writes UTF-8 names into a zip without setting the flag that says so; fflate then returns
- * one character per byte ("Ã®" for "î"). Names whose bytes are valid UTF-8 are read as UTF-8.
+ * For zip names without the flag that marks UTF-8. macOS writes UTF-8 and forgets the flag. Any
+ * other encoding cannot be told apart, so its bytes become U+FFFD, which no upload path may hold:
+ * the file is listed as skipped instead of being stored under a wrong name.
  */
-function repairZipName(name: string): string {
-  if (!/[\x80-\xff]/.test(name) || /[^\x00-\xff]/.test(name)) return name;
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(name, (c) => c.charCodeAt(0)));
-  } catch {
-    return name;
-  }
-}
+const decodeUnflaggedName = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 function isHidden(path: string): boolean {
   return path
@@ -138,8 +132,9 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
           // Limit failures are not thrown here: oversized entries are left uninflated
           // (placeholder with the declared size) so normalizeEntries can apply the
           // folder-path check order and ignore entries whose path is skipped anyway.
+          filenameDecoder: decodeUnflaggedName,
           filter(file) {
-            const name = normalizePath(repairZipName(file.name));
+            const name = normalizePath(file.name);
             listed.push({ raw: file.name, path: name, size: file.originalSize });
             if (name.endsWith("/") || isHidden(name) || uploadContentType(name) === null) {
               return false;

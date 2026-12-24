@@ -52,9 +52,12 @@ export const UPLOAD_TYPES: Record<string, string> = {
   wasm: "application/wasm",
 };
 
-// Letters and digits of any script, plus punctuation that is common in file names. Left out on
-// purpose: characters with a meaning in URLs or HTML (# ? % : < > " \), controls and bidi marks.
-const SEGMENT_RE = /^[\p{L}\p{N}_\-~()+@,'’‘–—&!=;$[\]][\p{L}\p{M}\p{N}_\-~()+@,'’‘–—&!=;$[\]. ]*$/u;
+// Letters and digits of any script, emoji, and punctuation that is common in file names. Left out
+// on purpose: characters with a meaning in URLs or HTML (# ? % : < > " \), controls, bidi marks.
+const SEGMENT_RE =
+  /^[\p{L}\p{N}\p{Extended_Pictographic}_\-~()+@,'’‘“”–—…·•°・&!=;$[\]][\p{L}\p{M}\p{N}\p{Extended_Pictographic}_\-~()+@,'’‘“”–—…·•°・&!=;$[\]. ]*$/u;
+// Characters that draw nothing, some of which count as letters. U+FE0F only styles an emoji.
+const INVISIBLE_RE = /(?!\uFE0F)\p{Default_Ignorable_Code_Point}/u;
 
 /** Content-Type for the file's extension (case-insensitive), or null when not allowed. */
 export function uploadContentType(path: string): string | null {
@@ -76,7 +79,7 @@ export function validateUploadPath(path: string): UploadPathResult {
   const segments = path.split("/");
   if (segments.length > UPLOAD_MAX_DEPTH) return { ok: false, reason: "too_deep" };
   for (const s of segments) {
-    if (!SEGMENT_RE.test(s) || s.endsWith(" ") || s.endsWith(".")) {
+    if (!SEGMENT_RE.test(s) || INVISIBLE_RE.test(s) || s.endsWith(" ") || s.endsWith(".")) {
       return { ok: false, reason: "bad_segment" };
     }
   }
