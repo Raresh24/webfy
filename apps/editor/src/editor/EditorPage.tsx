@@ -7,6 +7,7 @@ import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
 import ErrorBoundary from "../components/ErrorBoundary";
 import Wordmark from "../components/Wordmark";
+import CanvasHint, { useCanvasHint } from "./canvas/CanvasHint";
 import ElementToolbar from "./canvas/ElementToolbar";
 import PreviewFrame, { type CanvasApi, type Device, type Measured, type WritingState } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
@@ -119,6 +120,10 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const canvas = useRef<CanvasApi | null>(null);
   const [focusColour, setFocusColour] = useState(false); // the toolbar asked for the text colour
   const onColourFocused = useCallback(() => setFocusColour(false), []);
+  const [hintShown, dismissHint] = useCanvasHint();
+  useEffect(() => {
+    if (writing) dismissHint();
+  }, [writing, dismissHint]);
   const [notice, setNotice] = useState<{ text: string } | null>(null); // a new object restarts the timer
   const showNotice = useCallback((text: string) => setNotice({ text }), []);
   useEffect(() => {
@@ -276,6 +281,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
           <ErrorBoundary resetKey={resetKey}>
             <PreviewFrame
               siteId={site.id}
+              siteUrl={site.url}
               doc={doc}
               pageId={selection.pageId}
               device={device}
@@ -289,6 +295,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               onMoveSection={onMoveSection}
               onDuplicateSection={onDuplicateSection}
               onDeleteSection={onDeleteSection}
+              onDragged={dismissHint}
               onNotice={showNotice}
               onAddSection={openAddSection}
               onMeasure={setMeasured}
@@ -313,9 +320,12 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               }
             />
           </ErrorBoundary>
-          <p className="canvas__notice" role="status">
-            {notice?.text}
-          </p>
+          <div className="canvas__float">
+            <p className="canvas__notice" role="status">
+              {notice?.text}
+            </p>
+            {hintShown && page !== undefined && page.sections.length > 0 && <CanvasHint onDismiss={dismissHint} />}
+          </div>
         </main>
         <aside className="editor__panel editor__panel--right" aria-label="Inspector">
           <ErrorBoundary resetKey={resetKey}>

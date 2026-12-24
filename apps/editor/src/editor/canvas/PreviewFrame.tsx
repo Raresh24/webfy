@@ -45,6 +45,8 @@ export type CanvasApi = {
 
 type Props = {
   siteId: string;
+  /** Address of the site (`https://cafe.webfy.site`), shown above the page. */
+  siteUrl?: string;
   doc: SiteDocument;
   pageId: string;
   device: Device;
@@ -60,6 +62,8 @@ type Props = {
   onMoveSection: (from: number, to: number) => void;
   onDuplicateSection?: (sectionId: string) => void;
   onDeleteSection?: (sectionId: string) => void;
+  /** Something was dragged to another place. */
+  onDragged?: () => void;
   onNotice: (message: string) => void;
   /** Open the section picker: for an empty page, or for a new section after the given one. */
   onAddSection?: (afterSectionId?: string) => void;
@@ -72,6 +76,9 @@ type Props = {
   /** Shown next to the selected element (see SelectionOverlay). */
   elementControls?: ReactNode;
 };
+
+/** Height of the address bar above the page, in px. */
+const FRAME_BAR = 34;
 
 /** How often in a row a lost preview document is written again before giving up. */
 const MAX_REPAIRS = 3;
@@ -113,7 +120,7 @@ function updateHooks(live: Element, fresh: Element) {
 }
 
 export default function PreviewFrame(props: Props) {
-  const { siteId, doc, pageId, device, selectedSectionId, selectedElement, onAddSection } = props;
+  const { siteId, siteUrl, doc, pageId, device, selectedSectionId, selectedElement, onAddSection } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -187,11 +194,18 @@ export default function PreviewFrame(props: Props) {
     marks,
     redraw: () => redrawRef.current(),
     onSelect: selectHere,
-    onMoveElement: (...args) => latest.current.onMoveElement(...args),
-    onMoveItem: (...args) => latest.current.onMoveItem(...args),
+    onMoveElement: (...args) => {
+      latest.current.onMoveElement(...args);
+      latest.current.onDragged?.();
+    },
+    onMoveItem: (...args) => {
+      latest.current.onMoveItem(...args);
+      latest.current.onDragged?.();
+    },
     onMoveSection: (from, to) => {
       revealRef.current = true;
       latest.current.onMoveSection(from, to);
+      latest.current.onDragged?.();
     },
     onNotice: (message) => latest.current.onNotice(message),
     // The click (if any) is dispatched right after the pointer comes up; catch up once it has been handled.
@@ -597,9 +611,10 @@ export default function PreviewFrame(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  const frameHeight = box.height > 0 ? box.height : 600;
+  const frameHeight = box.height > 0 ? Math.max(0, box.height - FRAME_BAR) : 600;
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;
+  const address = [siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, ""), page?.slug].filter(Boolean).join("/");
   const percent = Math.round(scale * 100);
 
   return (
@@ -607,71 +622,78 @@ export default function PreviewFrame(props: Props) {
       <div className="canvas__stage" ref={stageRef}>
         <div
           className="canvas__device"
-          style={{ width: deviceWidth * scale, height: frameHeight }}
+          style={{ width: deviceWidth * scale }}
           data-device={device}
         >
-          <div className="canvas__viewport">
-            <iframe
-              ref={iframeRef}
-              className="canvas__iframe"
-              title="Site preview"
-              // allow-scripts: WebKit (Safari) runs no event listener in a frame without it, not even the ones
-              // attached from here, so clicks were never seen and followed links. Scripts in the document are
-              // still blocked by its CSP (`script-src 'none'`) and by renderer escaping.
-              sandbox="allow-same-origin allow-scripts"
-              onLoad={onLoad}
-              style={{ width: deviceWidth, height: frameHeight / scale, transform: scale === 1 ? undefined : `scale(${scale})` }}
-            />
+          <div className="frame-bar" style={{ height: FRAME_BAR }}>
+            <span className="frame-bar__dots" aria-hidden="true" />
+            <span className="frame-bar__address">{address}</span>
+            <span className="frame-bar__size">
+              <span className="sr-only">{DEVICE_LABELS[device]}, </span>
+              {deviceWidth} px{percent < 100 ? `, ${percent}%` : ""}
+            </span>
           </div>
-          {!lost && (
-            <SelectionOverlay
-              frameDoc={frameDoc}
-              scale={getScale}
-              marks={marks}
-              isWriting={isWriting}
-              redrawRef={redrawRef}
-              sections={page?.sections ?? []}
-              selectedSectionId={selectedSectionId}
-              selectedElement={selectedElement}
-              hoveredSectionId={hovered}
-              hoveredElement={hoveredElement}
-              onHoverControls={(inside) => (inside ? clearTimeout(hoverTimer.current) : leaveHover())}
-              onHandleDown={drag.pressSection}
-              onMoveSection={(from, to) => {
-                revealRef.current = true;
-                props.onMoveSection(from, to);
-              }}
-              onDuplicateSection={(id) => props.onDuplicateSection?.(id)}
-              onDeleteSection={(id) => props.onDeleteSection?.(id)}
-              onAddAfter={(id) => onAddSection?.(id)}
-              onMeasure={props.onMeasure}
-              onDrawn={reportWriting}
-              elementControls={props.elementControls}
-            />
-          )}
-          {lost && (
-            <div className="canvas__lost" role="alert">
-              <p>The preview stopped working. Your site is safe.</p>
-              <button type="button" className="btn btn--primary" onClick={reload}>
-                Reload preview
-              </button>
+          <div className="canvas__page" style={{ height: frameHeight }}>
+            <div className="canvas__viewport">
+              <iframe
+                ref={iframeRef}
+                className="canvas__iframe"
+                title="Site preview"
+                // allow-scripts: WebKit (Safari) runs no event listener in a frame without it, not even the ones
+                // attached from here, so clicks were never seen and followed links. Scripts in the document are
+                // still blocked by its CSP (`script-src 'none'`) and by renderer escaping.
+                sandbox="allow-same-origin allow-scripts"
+                onLoad={onLoad}
+                style={{ width: deviceWidth, height: frameHeight / scale, transform: scale === 1 ? undefined : `scale(${scale})` }}
+              />
             </div>
-          )}
-          {isEmpty && !lost && (
-            <div className="canvas__empty">
-              <h2 className="canvas__empty-title">This page is empty</h2>
-              <p className="canvas__empty-text">Add a section to start building it.</p>
-              <button type="button" className="btn btn--primary" onClick={() => onAddSection?.()} disabled={!onAddSection}>
-                <Plus size={14} aria-hidden="true" />
-                Add a section
-              </button>
-            </div>
-          )}
+            {!lost && (
+              <SelectionOverlay
+                frameDoc={frameDoc}
+                scale={getScale}
+                marks={marks}
+                isWriting={isWriting}
+                redrawRef={redrawRef}
+                sections={page?.sections ?? []}
+                selectedSectionId={selectedSectionId}
+                selectedElement={selectedElement}
+                hoveredSectionId={hovered}
+                hoveredElement={hoveredElement}
+                onHoverControls={(inside) => (inside ? clearTimeout(hoverTimer.current) : leaveHover())}
+                onHandleDown={drag.pressSection}
+                onMoveSection={(from, to) => {
+                  revealRef.current = true;
+                  props.onMoveSection(from, to);
+                }}
+                onDuplicateSection={(id) => props.onDuplicateSection?.(id)}
+                onDeleteSection={(id) => props.onDeleteSection?.(id)}
+                onAddAfter={(id) => onAddSection?.(id)}
+                onMeasure={props.onMeasure}
+                onDrawn={reportWriting}
+                elementControls={props.elementControls}
+              />
+            )}
+            {lost && (
+              <div className="canvas__lost" role="alert">
+                <p>The preview stopped working. Your site is safe.</p>
+                <button type="button" className="btn btn--primary" onClick={reload}>
+                  Reload preview
+                </button>
+              </div>
+            )}
+            {isEmpty && !lost && (
+              <div className="canvas__empty">
+                <h2 className="canvas__empty-title">This page is empty</h2>
+                <p className="canvas__empty-text">Add a section to start building it.</p>
+                <button type="button" className="btn btn--primary" onClick={() => onAddSection?.()} disabled={!onAddSection}>
+                  <Plus size={14} aria-hidden="true" />
+                  Add a section
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-      <p className="canvas__caption">
-        {DEVICE_LABELS[device]}, {deviceWidth} px wide{percent < 100 ? `, shown at ${percent}%` : ""}
-      </p>
     </div>
   );
 }

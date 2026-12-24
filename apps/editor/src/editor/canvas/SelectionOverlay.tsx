@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
 import type { Section } from "@webfy/schema";
-import { sectionLabel } from "../panels/sectionMeta";
+import { SectionTile, sectionLabel } from "../panels/sectionMeta";
 import { findElement, findSection, visibleRect } from "./frameDom";
 import { BAR_HEIGHT, barTop, placeBeside, type Rect } from "./geometry";
 import type { Measured } from "./PreviewFrame";
@@ -235,6 +235,7 @@ export default function SelectionOverlay(props: Props) {
             >
               <GripVertical size={14} aria-hidden="true" />
             </button>
+            <SectionTile type={selected.type} size="sm" />
             <span className="overlay__name">{sectionLabel(selected.type)}</span>
             <button
               type="button"

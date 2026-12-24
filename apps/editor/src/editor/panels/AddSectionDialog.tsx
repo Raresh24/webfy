@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { SECTION_TYPES, type SectionType } from "@webfy/renderer";
-import { SectionIcon } from "./sectionMeta";
 import "./panels.css";
 
 type Props = {
@@ -18,7 +17,7 @@ const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), [tabinde
 /** A miniature page with the region this section type usually fills highlighted. */
 function Schematic({ type }: { type: SectionType }) {
   return (
-    <span className={`schematic schematic--${type}`} aria-hidden="true">
+    <span className={`schematic schematic--${type}`} data-type={type} aria-hidden="true">
       <span className="schematic__bar schematic__bar--top" />
       <span className="schematic__hero">
         <span />
@@ -118,7 +117,6 @@ export default function AddSectionDialog({ onPick, onClose, hint }: Props) {
                   <Schematic type={type} />
                   <span className="add-section__body">
                     <span className="add-section__name">
-                      <SectionIcon type={type} size={14} />
                       {def.label}
                     </span>
                     <span className="add-section__desc">{def.description}</span>

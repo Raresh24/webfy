@@ -6,3 +6,4 @@ dist/
 .env
 .venv/
 tools/showcase/out/
+__pycache__/

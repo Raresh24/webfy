@@ -61,7 +61,7 @@
 
 .overlay__bar {
   position: absolute;
-  left: var(--space-2);
+  right: var(--space-5); /* on the left it would lie over the section's heading; clear of the scroll bar */
 }
 
 .overlay__tools {
@@ -69,18 +69,31 @@
   align-items: center;
   gap: 2px;
   height: 100%;
-  padding: 0 3px;
-  border-radius: var(--radius-sm);
+  padding: 0 4px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--border),
     var(--shadow-2);
   pointer-events: auto;
+  animation: overlay-in 140ms var(--ease);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The selected section wears its solid colour: here, in the list and in the inspector. */
+.overlay__tools .tile {
+  background: var(--type-ink);
+  color: var(--on-accent);
 }
 
 .overlay__name {
   max-width: 120px;
-  padding: 0 var(--space-1) 0 0;
+  padding: 0 var(--space-1);
   overflow: hidden;
   color: var(--text);
   font-size: var(--text-xs);
@@ -153,11 +166,14 @@
   box-shadow: var(--shadow-2);
   cursor: pointer;
   pointer-events: auto;
-  transition: background-color var(--duration) var(--ease);
+  transition:
+    background-color var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
 }
 
 .overlay__add:hover {
   background: var(--accent-hover);
+  transform: scale(1.12);
 }
 
 /* The quick controls of the selected element. SelectionOverlay places them next to it, and shows them. */
@@ -229,23 +245,105 @@
   text-align: center;
 }
 
-.canvas__notice {
+/* Words of the editor over the canvas: a notice, and the one-time hint under it. */
+.canvas__float {
   position: absolute;
+  right: var(--space-4);
   bottom: var(--space-10);
-  left: 50%;
+  left: var(--space-4);
   z-index: 3;
-  width: max-content;
-  max-width: calc(100% - var(--space-8));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.canvas__notice {
+  max-width: 100%;
   padding: var(--space-2) var(--space-4);
-  transform: translateX(-50%);
   border-radius: var(--radius-sm);
   background: var(--grey-900);
   color: var(--grey-0);
   box-shadow: var(--shadow-2);
   font-size: var(--text-sm);
-  pointer-events: none;
 }
 
 .canvas__notice:empty {
   display: none;
+}
+
+.canvas-hint {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-8);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--grey-900);
+  color: var(--grey-0);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  pointer-events: auto;
+  animation: hint-in 240ms 500ms var(--ease) backwards;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.canvas-hint__lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.canvas-hint__lines li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.canvas-hint__lines svg {
+  flex: none;
+  color: var(--grey-400);
+}
+
+.canvas-hint__done {
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--grey-0);
+  color: var(--grey-900);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
+}
+
+.canvas-hint__done:hover {
+  background: var(--accent-soft);
+}
+
+.canvas-hint__done:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--grey-900),
+    0 0 0 4px var(--grey-0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay__tools,
+  .canvas-hint {
+    animation: none;
+  }
+
+  .overlay__add:hover {
+    transform: none;
+  }
 }

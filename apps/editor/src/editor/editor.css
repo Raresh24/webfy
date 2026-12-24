@@ -281,17 +281,16 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  /* A faint dot grid: the stage the page is laid out on. */
-  background-color: var(--grey-100);
-  background-image: radial-gradient(var(--grey-200) 1px, transparent 1.2px);
-  background-size: 16px 16px;
-  background-position: -8px -8px;
+  /* A fine dot grid: the table the page is laid out on. */
+  background-color: var(--canvas-bg);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1.4px);
+  background-size: 14px 14px;
 }
 
 .canvas__stage {
   flex: 1;
   min-height: 0;
-  margin: var(--space-6) var(--space-6) 0;
+  margin: var(--space-5) var(--space-6);
   display: flex;
   justify-content: center;
 }
@@ -299,16 +298,60 @@
 .canvas__device {
   position: relative;
   flex: none;
+  align-self: flex-start;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  border-radius: var(--radius-sm);
   box-shadow:
-    0 0 0 1px var(--border),
+    0 0 0 1px var(--canvas-dot),
     var(--shadow-2);
 }
 
-.canvas--tablet .canvas__device,
-.canvas--phone .canvas__device {
-  border-radius: var(--radius-md);
+/* The page as a visitor's browser shows it: the bar tells its address and the width it has here. */
+.frame-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  border-radius: inherit;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.frame-bar__dots {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--grey-300);
+  box-shadow:
+    13px 0 var(--grey-300),
+    26px 0 var(--grey-300);
+}
+
+.frame-bar__address {
+  min-width: 0;
+  padding: 2px var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--grey-100);
+  color: var(--grey-700);
+  text-overflow: ellipsis;
+}
+
+.frame-bar__size {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Under the bar: the preview and what is drawn over it. */
+.canvas__page {
+  position: relative;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 .canvas__iframe {
@@ -316,14 +359,6 @@
   border: 0;
   background: var(--surface);
   transform-origin: 0 0;
-}
-
-.canvas__caption {
-  flex: none;
-  padding: var(--space-2) var(--space-6) var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-align: center;
 }
 
 .canvas__empty {

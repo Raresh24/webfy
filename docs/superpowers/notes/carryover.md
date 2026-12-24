@@ -13,7 +13,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### Still open
 - Domain: done in Plan 6 (see "Done in Plan 6"); app and sites use separate domains.
-- Moved to "From Plan 6 (open)": login CPU time at the first production deploy (Workers Logs). Still unchecked: the cookie flow in Safari (only Chrome was tested).
+- Moved to "From Plan 6 (open)": login CPU time at the first production deploy (Workers Logs). The cookie flow in Safari was checked after the first production deploy (Plan 6).
 - Done in Plan 3: Hono `HTTPException` is mapped in the error handler; the site document is capped at 512 KiB (`document_too_large`); an expired demo user on the dashboard's first load is sent to `/try`.
 - Done in Plan 5: session ids are stored as a SHA-256, the demo rate limit is atomic (see "Done in Plan 5").
 
@@ -47,7 +47,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### From Plan 3
 
-- **Verify the editor in Safari.** Only Chromium was tested (the container has no WebKit). Check inline editing (`contenteditable="plaintext-only"`), drag reordering, the keyboard shortcuts and the preview iframe, and log in with the cookie flow at the same time.
+- **Verify the editor in Safari.** Mostly done: login was checked in Safari after Plan 6; the preview iframe, inline editing, dragging and undo now have a test in Safari's engine (`e2e:webkit`, Plan 10). What is left is under "From Plan 10 (open)".
 - **Image uploads (Plan 4)** replace the image URL field in the inspector.
 - **Editor polish backlog (from the Plan 3 final review, none blocking):**
   - In Safari, check that blur-to-close on the add-page field keeps its error, and that inspector drafts refresh when undo changes the value under a focused field.
@@ -64,8 +64,8 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
     - `replaceSectionProps` needs a test that its input is unchanged;
     - Delete inside an input;
     - the wf-bg class across all section variants.
-  - Check control border contrast against WCAG 1.4.11. `slugifyPage` drops letters with no NFKD decomposition (ß, ø, ł).
-- **Smoke test is Chromium only and not in CI.** `pnpm --filter editor e2e` needs Playwright for Python and a browser; wire it into CI when a runner with browsers exists.
+  - Control border contrast against WCAG 1.4.11: done in Plan 10 for fields (`--border-control`, 3.1:1). `slugifyPage` drops letters with no NFKD decomposition (ß, ø, ł).
+- **Smoke tests are not in CI.** `pnpm --filter editor e2e` (Chromium) and `e2e:webkit` (WebKitGTK, since Plan 10) need Python packages and a browser; wire it into CI when a runner with browsers exists.
 - **Not tested:** touch devices and screen readers (the editor is desktop-first; under 900 px it only shows a notice).
 
 ### Done in Plan 4 (media)
@@ -125,7 +125,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### From Plan 6 (open)
 - **Editor CSP is not set.** The editor sends `x-frame-options: DENY` but no Content-Security-Policy.
-- **Safari check is partly done:** login works; inline editing, drag, uploads and the contact form are still unchecked. It is now possible against production.
+- **Safari check is partly done:** login works, and inline editing and drag are tested in Safari's engine (Plan 10); uploads and the contact form are still unchecked. It is possible against production.
 - **Public Suffix List.** Consider adding `SITES_DOMAIN` to the Public Suffix List once there are outside users, so browsers isolate sites from each other.
 - **The smoke test does not log in.** There is no test account in production, so login and publishing are not covered after a deploy.
 - **Republish skips old sites.** Sites published before migration `0005` have no stored snapshot and are skipped until they are published once more.
@@ -248,3 +248,20 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **R2 footprint.** Up to ~3 GB per invited user (10 upload sites × 6 versions — 5 kept plus one pending — × 50 MB) against the 10 GB R2 free tier.
 - **`onlyIf: If-None-Match: *` on R2 put** (duplicate paths in one upload) was verified only in Miniflare, not against production R2.
 
+### Done in Plan 10 (easy editor)
+- **No more blank preview.** The frame now has `allow-scripts` (WebKit runs no listener in a frame without it) with the CSP `script-src 'none'`, preview HTML has no `href`, `action`, `formaction` or `target`, a lost frame document rebuilds itself, and there are error boundaries and a catch-all route.
+- **Canvas gestures.** Click selects, double click writes (also paragraphs, with bold, italic and links), drag moves: free offsets inside the section from 900 px up, swapping for cards, testimonials, pictures and footer links, a handle for sections. Arrow keys nudge. One gesture is one undo step.
+- **Styles on one element or section.** `section.style.look`, `section.style.elements` and `item._style`: colour, background, font, size, bold, italic, alignment, or a whole palette or pack. No migration; a site without them publishes the same bytes as before.
+- **Editor look.** A colour per section type (list, canvas bar, inspector, Add section), a browser bar with the page's address on the preview, a tinted canvas, tabs on one line, the section bar at the right so that it does not lie over headings, and a one-time hint (`localStorage` key `webfy:canvas-hint`).
+- **Browser tests.** `e2e` also drags, styles, undoes everything and clicks every element of every section layout; `e2e:webkit` runs the canvas in Safari's engine.
+
+### From Plan 10 (open)
+- **Real Safari on macOS is not tested.** `e2e:webkit` runs WebKitGTK: the same engine, another platform layer (trackpad, native colour picker, clipboard). Check these once against production, together with uploads.
+- **Typing with an input method (IME) is not tested** in the in-place writer, for example Japanese or dead keys that compose.
+- **A literal `*` or `[ ]` typed as text acts as formatting.** The paragraph format has no escape, so `2*3*4` turns partly italic and `[a](b)` becomes a link (stars with spaces around them and brackets alone are safe).
+- **Each look ships its pack's whole stylesheet**, about 50 KB before compression, even for one card. Several looks on one site add up.
+- **Art Deco Luxe drops a background and a margin.** `packages/renderer/src/packs/css/art-deco-luxe.ts:34` (`RL()`) ends without a `;`, and line 149 puts `margin-bottom:0` right after it, so both the ornament's lines and that margin are lost under section headings. The fix changes published bytes, so it needs a **Republish all sites** run.
+- **Liquid Glass as a look has no background orbs.** They belong to the page body, so a single section or card in that look shows the glass without them.
+- **A moved text leaves its place empty** and can cover its neighbours. By design; phones and tablets get the natural order.
+- **The element toolbar can cover a neighbour** of the selected element, never the element itself.
+- **Not in scope:** moving a text to another section, new loose text boxes, resizing boxes, dragging by touch.

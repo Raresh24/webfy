@@ -16,7 +16,7 @@ import {
 import type { Section, SiteDocument } from "@webfy/schema";
 import { replaceSectionProps, setSectionBackground, setSectionLook, setSectionVariant, updateSectionProp } from "../ops";
 import type { Editor } from "../useEditor";
-import { SectionIcon, variantName } from "../panels/sectionMeta";
+import { SectionTile, variantName } from "../panels/sectionMeta";
 import ImageField from "./fields/ImageField";
 import ImagesField from "./fields/ImagesField";
 import LinkField from "./fields/LinkField";
@@ -116,9 +116,7 @@ export default function SectionForm({ doc, section, pageId, apply }: Props) {
   return (
     <div className="insp-body">
       <header className="insp-head">
-        <span className="insp-head__icon" aria-hidden="true">
-          <SectionIcon type={section.type} size={16} />
-        </span>
+        <SectionTile type={section.type} size="lg" />
         <div className="insp-head__text">
           <h2 id={headingId} className="insp-head__title">
             {def.label}

@@ -513,6 +513,21 @@ describe("PreviewFrame", () => {
       expect(calls.onMoveElement).toHaveBeenLastCalledWith(heroId, "title", 0, 0);
     });
 
+    it("tells about every drag that moved something, not about keys and buttons", () => {
+      const onDragged = vi.fn();
+      const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title", onDragged });
+      fireEvent.keyDown(d.body, { key: "ArrowRight" });
+      fireEvent.click(screen.getByRole("button", { name: "Move section up", hidden: true }));
+      expect(calls.onMoveElement).toHaveBeenCalledTimes(1);
+      expect(onDragged).not.toHaveBeenCalled();
+      dragBy(get(heroId, "title"), [110, 210], [60, 30]);
+      expect(onDragged).toHaveBeenCalledTimes(1);
+      dragBy(get(cardsId, "items.0.title"), [110, 820], [800, 20]);
+      expect(onDragged).toHaveBeenCalledTimes(2);
+      dragBy(screen.getByRole("button", { name: "Drag to reorder Hero", hidden: true }), [20, 150], [0, 900]);
+      expect(onDragged).toHaveBeenCalledTimes(3);
+    });
+
     it("on Tablet a free drag only gives a notice, and cards still swap", () => {
       const { get, calls } = mount({ device: "tablet" });
       dragBy(get(heroId, "title"), [110, 210], [60, 30]);

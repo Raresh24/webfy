@@ -29,6 +29,9 @@ try:
 except ImportError:
     sys.exit("Playwright for Python is missing. See apps/editor/e2e/README.md for the two install commands.")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves the script's own folder out
+from mock_server import HERO_TITLE, SITE, section  # noqa: E402
+
 EDITOR_DIR = Path(__file__).resolve().parent.parent
 DIST = EDITOR_DIR / "dist"
 IMAGES = EDITOR_DIR.parent.parent / "docs" / "images"
@@ -46,48 +49,6 @@ SUBMISSIONS = [
 ]
 API = "http://api.test"  # the value of VITE_API_URL the e2e script builds with
 LIVE_URL = "https://corner-cafe.webfy.site"
-
-
-# ---------------------------------------------------------------- the site being edited
-def section(id, type, variant, props):
-    return {"id": id, "type": type, "variant": variant, "props": props}
-
-
-def navbar(id):
-    return section(id, "navbar", "simple", {"brand": "Corner Cafe", "links": "auto", "cta": {"label": "Book a table", "href": "/about/"}})
-
-
-def footer(id):
-    return section(id, "footer", "simple", {"text": "© Corner Cafe, 14 Mill Lane", "links": [{"label": "Home", "href": "/"}, {"label": "About", "href": "/about/"}]})
-
-
-HERO_TITLE = "Coffee and cake on the corner"
-SITE = {
-    "version": 1,
-    "name": "Corner Cafe",
-    "theme": {"palette": "neutral", "fontPair": "inter", "radius": "md", "spacing": "normal"},
-    "pages": [
-        {"id": "p-home", "slug": "", "title": "Home", "seo": {"description": "Corner Cafe"}, "sections": [
-            navbar("s-nav"),
-            section("s-hero", "hero", "split", {
-                "eyebrow": "Open daily from 7am",
-                "title": HERO_TITLE,
-                "subtitle": "Small-batch roasts, bakes from the oven next door and a window seat with your name on it.",
-                "primary": {"label": "See the menu", "href": "/about/"},
-            }),
-            section("s-text", "text", "single", {
-                "heading": "What we do",
-                "body": "We roast our own beans every Monday and bake every morning.\n\nCome by for a **flat white** and a slice of whatever just came out of the oven.",
-            }),
-            footer("s-foot"),
-        ]},
-        {"id": "p-about", "slug": "about", "title": "About", "seo": {}, "sections": [
-            navbar("s-nav2"),
-            section("s-about", "text", "two-column", {"heading": "About us", "body": "Our story."}),
-            footer("s-foot2"),
-        ]},
-    ],
-}
 
 
 # ---------------------------------------------------------------- static server with SPA fallback
@@ -311,9 +272,15 @@ def run(base, fake):
         browser = p.chromium.launch()
         try:
             page = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
-            # Chromium logs this for every script the preview's CSP refuses to run (check 1 provokes it).
-            expected = "violates the following Content Security Policy directive 'script-src 'none''"
-            page.on("console", lambda m: m.type == "error" and expected not in m.text and console_errors.append(m.text))
+            # Chromium logs this for every script the preview's CSP refuses to run. Only check 1 may provoke it.
+            refused = "violates the following Content Security Policy directive 'script-src 'none''"
+            refused_scripts, probing = [], [False]
+
+            def on_console(m):
+                if m.type == "error":
+                    (refused_scripts if probing[0] and refused in m.text else console_errors).append(m.text)
+
+            page.on("console", on_console)
             page.on("pageerror", lambda e: console_errors.append(str(e)))
             fake.install(page)
 
@@ -367,6 +334,7 @@ def run(base, fake):
             frame.locator('[data-wf-section="s-hero"]').wait_for()
             check("1. the editor opens with the site", page.get_by_role("heading", name="Corner Cafe").is_visible())
             check("1. the preview's sandbox", preview.get_attribute("sandbox") == "allow-same-origin allow-scripts")
+            probing[0] = True
             ran = preview.element_handle().content_frame().evaluate("""() => new Promise(done => {
                 const script = document.createElement('script');
                 script.textContent = 'window.wfRan = "script"';
@@ -379,6 +347,10 @@ def run(base, fake):
                 document.body.append(script, img);
             })""")
             check("1. no script or onerror runs in the preview", ran is None, str(ran))
+            check("1. the browser says that it refused both", wait_until(page, lambda: len(refused_scripts) == 2), str(refused_scripts))
+            probing[0] = False
+            hint = page.get_by_role("note", name="How the page works")
+            check("1. a first visit gets the hint", hint.is_visible())
 
             # 2. select the hero, edit its title inline
             hero = frame.locator('[data-wf-section="s-hero"]')
@@ -388,6 +360,10 @@ def run(base, fake):
             check("2. clicking the hero selects it", hero.get_attribute("data-wf-selected") is not None)
             title = frame.locator('[data-wf-section="s-hero"] [data-wf-field="title"]')
             title.click()
+            check("2. one click on the title selects it", page.get_by_role("heading", name="Title", exact=True).is_visible() and frame.locator("[contenteditable]").count() == 0)
+            title.dblclick()
+            check("2. a double click writes", title.get_attribute("contenteditable") is not None)
+            check("2. the hint is gone once someone writes", hint.count() == 0)
             page.keyboard.press("ControlOrMeta+End")
             page.keyboard.type(" now")
             page.keyboard.press("Enter")
@@ -653,6 +629,9 @@ def run(base, fake):
             check("13. the row is gone", wait_until(page, lambda: page.locator("ul.sites > li", has_text="Atlas").count() == 0))
             check("13. the other site is still listed", page.locator("ul.sites > li", has_text="Corner Cafe").count() == 1)
 
+            arrange_by_hand(page, base, fake, preview, frame, inspector)
+            click_everything(page, base, fake, preview, frame)
+
             check("no console errors", not console_errors, "; ".join(console_errors))
             # Only a fully passing run may replace the committed image.
             IMAGES.mkdir(parents=True, exist_ok=True)
@@ -661,6 +640,163 @@ def run(base, fake):
             (IMAGES / "templates.tmp.png").replace(IMAGES / "templates.png")
         finally:
             browser.close()
+
+
+CARDS = section("s-cards", "cards", "grid", {
+    "heading": "What we serve",
+    "items": [{"title": t, "text": "Fresh every day, until it is gone."} for t in ("Coffee", "Cake", "Bread")],
+})
+
+
+def show(frame, section_id, below_top=60):
+    """Scroll a section into view, at once (the page itself may scroll smoothly)."""
+    frame.locator(f'main [data-wf-section="{section_id}"]').evaluate(
+        "(el, gap) => el.ownerDocument.defaultView.scrollBy({ top: el.getBoundingClientRect().top - gap, behavior: 'instant' })", below_top)
+
+
+def drag(page, x, y, dx, dy):
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for k in range(1, 11):
+        page.mouse.move(x + dx * k / 10, y + dy * k / 10)
+        page.wait_for_timeout(16)
+    page.mouse.up()
+
+
+def middle(locator):
+    box = locator.bounding_box()
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+def undo_everything(page):
+    undo = page.get_by_role("button", name="Undo", exact=True)
+    steps = 0
+    while undo.is_enabled():
+        undo.click()
+        steps += 1
+    return steps
+
+
+def arrange_by_hand(page, base, fake, preview, frame, inspector):
+    """14. Move things with the mouse, give them their own styles, and undo it all."""
+    doc = copy.deepcopy(SITE)
+    doc["pages"][0]["sections"].insert(3, copy.deepcopy(CARDS))  # after the text
+    fake.doc = doc
+    saved = lambda id: next(s for s in fake.doc["pages"][0]["sections"] if s["id"] == id)
+    title = frame.locator('[data-wf-section="s-hero"] [data-wf-field="title"]')
+
+    def open_editor():
+        page.goto(f"{base}/sites/s1/edit")
+        title.wait_for()
+        page.wait_for_timeout(300)  # fonts
+
+    open_editor()
+    box = title.bounding_box()
+    scale = preview.bounding_box()["width"] / 1280
+    drag(page, box["x"] + 60, box["y"] + 20, 70, 37)
+    offset = lambda: (saved("s-hero").get("style") or {}).get("elements", {}).get("title", {})
+    check("14. dragging the title saves how far it moved",
+          wait_until(page, lambda: abs(offset().get("x", 0) * scale - 70) < 8 and abs(offset().get("y", 0) * scale - 37) < 8), str(offset()))
+    open_editor()
+    moved = title.bounding_box()
+    check("14. after a reload the title is where it was dropped",
+          abs(moved["x"] - box["x"] - offset()["x"] * scale) < 2 and abs(moved["y"] - box["y"] - offset()["y"] * scale) < 2, f"{box} {moved} {offset()}")
+    start = copy.deepcopy(fake.doc)
+
+    show(frame, "s-cards")
+    item = lambda path: frame.locator(f'[data-wf-section="s-cards"] [data-wf-item="{path}"]')
+    x, y = middle(item("items.0"))
+    drag(page, x, y, middle(item("items.1"))[0] - x, 10)
+    names = lambda: [i["title"] for i in saved("s-cards")["props"]["items"]]
+    check("14. dragging a card swaps its place", wait_until(page, lambda: names() == ["Cake", "Coffee", "Bread"]), str(names()))
+
+    cards = frame.locator('[data-wf-section="s-cards"]').bounding_box()
+    page.mouse.click(cards["x"] + 12, cards["y"] + 12)
+    x, y = middle(page.get_by_role("button", name="Drag to reorder Cards"))
+    text = frame.locator('[data-wf-section="s-text"]').bounding_box()
+    drag(page, x, y, 0, text["y"] + text["height"] * 0.25 - y)
+    check("14. dragging the handle on the page reorders the sections",
+          wait_until(page, lambda: fake.home_ids() == ["s-nav", "s-hero", "s-cards", "s-text", "s-foot"]), str(fake.home_ids()))
+
+    show(frame, "s-hero")
+    title.click()
+    pick = lambda group, name: inspector.get_by_role("group", name=group, exact=True).get_by_role("button", name=name, exact=True).click()
+    pick("Text colour", "Accent")
+    pick("Background", "Soft accent")
+    inspector.get_by_role("button", name=re.compile("^Font:")).click()
+    pick("Font", "Playfair Display")
+    style = lambda: {k: v for k, v in offset().items() if k not in ("x", "y")}
+    check("14. one text gets its own colour, background and font",
+          wait_until(page, lambda: style().get("color") == "accent" and style().get("background") == "accent-soft" and "font" in style()), str(style()))
+    look = title.evaluate("el => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.fontFamily] }")
+    check("14. and the page shows them", look[0] != look[1] and "Playfair" in look[2], str(look))
+
+    show(frame, "s-cards")
+    cards = frame.locator('[data-wf-section="s-cards"]').bounding_box()
+    page.mouse.click(cards["x"] + 12, cards["y"] + 12)
+    inspector.get_by_role("button", name=re.compile("^Section look:")).click()
+    pick("Section look", "Ocean")
+    check("14. one section gets another look", wait_until(page, lambda: (saved("s-cards").get("style") or {}).get("look") == "ocean"), str(saved("s-cards").get("style")))
+
+    steps = undo_everything(page)
+    check(f"14. undo ({steps} steps) goes back to the start", wait_until(page, lambda: fake.doc == start), json.dumps(fake.doc)[:400])
+
+
+PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="  # a 1 x 1 PNG
+
+# Everything a click can land on; every element of a section that is on the page.
+TARGETS = "main [data-wf-section], main [data-wf-field], main [data-wf-item], main [data-wf-box], main a, main button, main summary, main input, main textarea, main img, main iframe"
+POINT_JS = """(el) => {
+  const win = el.ownerDocument.defaultView, frame = win.frameElement;
+  let r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return null;
+  win.scrollBy({ top: r.top + r.height / 2 - win.innerHeight / 2, behavior: "instant" });
+  r = el.getBoundingClientRect();
+  const x = r.left + Math.min(r.width / 2, 40), y = r.top + Math.min(r.height / 2, 200);
+  const hit = el.ownerDocument.elementFromPoint(x, y);
+  if (!hit || !(el.contains(hit) || hit.contains(el))) return null; // off the side, or under something else
+  const box = frame.getBoundingClientRect(), k = box.width / frame.offsetWidth;
+  return [box.left + x * k, box.top + y * k];
+}"""
+
+
+def click_everything(page, base, fake, preview, frame):
+    """15. Click every element of every section type and layout twice: the preview must survive, and nothing may change."""
+    sections = json.loads((Path(__file__).resolve().parent / "every_section.json").read_text())
+    pictures = [{"src": m["src"], "alt": "A picture", "caption": f"Picture {i + 1}"} for i, m in enumerate(fake.media)]
+    for s in sections:
+        if s["type"] == "gallery":
+            s["props"]["images"] = pictures
+    # The preview of a video shows YouTube's still picture: answered here, so the test needs no network.
+    page.route("https://i.ytimg.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=base64.b64decode(PIXEL)))
+    clicked, puts = 0, fake.puts
+    # A page per section: short pages, and a failure says where.
+    doc = {**copy.deepcopy(SITE), "pages": [
+        {"id": s["id"], "slug": "" if i == 0 else s["id"], "title": s["id"], "seo": {}, "sections": [s]} for i, s in enumerate(sections)]}
+    fake.doc = copy.deepcopy(doc)
+    page.goto(f"{base}/sites/s1/edit")
+    for i, s in enumerate(sections):
+        page.locator(".prow__main").nth(i).click()
+        frame.locator(f'main [data-wf-section="{s["id"]}"]').wait_for()
+        count = frame.locator(TARGETS).count()
+        for n in range(count):
+            target = frame.locator(TARGETS).nth(n)
+            if target.count() == 0:
+                continue  # a menu that a click closed
+            page.keyboard.press("Escape")  # out of the text, then deselect: the bar of a selection is in the way
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            handle = target.element_handle()
+            point = handle.evaluate(POINT_JS)
+            if point is None:
+                continue
+            page.mouse.dblclick(*point)
+            clicked += 1
+            if preview.count() != 1 or frame.locator(f'main > [data-wf-section="{s["id"]}"]').count() != 1:
+                check(f"15. the preview survives element {n} of {s['id']}", False)
+        page.keyboard.press("Escape")
+    check(f"15. the preview survives two clicks on each of {clicked} elements in {len(sections)} layouts", clicked > 250, str(clicked))
+    check("15. clicking alone changes nothing", fake.doc == doc and fake.puts == puts, f"{fake.puts - puts} saves")
 
 
 def main():
