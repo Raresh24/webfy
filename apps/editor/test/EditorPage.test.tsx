@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createStarterSite } from "@webfy/schema";
+import { createStarterSite, type SiteDocument } from "@webfy/schema";
 
 vi.mock("../src/lib/api", async (orig) => {
   const actual = await orig<typeof import("../src/lib/api")>();
@@ -44,9 +44,36 @@ vi.mock("../src/editor/media/useMedia", async (orig) => {
   };
 });
 
+// What the canvas gets.
+const frameProps = vi.hoisted(() => ({ last: null as null | { doc: SiteDocument; selectedElement: string | null } }));
+vi.mock("../src/editor/canvas/PreviewFrame", async (orig) => {
+  const actual = await orig<typeof import("../src/editor/canvas/PreviewFrame")>();
+  return {
+    ...actual,
+    default: (p: Parameters<typeof actual.default>[0]) => {
+      frameProps.last = p;
+      return actual.default(p);
+    },
+  };
+});
+
+// Lets a test break the inspector.
+const inspector = vi.hoisted(() => ({ broken: false }));
+vi.mock("../src/editor/inspector/Inspector", async (orig) => {
+  const actual = await orig<typeof import("../src/editor/inspector/Inspector")>();
+  return {
+    default: (p: Parameters<typeof actual.default>[0]) => {
+      if (inspector.broken) throw new Error("broken panel");
+      return actual.default(p);
+    },
+  };
+});
+
 import { ApiError, api } from "../src/lib/api";
 import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
+import { addSection } from "../src/editor/ops";
+import { dragBy, layOut, loadFrame, type Box } from "./canvasHarness";
 
 const doc = createStarterSite("Corner Cafe");
 const site = { id: "s1", slug: "corner-cafe", name: "Corner Cafe", updatedAt: 100, url: "https://x", publishedAt: null, messageCount: 0, kind: "builder" as const, document: doc };
@@ -166,5 +193,128 @@ describe("EditorPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Sections" })).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("This page is empty")).not.toBeInTheDocument();
+  });
+
+  it("a panel that failed comes back when the document changes", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      vi.mocked(api.getSite).mockResolvedValue({ site });
+      renderEditor();
+      await screen.findByRole("heading", { name: "Corner Cafe" });
+      const panel = screen.getByRole("complementary", { name: "Inspector" });
+      inspector.broken = true;
+      fireEvent.click(within(screen.getByRole("list", { name: "Sections" })).getByRole("button", { name: /^Hero/ }));
+      expect(within(panel).getByText("Something went wrong")).toBeInTheDocument();
+      inspector.broken = false;
+      expect(within(panel).getByText("Something went wrong")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate section", hidden: true }));
+      expect(within(panel).queryByText("Something went wrong")).not.toBeInTheDocument();
+    } finally {
+      inspector.broken = false;
+      quiet.mockRestore();
+    }
+  });
+
+  describe("dragging on the canvas", () => {
+    const home = doc.pages[0]!;
+    const heroId = home.sections[1]!.id;
+    const { doc: withCards, sectionId: cardsId } = addSection(doc, home.id, "cards", 2);
+    const inSection = (id: string, rest: string) => `[data-wf-section="${id}"] ${rest}`;
+    const boxes: Record<string, Box> = {
+      [`[data-wf-section="${heroId}"]`]: [0, 100, 1280, 600],
+      [inSection(heroId, '[data-wf-field="title"]')]: [100, 200, 400, 100],
+      [`[data-wf-section="${cardsId}"]`]: [0, 700, 1280, 400],
+      [inSection(cardsId, '[data-wf-item="items.0"]')]: [100, 800, 300, 200],
+      [inSection(cardsId, '[data-wf-item="items.1"]')]: [450, 800, 300, 200],
+      [inSection(cardsId, '[data-wf-item="items.2"]')]: [800, 800, 300, 200],
+    };
+
+    /** The editor with a loaded, laid out preview; `current` is the document as the page last got it. */
+    async function open(start: SiteDocument) {
+      vi.mocked(api.getSite).mockResolvedValue({ site: { ...site, document: start } });
+      renderEditor();
+      await screen.findByRole("heading", { name: "Corner Cafe" });
+      await act(async () => {});
+      const d = loadFrame();
+      layOut(d, boxes);
+      return { d, current: () => frameProps.last?.doc, get: (id: string, rest: string) => d.querySelector(inSection(id, rest)) as HTMLElement };
+    }
+
+    it("one drag is one undo step, and undo gives the start document back", async () => {
+      const { current, get } = await open(withCards);
+      dragBy(get(heroId, '[data-wf-field="title"]'), [110, 210], [60, 30]);
+      expect(current()?.pages[0]!.sections[1]!.style).toEqual({ elements: { title: { x: 60, y: 30 } } });
+      fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
+      expect(current()).toEqual(withCards);
+      expect(screen.getByRole("button", { name: /^Undo/ })).toBeDisabled();
+    });
+
+    it("undo never lands on a required text left empty, however long the pause was", async () => {
+      const { doc: withForm, sectionId: formId } = addSection(doc, home.id, "form", 2);
+      const { current, get } = await open(withForm);
+      const label = () => (current()?.pages[0]!.sections[2]!.props as { submitLabel: string }).submitLabel;
+      const button = () => get(formId, '[data-wf-field="submitLabel"]');
+      const now = vi.spyOn(Date, "now");
+      const at = Date.now();
+      fireEvent.doubleClick(button());
+      const seen: string[] = [];
+      ["Send", "", ""].forEach((text, i) => {
+        now.mockReturnValue(at + i * 2000);
+        button().textContent = text;
+        fireEvent.input(button());
+        seen.push(label());
+      });
+      now.mockReturnValue(at + 9000);
+      fireEvent.blur(button());
+      seen.push(label());
+      const undo = screen.getByRole("button", { name: /^Undo/ });
+      while (!(undo as HTMLButtonElement).disabled) {
+        fireEvent.click(undo);
+        seen.push(label());
+      }
+      now.mockRestore();
+      expect(seen).not.toContain("");
+      expect(current()).toEqual(withForm);
+    });
+
+    it("a moved card stays selected at its new place, and after undo at the old one", async () => {
+      const { current, get } = await open(withCards);
+      const titles = () => (current()?.pages[0]!.sections[2]!.props.items as { title: string }[]).map((i) => i.title);
+      expect(titles()).toEqual(["Design", "Build", "Support"]);
+      dragBy(get(cardsId, '[data-wf-field="items.0.title"]'), [110, 820], [750, 0]);
+      expect(titles()).toEqual(["Build", "Support", "Design"]);
+      expect(frameProps.last?.selectedElement).toBe("items.2");
+      fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
+      expect(current()).toEqual(withCards);
+      expect(frameProps.last?.selectedElement).toBe("items.0");
+    });
+
+    it("the style panel stays as it is while the selected card changes place, and starts at the top for a new selection", async () => {
+      const { get } = await open(withCards);
+      const panel = document.querySelector<HTMLElement>(".editor__panel--right")!;
+      const button = (name: string | RegExp) => within(panel).getByRole("button", { name });
+      const click = (el: Element) => act(() => void fireEvent.click(el));
+      const same = (path: string) => {
+        expect(frameProps.last?.selectedElement).toBe(path);
+        expect(button(/^Look:/)).toHaveAttribute("aria-expanded", "true");
+        expect(panel.scrollTop).toBe(300);
+      };
+      click(get(cardsId, '[data-wf-item="items.1"]'));
+      click(button(/^Look:/));
+      panel.scrollTop = 300;
+      same("items.1");
+      click(button("Move card 2 up"));
+      same("items.0");
+      click(screen.getByRole("button", { name: /^Undo/ }));
+      same("items.1");
+      click(button("Remove card 1"));
+      same("items.0");
+      click(screen.getByRole("button", { name: /^Undo/ }));
+      same("items.1");
+
+      click(get(cardsId, '[data-wf-item="items.2"]'));
+      expect(button(/^Look:/)).toHaveAttribute("aria-expanded", "false");
+      expect(panel.scrollTop).toBe(0);
+    });
   });
 });

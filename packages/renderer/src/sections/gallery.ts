@@ -4,7 +4,7 @@ import { GALLERY_CSS } from "../css/gallery";
 import { escapeAttr, escapeHtml } from "../escape";
 import { ImageSchema, imageHtml, safeImageSrc } from "../image";
 import type { RenderContext, SectionDefinition } from "../types";
-import { fieldAttr, rootAttrs } from "./shared";
+import { fieldAttr, itemAttr, rootAttrs } from "./shared";
 
 const galleryImage = ImageSchema.extend({ caption: z.string().optional() });
 export const galleryProps = z.object({
@@ -61,7 +61,7 @@ export const gallery: SectionDefinition<GalleryProps> = {
         ? ""
         : ` aria-label="${escapeAttr(image.caption?.trim() || `Open image ${i + 1} of ${props.images.length}`)}"`;
       const link = `<a class="wf-gallery__link" href="${escapeAttr(largestHref(image, src, ctx))}"${label} data-wf-lightbox>${picture}</a>`;
-      return [`<li class="wf-gallery__item">${link}${caption}</li>`];
+      return [`<li class="wf-gallery__item"${itemAttr(ctx, `images.${i}`)}>${link}${caption}</li>`];
     });
     const list =
       items.length > 0

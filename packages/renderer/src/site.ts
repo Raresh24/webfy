@@ -1,13 +1,14 @@
 import { SiteDocumentSchema, type SiteDocument } from "@webfy/schema";
 import { BASE_CSS, HERO_EDITORIAL_CSS, TEXT_EDITORIAL_CSS } from "./css";
-import { fontAssetPath, fontFaceCss, fontFacesFor, type FontFace } from "./fonts";
+import { elementCss } from "./elements";
+import { fontAssetPath, fontFaceRules, siteFontFaces, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
 import { faviconAsset, faviconTag, headTags, robotsTxt, sitemapXml } from "./seo";
 import { siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
-import { packOf } from "./packs/index";
+import { lookCss, pagePackCss } from "./looks";
 import { themeCss } from "./theme";
 
 export interface RenderedFile {
@@ -42,10 +43,9 @@ export function renderSiteCss(
     usesBackground = true;
     editorial.add("hero").add("text");
   }
-  const pack = packOf(doc.theme);
   const fontUrl = opts.fontUrl ?? ((face: FontFace) => "/" + fontAssetPath(face));
   return [
-    fontFaceCss(doc.theme, fontUrl),
+    fontFaceRules(siteFontFaces(doc), fontUrl),
     themeCss(doc.theme),
     BASE_CSS,
     ...Object.values(SECTION_TYPES)
@@ -54,7 +54,9 @@ export function renderSiteCss(
     editorial.has("hero") ? HERO_EDITORIAL_CSS : "",
     editorial.has("text") ? TEXT_EDITORIAL_CSS : "",
     usesBackground ? STYLE_CSS : "",
-    pack?.css ?? "",
+    pagePackCss(doc),
+    lookCss(doc),
+    elementCss(doc),
     NOT_FOUND_CSS,
     opts.isDemo ? DEMO_BADGE_CSS : "",
   ]
@@ -111,9 +113,9 @@ export function renderSite(
   }
   files.push({ path: cssPath, contentType: "text/css; charset=utf-8", body: css });
   if (jsPath && js !== null) files.push({ path: jsPath, contentType: "text/javascript; charset=utf-8", body: js });
-  // A stand-in face may share its file with another family of the theme: publish each file once.
+  // A stand-in face may share its file with another family: publish each file once.
   const fontPaths = new Set<string>();
-  for (const face of fontFacesFor(doc.theme)) {
+  for (const face of siteFontFaces(doc)) {
     const path = fontAssetPath(face);
     if (fontPaths.has(path)) continue;
     fontPaths.add(path);

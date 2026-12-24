@@ -12,8 +12,9 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Features
 
-- **Editor.** Live preview at desktop, tablet and phone widths. Click a section and edit its text in place, or use the inspector for links, variants, backgrounds and the site's colours, fonts and corners. Drag to reorder, undo and redo everything, autosave with conflict detection. The preview is the same HTML the published site uses, in a sandboxed iframe with no scripts.
-- **Sections.** Navigation bar, hero, text, text with image, cards, testimonials, gallery, video, contact form, call to action and footer, each with a few variants. Look and feel is a site-wide theme (five palettes, three font pairs, corner radius, spacing), not per-section CSS.
+- **Editor.** Live preview at desktop, tablet and phone widths. Click to select, double-click a text to write in it, drag to move it: texts, buttons and pictures move freely inside their section with guide lines, cards and gallery pictures swap places, and sections reorder by a handle. Phones and tablets keep the tidy natural order. The inspector has links, variants, backgrounds and the site's colours, fonts and corners. One gesture is one undo step, and autosave detects conflicts. The preview is the same HTML the published site uses, in a sandboxed iframe where no script runs and no click can navigate away.
+- **Mixed styles.** One text, button, card or whole section can look different from the rest of the page: its own colours, font, size and alignment, or the complete look of another palette or style pack. "Same as page" takes it back.
+- **Sections.** Navigation bar, hero, text, text with image, cards, testimonials, gallery, video, contact form, call to action and footer, each with a few variants. The starting point for look and feel is a site-wide theme (five palettes, three font pairs, corner radius, spacing).
 - **Media.** Upload JPEG, PNG, WebP, AVIF or GIF. The browser resizes each image into several widths, the API stores them in R2 under a content-addressed name, and published pages use `srcset`. Galleries have a lightbox, and without JavaScript each picture is still a link to the full-size file. YouTube and Vimeo (including unlisted links) embed without cookies until played.
 - **Forms.** The contact form section posts to `/_webfy/forms` on the site's own origin. Messages land in a per-site inbox in the dashboard. A honeypot field and a rate limit (5 per 10 minutes per IP and site) fend off spam; the inbox is capped at 1000 messages (20 on demo sites). With JavaScript the form shows its status inline; without it the browser gets a 303 to a themed "message sent" page.
 - **Templates.** Blank, Starter, Portfolio, Business and Landing page, chosen when you create a site. Creating a site opens the editor on it.
@@ -72,7 +73,7 @@ The renderer and the schema are shared packages. The editor uses the renderer fo
 
 ## Tech stack
 
-TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. Hono, Cloudflare Workers, D1 and R2 for the API and the sites worker. Zod for the document schema. Vitest (with the Workers pool for the two workers) and Testing Library for tests; a Playwright script drives the built editor in Chromium.
+TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. Hono, Cloudflare Workers, D1 and R2 for the API and the sites worker. Zod for the document schema. Vitest (with the Workers pool for the two workers) and Testing Library for tests; a Playwright script drives the built editor in Chromium, and a Selenium script drives it in WebKitGTK, which has Safari's engine.
 
 | Package | What it is |
 | --- | --- |
@@ -85,7 +86,7 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 
 ## Tests
 
-`pnpm test` runs 1365 tests, all passing: schema 60, fonts 7, renderer 675, sites worker 53, editor 353, API 178, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 58 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, and opens the Messages page against a mocked API; it also produces the screenshots above. It is not part of `pnpm test` because it needs a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 1565 tests, all passing: schema 60, fonts 7, renderer 755, sites worker 53, editor 473, API 178, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 87 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, opens the Messages page, drags and styles single elements, and clicks every element of every section layout, against a mocked API; it also produces the screenshots above. `pnpm --filter editor e2e:webkit` (20 checks) clicks, writes, drags and undoes in Safari's engine on Linux. Neither is part of `pnpm test` because they need a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 

@@ -12,6 +12,82 @@
   border: 0;
 }
 
+/* ---------- One colour per section type (tokens.css) ---------- */
+[data-type] {
+  --type-ink: var(--type-slate); /* navigation bar, footer, unknown */
+  --type-soft: var(--type-slate-soft);
+}
+
+[data-type="hero"] {
+  --type-ink: var(--type-violet);
+  --type-soft: var(--type-violet-soft);
+}
+
+[data-type="text"] {
+  --type-ink: var(--type-olive);
+  --type-soft: var(--type-olive-soft);
+}
+
+[data-type="text-image"] {
+  --type-ink: var(--type-teal);
+  --type-soft: var(--type-teal-soft);
+}
+
+[data-type="cards"] {
+  --type-ink: var(--type-blue);
+  --type-soft: var(--type-blue-soft);
+}
+
+[data-type="testimonials"] {
+  --type-ink: var(--type-amber);
+  --type-soft: var(--type-amber-soft);
+}
+
+[data-type="cta"] {
+  --type-ink: var(--type-orange);
+  --type-soft: var(--type-orange-soft);
+}
+
+[data-type="gallery"] {
+  --type-ink: var(--type-pink);
+  --type-soft: var(--type-pink-soft);
+}
+
+[data-type="video"] {
+  --type-ink: var(--type-red);
+  --type-soft: var(--type-red-soft);
+}
+
+[data-type="form"] {
+  --type-ink: var(--type-green);
+  --type-soft: var(--type-green-soft);
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--type-soft);
+  color: var(--type-ink);
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.tile--sm {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+
+.tile--lg {
+  width: 28px;
+  height: 28px;
+}
+
 /* ---------- Groups ---------- */
 .lpanel__group {
   display: grid;
@@ -300,7 +376,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--grey-400);
+  color: var(--grey-500);
   cursor: grab;
   touch-action: none;
 }
@@ -312,17 +388,6 @@
 
 .srow__main {
   padding-left: 2px;
-}
-
-.srow__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  background: var(--grey-100);
-  color: var(--grey-700);
 }
 
 .srow__label {
@@ -347,8 +412,8 @@
   color: var(--accent-text);
 }
 
-.srow[data-selected] .srow__icon {
-  background: var(--accent);
+.srow[data-selected] .tile {
+  background: var(--type-ink);
   color: var(--on-accent);
 }
 
@@ -499,8 +564,13 @@
 }
 
 /* ---------- Add section ---------- */
+.modal__dialog.add-section {
+  width: min(760px, 100%);
+}
+
 .add-section__list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   margin: 0;
   padding: 0 var(--space-3) var(--space-3);
@@ -511,9 +581,10 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-3);
+  height: 100%;
+  padding: 10px var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -534,15 +605,8 @@
 }
 
 .add-section__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: var(--text-md);
   font-weight: 600;
-}
-
-.add-section__name svg {
-  color: var(--text-muted);
 }
 
 .add-section__desc {
@@ -571,6 +635,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);
+  transition: border-color var(--duration) var(--ease);
 }
 
 .schematic > span {
@@ -617,18 +682,17 @@
 
 .schematic--navbar .schematic__bar--top,
 .schematic--footer .schematic__bar--bottom {
-  background: var(--accent);
+  background: var(--type-ink);
 }
 
 .schematic--hero .schematic__hero,
 .schematic--text .schematic__text {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-soft-border);
+  background: var(--type-soft);
 }
 
 .schematic--hero .schematic__hero span,
 .schematic--text .schematic__text span {
-  background: var(--accent);
+  background: var(--type-ink);
 }
 
 /* Body sections sit in the middle region; their inner marks sketch the layout. */
@@ -637,9 +701,9 @@
 .schematic--testimonials .schematic__text,
 .schematic--cta .schematic__text,
 .schematic--gallery .schematic__text,
-.schematic--video .schematic__text {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-soft-border);
+.schematic--video .schematic__text,
+.schematic--form .schematic__text {
+  background: var(--type-soft);
 }
 
 .schematic--text-image .schematic__text span,
@@ -647,8 +711,9 @@
 .schematic--testimonials .schematic__text span,
 .schematic--cta .schematic__text span,
 .schematic--gallery .schematic__text span,
-.schematic--video .schematic__text span {
-  background: var(--accent);
+.schematic--video .schematic__text span,
+.schematic--form .schematic__text span {
+  background: var(--type-ink);
 }
 
 /* Text + image: lines on the left, a picture on the right. */
@@ -731,8 +796,20 @@
   display: none;
 }
 
+/* Form: two fields and a button. */
+.schematic--form .schematic__text span {
+  height: 3px;
+  opacity: 0.45;
+}
+
+.schematic--form .schematic__text span:last-child {
+  width: 30%;
+  height: 4px;
+  opacity: 1;
+}
+
 .add-section__option:hover .schematic {
-  border-color: var(--grey-400);
+  border-color: var(--type-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

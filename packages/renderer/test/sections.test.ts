@@ -296,7 +296,7 @@ describe("section roots and preview hooks", () => {
     expect(nav).toContain('data-wf-field="cta.label"');
     const txt = renderSection(sec("text", "single", { heading: "H", body: "b" }), previewCtx());
     expect(txt).toContain('data-wf-field="heading"');
-    expect(txt).not.toContain('data-wf-field="body"');
+    expect(txt).toContain('data-wf-field="body"');
   });
 
   it("preview does not mark auto navbar links", () => {

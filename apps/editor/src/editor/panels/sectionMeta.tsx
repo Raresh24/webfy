@@ -13,6 +13,7 @@ import {
   Text,
   type LucideIcon,
 } from "lucide-react";
+import "./panels.css";
 import { SECTION_TYPES, isSectionType } from "@webfy/renderer";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -32,6 +33,15 @@ const ICONS: Record<string, LucideIcon> = {
 export function SectionIcon({ type, size = 15 }: { type: string; size?: number }) {
   const Icon = ICONS[type] ?? Square;
   return <Icon size={size} aria-hidden="true" />;
+}
+
+/** The icon on a tile in the colour of its section type: the same in the list, on the canvas and in the inspector. */
+export function SectionTile({ type, size = "md" }: { type: string; size?: "sm" | "md" | "lg" }) {
+  return (
+    <span className={`tile tile--${size}`} data-type={type} aria-hidden="true">
+      <SectionIcon type={type} size={size === "sm" ? 12 : size === "md" ? 14 : 16} />
+    </span>
+  );
 }
 
 export function sectionLabel(type: string): string {

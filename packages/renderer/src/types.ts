@@ -1,11 +1,14 @@
 import type { z } from "zod";
 import type { Page, SiteDocument } from "@webfy/schema";
+import type { ElementStyle } from "./elements";
 import type { FieldDef } from "./fields";
 
 export interface RenderContext {
   site: SiteDocument;
   /** Id of the section being rendered (set by renderSection). */
   sectionId?: string;
+  /** Styles of single elements in that section, by path (set by renderSection). */
+  elementStyles?: ReadonlyMap<string, ElementStyle>;
   /** The page being rendered. */
   page: Page;
   pages: Page[];

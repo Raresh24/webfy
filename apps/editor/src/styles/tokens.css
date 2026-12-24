@@ -37,12 +37,40 @@
   --danger-soft: #fcecea;
   --danger-soft-border: #f4c9c5;
 
+  /*
+   * One colour per section type, for its icon tile: an ink (white on it, and the ink on its soft
+   * partner, are at least 4.5:1) and a soft ground. The bars at the two ends of a page share slate.
+   */
+  --type-slate: #4a5a75;
+  --type-slate-soft: #e7ecf4;
+  --type-violet: #6d3fc4;
+  --type-violet-soft: #efe8fc;
+  --type-olive: #5f6a12;
+  --type-olive-soft: #f0f3d8;
+  --type-teal: #0b6f68;
+  --type-teal-soft: #dbf2ef;
+  --type-blue: #1b62b8;
+  --type-blue-soft: #e1edfb;
+  --type-amber: #8f5408;
+  --type-amber-soft: #fcefd3;
+  --type-orange: #b43f0c;
+  --type-orange-soft: #fdeadf;
+  --type-pink: #b0246c;
+  --type-pink-soft: #fbe5f0;
+  --type-red: #b42f35;
+  --type-red-soft: #fde8e8;
+  --type-green: #1c7043;
+  --type-green-soft: #e0f3e7;
+
   /* Semantic surfaces */
   --bg: var(--grey-50);
   --surface: var(--grey-0);
   --surface-sunken: var(--grey-25);
   --border: var(--grey-200);
   --border-strong: var(--grey-300);
+  --border-control: #8b93a0; /* edge of a field: 3.1:1 on white */
+  --canvas-bg: #e8eaf6; /* the table the page lies on: neutral with a breath of the accent */
+  --canvas-dot: #c6cbe6;
   --text: var(--grey-900);
   --text-muted: var(--grey-600);
   --text-subtle: var(--grey-500); /* white surfaces only: 4.57:1 on white, below AA on grey-50 and darker */

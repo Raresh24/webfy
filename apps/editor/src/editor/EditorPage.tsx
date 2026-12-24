@@ -1,24 +1,30 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { SiteDocument } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
 import { wasDemoSession } from "../lib/demo";
 import { useOnUnauthorized } from "../lib/useUnauthorized";
 import { errorMessage } from "../lib/errors";
+import ErrorBoundary from "../components/ErrorBoundary";
 import Wordmark from "../components/Wordmark";
-import PreviewFrame, { type Device } from "./canvas/PreviewFrame";
+import CanvasHint, { useCanvasHint } from "./canvas/CanvasHint";
+import ElementToolbar from "./canvas/ElementToolbar";
+import PreviewFrame, { type CanvasApi, type Device, type Measured, type WritingState } from "./canvas/PreviewFrame";
 import Inspector from "./inspector/Inspector";
 import { MediaProvider } from "./media/useMedia";
 import PagesPanel from "./panels/PagesPanel";
 import SectionsPanel from "./panels/SectionsPanel";
 import PublishButton from "./PublishButton";
 import TopBar from "./TopBar";
-import { updateSectionProp } from "./ops";
+import { duplicateSection, moveItem, moveSection, removeSection, setElementStyle, updateSectionProp } from "./ops";
 import { useAutosave } from "./useAutosave";
 import { useEditor } from "./useEditor";
+import { useSelectedElement } from "./useSelectedElement";
 import "./editor.css";
 
 type LoadedSite = SiteSummary & { document: SiteDocument };
+
+const NOTICE_MS = 5000;
 
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof Element)) return false;
@@ -96,7 +102,35 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const { doc, selection, select, apply, undo, redo } = editor;
   const [device, setDevice] = useState<Device>("desktop");
   const [addOpen, setAddOpen] = useState(false); // the add-section dialog (panel button or canvas empty state)
-  const openAddSection = useCallback(() => setAddOpen(true), []);
+  // For a new section after the given one: the picker inserts after the selected section.
+  const openAddSection = useCallback(
+    (afterSectionId?: string) => {
+      if (afterSectionId !== undefined) select({ pageId: selection.pageId, sectionId: afterSectionId });
+      setAddOpen(true);
+    },
+    [select, selection.pageId],
+  );
+  const page = doc.pages.find((p) => p.id === selection.pageId);
+  const section = page?.sections.find((s) => s.id === selection.sectionId);
+  const [selectedElement, selectElement, elementPick] = useSelectedElement(section);
+  const [measured, setMeasured] = useState<Measured | null>(null);
+  // Sizes are stored for a desktop page; a smaller preview shows smaller letters.
+  const measuredSize = device === "desktop" ? (measured?.size ?? null) : null;
+  const [writing, setWriting] = useState<WritingState | null>(null);
+  const canvas = useRef<CanvasApi | null>(null);
+  const [focusColour, setFocusColour] = useState(false); // the toolbar asked for the text colour
+  const onColourFocused = useCallback(() => setFocusColour(false), []);
+  const [hintShown, dismissHint] = useCanvasHint();
+  useEffect(() => {
+    if (writing) dismissHint();
+  }, [writing, dismissHint]);
+  const [notice, setNotice] = useState<{ text: string } | null>(null); // a new object restarts the timer
+  const showNotice = useCallback((text: string) => setNotice({ text }), []);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
   // Set once a save hit 401: onUnauthorized has already navigated away, so nothing else may navigate.
   const unauthorizedRef = useRef(false);
   const handleUnauthorized = useCallback(() => {
@@ -155,10 +189,53 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
     [apply, selection.pageId],
   );
 
+  const onMoveElement = useCallback(
+    (sectionId: string, path: string, x: number, y: number, key?: string) => {
+      // The element's own place is no offset at all.
+      apply((d) => setElementStyle(d, selection.pageId, sectionId, path, { x: x || undefined, y: y || undefined }), { key });
+    },
+    [apply, selection.pageId],
+  );
+
+  const onMoveItem = useCallback(
+    (sectionId: string, listKey: string, from: number, to: number) =>
+      apply((d) => moveItem(d, selection.pageId, sectionId, listKey, from, to)),
+    [apply, selection.pageId],
+  );
+
+  const onMoveSection = useCallback(
+    (from: number, to: number) => apply((d) => moveSection(d, selection.pageId, from, to)),
+    [apply, selection.pageId],
+  );
+
+  const onDuplicateSection = useCallback(
+    (sectionId: string) => {
+      let copy = sectionId;
+      apply((d) => {
+        const r = duplicateSection(d, selection.pageId, sectionId);
+        copy = r.sectionId;
+        return r.doc;
+      });
+      select({ pageId: selection.pageId, sectionId: copy });
+    },
+    [apply, select, selection.pageId],
+  );
+
+  const onDeleteSection = useCallback(
+    (sectionId: string) => {
+      apply((d) => removeSection(d, selection.pageId, sectionId));
+      showNotice("Section deleted. Undo to bring it back.");
+    },
+    [apply, selection.pageId, showNotice],
+  );
+
   const onSelectSection = useCallback(
     (sectionId: string | null) => select({ pageId: selection.pageId, sectionId }),
     [select, selection.pageId],
   );
+
+  // A failed panel tries again as soon as there is something new to show (an edit, an undo, another selection).
+  const resetKey = useMemo(() => ({ doc, selection }), [doc, selection]);
 
   return (
     <MediaProvider siteId={site.id} isDemo={isDemo} flush={flush} saveStatus={autosave.status}>
@@ -186,30 +263,86 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
           }
         />
         <aside className="editor__panel editor__panel--left" aria-label="Pages and sections">
-          <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
-          <SectionsPanel
-            doc={doc}
-            selection={selection}
-            apply={apply}
-            select={select}
-            dialogOpen={addOpen}
-            onDialogOpenChange={setAddOpen}
-          />
+          <ErrorBoundary resetKey={resetKey}>
+            <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
+          </ErrorBoundary>
+          <ErrorBoundary resetKey={resetKey}>
+            <SectionsPanel
+              doc={doc}
+              selection={selection}
+              apply={apply}
+              select={select}
+              dialogOpen={addOpen}
+              onDialogOpenChange={setAddOpen}
+            />
+          </ErrorBoundary>
         </aside>
         <main className="editor__canvas" aria-label="Preview">
-          <PreviewFrame
-            siteId={site.id}
-            doc={doc}
-            pageId={selection.pageId}
-            device={device}
-            selectedSectionId={selection.sectionId}
-            onSelect={onSelectSection}
-            onInlineEdit={onInlineEdit}
-            onAddSection={openAddSection}
-          />
+          <ErrorBoundary resetKey={resetKey}>
+            <PreviewFrame
+              siteId={site.id}
+              siteUrl={site.url}
+              doc={doc}
+              pageId={selection.pageId}
+              device={device}
+              selectedSectionId={selection.sectionId}
+              onSelect={onSelectSection}
+              selectedElement={selectedElement}
+              onSelectElement={selectElement}
+              onInlineEdit={onInlineEdit}
+              onMoveElement={onMoveElement}
+              onMoveItem={onMoveItem}
+              onMoveSection={onMoveSection}
+              onDuplicateSection={onDuplicateSection}
+              onDeleteSection={onDeleteSection}
+              onDragged={dismissHint}
+              onNotice={showNotice}
+              onAddSection={openAddSection}
+              onMeasure={setMeasured}
+              onWriting={setWriting}
+              canvas={canvas}
+              elementControls={
+                section &&
+                selectedElement !== null && (
+                  <ElementToolbar
+                    key={elementPick}
+                    doc={doc}
+                    section={section}
+                    pageId={selection.pageId}
+                    path={selectedElement}
+                    measuredSize={measuredSize}
+                    shown={measured}
+                    writing={writing}
+                    canvas={canvas}
+                    apply={apply}
+                    onColour={() => setFocusColour(true)}
+                  />
+                )
+              }
+            />
+          </ErrorBoundary>
+          <div className="canvas__float">
+            <p className="canvas__notice" role="status">
+              {notice?.text}
+            </p>
+            {hintShown && page !== undefined && page.sections.length > 0 && <CanvasHint onDismiss={dismissHint} />}
+          </div>
         </main>
         <aside className="editor__panel editor__panel--right" aria-label="Inspector">
-          <Inspector doc={doc} selection={selection} apply={apply} />
+          <ErrorBoundary resetKey={resetKey}>
+            <Inspector
+              doc={doc}
+              selection={selection}
+              apply={apply}
+              selectedElement={selectedElement}
+              elementPick={elementPick}
+              measuredSize={measuredSize}
+              shown={measured}
+              onSelectElement={selectElement}
+              focusColour={focusColour}
+              onColourFocused={onColourFocused}
+            />
+          </ErrorBoundary>
         </aside>
       </div>
     </MediaProvider>

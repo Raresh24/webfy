@@ -15,13 +15,14 @@ export function createHistory<T>(present: T): History<T> {
 
 /**
  * Record `next` as the new present. Commits sharing `opts.key` within 1000 ms of the previous
- * commit are folded into one undo step. A no-op when `next === present`.
+ * commit are folded into one undo step; with `opts.hold` however long ago that was (the key then
+ * stands for one gesture, and is never used again). A no-op when `next === present`.
  */
-export function commit<T>(h: History<T>, next: T, opts: { key?: string; now?: number } = {}): History<T> {
+export function commit<T>(h: History<T>, next: T, opts: { key?: string; hold?: boolean; now?: number } = {}): History<T> {
   if (next === h.present) return h;
   const now = opts.now ?? Date.now();
   const key = opts.key ?? null;
-  const coalesce = key !== null && key === h.lastKey && now - h.lastAt <= COALESCE_MS;
+  const coalesce = key !== null && key === h.lastKey && (opts.hold === true || now - h.lastAt <= COALESCE_MS);
   if (coalesce) {
     return { ...h, present: next, future: [], lastAt: now };
   }

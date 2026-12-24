@@ -46,8 +46,8 @@ export function useEditor(initial: SiteDocument) {
   const select = useCallback((sel: Selection) => update((s) => withSelection(s, s.history, sel)), [update]);
 
   const apply = useCallback(
-    (fn: (d: SiteDocument) => SiteDocument, opts?: { key?: string }) =>
-      update((s) => withSelection(s, commit(s.history, fn(s.history.present), { key: opts?.key, now: Date.now() }))),
+    (fn: (d: SiteDocument) => SiteDocument, opts?: { key?: string; hold?: boolean }) =>
+      update((s) => withSelection(s, commit(s.history, fn(s.history.present), { ...opts, now: Date.now() }))),
     [update],
   );
 

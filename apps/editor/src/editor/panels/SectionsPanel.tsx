@@ -20,7 +20,7 @@ import { addSection, duplicateSection, moveSection, removeSection } from "../ops
 import type { Editor, Selection } from "../useEditor";
 import AddSectionDialog from "./AddSectionDialog";
 import RowMenu from "./RowMenu";
-import { SectionIcon, sectionLabel, variantName } from "./sectionMeta";
+import { SectionTile, sectionLabel, variantName } from "./sectionMeta";
 import "./panels.css";
 
 type Props = {
@@ -266,9 +266,7 @@ function SortableRow({ section, handleLabel, index, count, selected, onSelect, o
         <GripVertical size={14} aria-hidden="true" />
       </button>
       <button type="button" className="srow__main" aria-current={selected ? "true" : undefined} onClick={onSelect} onKeyDown={onKeyDown}>
-        <span className="srow__icon">
-          <SectionIcon type={section.type} size={14} />
-        </span>
+        <SectionTile type={section.type} />
         <span className="srow__label">{label}</span>
         <span className="srow__variant">{variantName(section.variant)}</span>
       </button>

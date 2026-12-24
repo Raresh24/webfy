@@ -2,7 +2,7 @@
 export type FieldDef =
   | { key: string; label: string; kind: "text"; optional?: boolean; maxLength?: number; placeholder?: string }
   | { key: string; label: string; kind: "textarea"; optional?: boolean; maxLength?: number }
-  /** Supports `**bold**`, `*italic*` and `[label](url)`; edited in the inspector only. */
+  /** Supports `**bold**`, `*italic*` and `[label](url)`. */
   | { key: string; label: string; kind: "richtext"; maxLength: number }
   /** `{ label, href }` */
   | { key: string; label: string; kind: "link"; optional?: boolean }

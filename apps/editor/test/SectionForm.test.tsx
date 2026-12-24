@@ -5,6 +5,7 @@ import { createStarterSite, type SiteDocument } from "@webfy/schema";
 import SectionForm from "../src/editor/inspector/SectionForm";
 import type { Editor } from "../src/editor/useEditor";
 import { setupEditor } from "./inspectorHarness";
+import { asLinks } from "../src/editor/inspector/fields/types";
 
 function setupSection(type: string, initial: SiteDocument = createStarterSite("Cafe")) {
   const home = initial.pages[0]!;
@@ -92,6 +93,13 @@ describe("SectionForm", () => {
     expect(screen.getAllByRole("textbox", { name: "Label" })).toHaveLength(3); // 2 links + the button
     await user.click(toggle);
     expect(section().props.links).toBe("auto");
+  });
+
+  it("links editor: a link keeps its own style when it moves", () => {
+    expect(asLinks([{ label: "A", href: "/", _style: { label: { bold: true } } }, "x"])).toEqual([
+      { label: "A", href: "/", _style: { label: { bold: true } } },
+      { label: "", href: "" },
+    ]);
   });
 
   it("links editor: add, reorder and remove", async () => {

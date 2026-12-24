@@ -22,6 +22,17 @@ describe("history", () => {
     expect(h.past).toEqual([0, 1, 2]);
   });
 
+  it("a held key has no time limit, and ends with another key or an undo", () => {
+    let h = createHistory(0);
+    h = commit(h, 1, { key: "a", hold: true, now: 0 });
+    h = commit(h, 2, { key: "a", hold: true, now: 60_000 });
+    expect(h.past).toEqual([0]);
+    h = commit(h, 3, { key: "b", hold: true, now: 60_001 });
+    expect(h.past).toEqual([0, 2]);
+    h = commit(undo(h), 4, { key: "b", hold: true, now: 60_002 });
+    expect(h.past).toEqual([0, 2]);
+  });
+
   it("keys without a key never coalesce", () => {
     let h = createHistory(0);
     h = commit(h, 1, { now: 0 });
