@@ -427,7 +427,10 @@
     font-size: 0;
     gap: 0;
   }
+}
 
+/* The icon-only back link gets its tooltip only where there is a pointer to hover with. */
+@media (max-width: 899px) and (hover: hover) {
   .ed-back::after {
     display: block;
   }

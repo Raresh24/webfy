@@ -111,7 +111,7 @@ export default function SiteRow({ site, onChange, onDelete, onUnauthorized, isDe
           <div className="site__meta">
             {live ? (
               <a href={site.url} target="_blank" rel="noopener noreferrer" className="site__url" title={site.url}>
-                {site.url}
+                <span className="site__url-text">{site.url}</span>
                 <ExternalLink size={12} aria-hidden="true" />
               </a>
             ) : (

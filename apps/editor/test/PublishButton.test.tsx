@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PublishButton from "../src/editor/PublishButton";
@@ -116,6 +116,16 @@ describe("PublishButton", () => {
     await user.click(screen.getByRole("button", { name: "Publish" }));
     await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // iOS sends no mouse events for a tap on plain ground, only pointer events.
+  it("closes the popover on a press outside", async () => {
+    vi.spyOn(api, "publish").mockResolvedValue({ deploy: DEPLOY, url: URL_ });
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await screen.findByText("Your site is live");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByText("Your site is live")).not.toBeInTheDocument();
   });
 
   it("closes the popover on Escape", async () => {

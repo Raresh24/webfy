@@ -285,10 +285,21 @@ export default function UploadPage() {
             >
               <FolderUp size={28} className="upload__drop-icon" aria-hidden="true" />
               <p className="upload__drop-title">
-                {phase === "reading" ? "Reading files…" : dragging ? "Drop to read the .zip" : "Drop a .zip here"}
+                {phase === "reading" ? (
+                  "Reading files…"
+                ) : dragging ? (
+                  "Drop to read the .zip"
+                ) : (
+                  <>
+                    {/* CSS shows one of the two: a touch screen has nothing to drop. */}
+                    <span className="upload__drop-title--mouse">Drop a .zip here</span>
+                    <span className="upload__drop-title--touch">Choose a .zip</span>
+                  </>
+                )}
               </p>
               <p className="upload__drop-hint">
-                Or pick a .zip or a folder. It needs an index.html at the top; up to 2,000 files and 50 MB.
+                <span className="upload__drop-or">Or pick a .zip or a folder. </span>
+                It needs an index.html at the top; up to 2,000 files and 50 MB.
               </p>
               <div className="upload__pickers">
                 <label className="btn" aria-disabled={pickDisabled || undefined}>

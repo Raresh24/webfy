@@ -61,6 +61,15 @@ describe("SectionsPanel", () => {
     expect(types()).toEqual(["navbar", "hero", "text", "footer"]);
   });
 
+  // iOS sends no mouse events for a tap on plain ground, only pointer events.
+  it("closes the row menu on a press outside", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Options for Hero" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("Duplicate adds a copy right after and selects it", async () => {
     const { ed, types, user, home } = setup();
     await user.click(screen.getByRole("button", { name: "Options for Hero" }));

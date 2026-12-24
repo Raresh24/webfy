@@ -43,14 +43,15 @@ export default function PublishButton({ siteId, flush, status, onPublished, onUn
 
   useEffect(() => {
     if (!popover) return;
-    const onDown = (e: MouseEvent) => {
+    // Not mousedown: iOS sends no mouse events for a tap on plain ground.
+    const onDown = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setPopover(null);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPopover(null);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [popover]);

@@ -43,6 +43,21 @@
   font-weight: 600;
 }
 
+.upload__drop-title--touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .upload__drop-title--mouse,
+  .upload__drop-or {
+    display: none;
+  }
+
+  .upload__drop-title--touch {
+    display: inline;
+  }
+}
+
 .upload__drop-hint {
   max-width: 44ch;
   color: var(--text-muted);

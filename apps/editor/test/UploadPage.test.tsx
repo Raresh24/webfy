@@ -74,6 +74,14 @@ describe("UploadPage", () => {
     expect(await screen.findByRole("heading", { name: "Editor route" })).toBeInTheDocument();
   });
 
+  // CSS shows one of the two: a phone cannot drop a file.
+  it("has a drop zone title for a mouse and one for a touch screen", async () => {
+    mockFetch();
+    renderPage();
+    expect(await screen.findByText("Drop a .zip here")).toHaveClass("upload__drop-title--mouse");
+    expect(screen.getByText("Choose a .zip")).toHaveClass("upload__drop-title--touch");
+  });
+
   it("goes to /login on a 401 while loading", async () => {
     mockFetch({ "GET /sites/s1": () => json(401, { error: "unauthorized" }) });
     renderPage();

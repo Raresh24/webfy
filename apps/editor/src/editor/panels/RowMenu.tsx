@@ -47,17 +47,18 @@ export default function RowMenu({ label, items }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: PointerEvent | MouseEvent) => {
+    // Not mousedown: iOS sends no mouse events for a tap on plain ground.
+    const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (menuRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
       close(false);
     };
     const onScroll = () => close(false);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     window.addEventListener("resize", onScroll);
     document.addEventListener("scroll", onScroll, true);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("resize", onScroll);
       document.removeEventListener("scroll", onScroll, true);
     };
