@@ -185,6 +185,14 @@ describe("a pack on one element", () => {
     expect(css("hero", "split", "eyebrow", "bento-grid")).not.toMatch(/\.wf-hero--split \.wf-eyebrow:where\([^{]*\{[^}]*(?<!-)color:var\(--color-on-accent-fill\)/);
     expect(css("footer", "columns", "text", "anti-design-chaos")).not.toMatch(/\.wf-footer--columns \.wf-footer__text:where\([^{]*\{[^}]*(?<!-)color:var\(--color-bg\)/);
   });
+  it("keeps the hover colour of a button whose fill is painted by a pseudo-element", () => {
+    expect(css("hero", "fullbleed", "primary.label", "art-deco-luxe")).toMatch(/\.wf-hero--fullbleed \.wf-btn:hover:where\([^{]*\{color:var\(--color-on-accent-fill\)/);
+  });
+  it("rounds a box of text without cutting off its letters", () => {
+    expect(css("hero", "split", "title", "kinetic-typography")).toContain("border-radius:1.5rem;border:");
+    expect(css("hero", "split", "title", "organic-fluid")).toContain("border-radius:1.5rem;border:");
+    expect(css("hero", "split", "title", "bento-grid")).toContain("border-radius:var(--radius);border:");
+  });
   it("keeps rules that paint the background as well", () => {
     expect(css("cta", "banner", "primary.label", "immersive-3d")).toMatch(/\.wf-cta--banner \.wf-btn--primary:where\([^{]*\{background:var\(--color-bg\);color:var\(--color-text\)/);
   });

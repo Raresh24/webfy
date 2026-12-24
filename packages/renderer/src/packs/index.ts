@@ -52,7 +52,7 @@ export interface StylePack {
   fonts: { heading: string; body: string };
   css: string;
   editorial: boolean;
-  /** Whether the stylesheet follows the pointer: sites that use the pack publish POINTER_JS (see js.ts). */
+  /** Whether the stylesheet follows the pointer: sites that use the pack publish pointerJs (see js.ts). */
   pointer: boolean;
 }
 

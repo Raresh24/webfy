@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
 import { STYLE_PACKS, renderSite } from "../src/index";
-import { POINTER_JS } from "../src/js";
+import { pointerJs } from "../src/js";
 import { usesPointer } from "../src/looks";
 
 const root = document.documentElement;
 let reduced = false;
+let onReduced = () => {};
 
 function move(target: Element, x: number, y: number, pointerType = "mouse") {
   const e = new MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: y });
@@ -18,16 +19,16 @@ beforeEach(() => {
   reduced = false;
   root.removeAttribute("style");
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => fn());
-  vi.stubGlobal("matchMedia", () => ({ get matches() { return reduced; } }));
+  vi.stubGlobal("matchMedia", () => ({ get matches() { return reduced; }, addEventListener: (_: string, fn: () => void) => { onReduced = fn; } }));
   document.body.innerHTML = `<section class="wf-hero"><a class="wf-btn">Go</a></section><ul><li class="wf-cards__item"><p>Text</p></li></ul>`;
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(".wf-cards__item,.wf-hero,.wf-btn"))) {
     el.getBoundingClientRect = () => ({ left: 100, top: 100, width: 200, height: 100 }) as DOMRect;
   }
-  new Function(POINTER_JS)();
+  new Function(pointerJs(true))();
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("POINTER_JS", () => {
+describe("pointerJs", () => {
   const card = () => document.querySelector<HTMLElement>(".wf-cards__item")!;
 
   it("writes the position on the page and inside the hovered card", () => {
@@ -57,6 +58,16 @@ describe("POINTER_JS", () => {
     expect(card().style.getPropertyValue("--wf-tx")).toBe("");
     expect(root.style.getPropertyValue("--wf-px")).toBe("");
   });
+  it("rests when reduced motion is turned on during the visit", () => {
+    move(card(), 150, 175);
+    onReduced();
+    expect(card().style.getPropertyValue("--wf-tx")).toBe("");
+    expect(root.style.getPropertyValue("--wf-px")).toBe("");
+  });
+  it("writes the position on the page only for packs that read it", () => {
+    expect(pointerJs(true)).toContain("--wf-px");
+    expect(pointerJs(false)).not.toContain("--wf-p");
+  });
   it("does nothing for touch or with reduced motion", () => {
     move(card(), 150, 175, "touch");
     reduced = true;
@@ -73,11 +84,11 @@ describe("usesPointer", () => {
     if (look) d.pages[0]!.sections[0]!.style = { look };
     return d;
   };
-  it("is true for a pointer pack on the page or on one section only", () => {
+  it("finds a pointer pack on the page or on one section only", () => {
     expect(usesPointer(doc())).toBe(false);
     expect(usesPointer(doc("neo-brutalism", "bento-grid"))).toBe(false);
-    expect(usesPointer(doc("spotlight-cursor"))).toBe(true);
-    expect(usesPointer(doc("neo-brutalism", "immersive-3d"))).toBe(true);
+    expect(usesPointer(doc("spotlight-cursor"))).toBe("page");
+    expect(usesPointer(doc("neo-brutalism", "immersive-3d"))).toBe("element");
   });
   it("decides whether a site gets the script and its reset", () => {
     const text = (d: SiteDocument) =>

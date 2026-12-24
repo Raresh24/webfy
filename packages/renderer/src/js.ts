@@ -102,9 +102,10 @@ else{var c=d&&typeof d.error==="string"&&Object.prototype.hasOwnProperty.call(CO
 /**
  * Tells the stylesheet where the mouse is, for packs with `pointer`: `--wf-px`/`--wf-py` on `:root` (px in the
  * viewport) and, on the element under it, `--wf-mx`/`--wf-my` (percent) and `--wf-tx`/`--wf-ty` (-1 to 1 from its
- * centre). Only for a mouse or pen, and not with reduced motion; the stylesheets have fallbacks for everyone else.
+ * centre). `page` is for packs that read the position on the page: that restyles the whole document on every move,
+ * so the others do without. Only for a mouse or pen, and not with reduced motion; the stylesheets have fallbacks for everyone else.
  */
-export const POINTER_JS = `(function(){
+export const pointerJs = (page: boolean): string => `(function(){
 var root=document.documentElement,SEL=".wf-cards__item,.wf-testimonials__item,.wf-gallery__item,.wf-btn,.wf-hero";
 var still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)");
 var last=null,queued=false,hot=[];
@@ -115,9 +116,9 @@ if(!last)return;
 var x=last.clientX,y=last.clientY,now=[],n=last.target&&last.target.closest?last.target.closest(SEL):null;
 while(n){now.push(n);n=n.parentElement?n.parentElement.closest(SEL):null;}
 var boxes=now.map(function(el){return[el,el.getBoundingClientRect()];});
-root.style.setProperty("--wf-px",x+"px");
+${page ? `root.style.setProperty("--wf-px",x+"px");
 root.style.setProperty("--wf-py",y+"px");
-clear(hot.filter(function(h){return now.indexOf(h)<0;}));
+` : ""}clear(hot.filter(function(h){return now.indexOf(h)<0;}));
 hot=now;
 boxes.forEach(function(p){
 var s=p[0].style,r=p[1];
@@ -135,7 +136,9 @@ last=e;
 if(!queued){queued=true;window.requestAnimationFrame(draw);}
 },{passive:true});
 document.addEventListener("scroll",function(){if(hot.length){clear(hot);hot=[];}},{passive:true});
-root.addEventListener("pointerleave",function(){last=null;clear(hot);hot=[];root.style.removeProperty("--wf-px");root.style.removeProperty("--wf-py");});
+function rest(){last=null;clear(hot);hot=[];${page ? `root.style.removeProperty("--wf-px");root.style.removeProperty("--wf-py");` : ""}}
+root.addEventListener("pointerleave",rest);
+if(still&&still.addEventListener)still.addEventListener("change",rest);
 })();
 `;
 
@@ -143,7 +146,10 @@ root.addEventListener("pointerleave",function(){last=null;clear(hot);hot=[];root
 export const POINTER_CSS =
   ":where(.wf-cards__item,.wf-testimonials__item,.wf-gallery__item,.wf-btn,.wf-hero){--wf-mx:initial;--wf-my:initial;--wf-tx:initial;--wf-ty:initial}";
 
-export function siteJs(features: { menu: boolean; gallery: boolean; form: boolean; pointer: boolean }): string | null {
-  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : "", features.form ? FORM_JS : "", features.pointer ? POINTER_JS : ""].filter(Boolean);
+/** Whether a site follows the pointer, and whether a pack on it needs the position on the page (see `pointerJs`). */
+export type PointerUse = false | "element" | "page";
+
+export function siteJs(features: { menu: boolean; gallery: boolean; form: boolean; pointer: PointerUse }): string | null {
+  const parts = [features.menu ? MENU_JS : "", features.gallery ? GALLERY_JS : "", features.form ? FORM_JS : "", features.pointer ? pointerJs(features.pointer === "page") : ""].filter(Boolean);
   return parts.length ? parts.join("\n") : null;
 }

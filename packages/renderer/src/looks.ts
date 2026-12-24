@@ -1,5 +1,6 @@
 import type { Section, SiteDocument, Theme } from "@webfy/schema";
 import { elementStyles } from "./elements";
+import type { PointerUse } from "./js";
 import { STYLE_PACKS, packOf } from "./packs/index";
 import { PALETTES, themeDeclarations } from "./theme";
 
@@ -65,10 +66,11 @@ export function usedLooks(doc: SiteDocument): Map<string, { section: boolean; el
   return used;
 }
 
-/** Whether the page's pack or a look on it follows the pointer. */
-export function usesPointer(doc: SiteDocument): boolean {
-  if (packOf(doc.theme)?.pointer) return true;
-  return [...usedLooks(doc).keys()].some((look) => packOf(lookTheme(doc.theme, look))?.pointer);
+/** Whether the page's pack or a look on it follows the pointer, and how. */
+export function usesPointer(doc: SiteDocument): PointerUse {
+  const packs = [packOf(doc.theme), ...[...usedLooks(doc).keys()].map((look) => packOf(lookTheme(doc.theme, look)))].filter((p) => p?.pointer);
+  if (packs.length === 0) return false;
+  return packs.some((p) => p!.css.includes("var(--wf-px")) ? "page" : "element";
 }
 
 // --- Scoping a pack stylesheet -------------------------------------------------------------------------------
@@ -175,7 +177,9 @@ function backdrop(decls: string[]): string | null {
 /**
  * An element with a look has a background of its own, but the look's pack still sees the hero, banner or footer around
  * it and picks colours for a backdrop that is not there. Those rules lose their ink and tints, unless they paint a whole background too.
+ * A hover or focus colour for text on the accent fill stays: such a rule goes with a fill the pack paints elsewhere, in a `::before`.
  */
+const ON_FILL_STATE = /:(?:hover|focus-visible|active)(?![\w-])/;
 const GROUND = /\.wf-(?:hero|cta|footer)(?![\w]).*[\s>+~]/;
 const INK = /^(?:color|opacity|background(?:-color|-image)?|-webkit-text-fill-color|box-shadow|border(?:-color)?):/;
 const NO_PAINT = /^background(?:-color|-image)?:\s*(?:none|transparent|inherit|rgba\([^()]*\))\s*$/;
@@ -184,6 +188,12 @@ function dropGroundInk(body: string): string {
   const decls = splitTop(body, ";");
   const paints = decls.some((d) => /^background(?:-color|-image)?:/.test(d) && !NO_PAINT.test(d));
   return paints ? body : decls.filter((d) => !INK.test(d)).join(";");
+}
+
+/** The pack's radius for a box of text: a pill or an egg would cut off its letters. */
+function boxRadius(vars: string): string {
+  const radius = /--radius:([^;]*)/.exec(vars)?.[1]?.trim() ?? "";
+  return /[%/ ]/.test(radius) || parseFloat(radius) > 24 ? "1.5rem" : "var(--radius)";
 }
 
 interface Scope {
@@ -220,7 +230,8 @@ function scopeRules(css: string, scope: Scope): string[] {
       continue;
     }
     const all = splitTop(node.prelude, ",");
-    const onGround = scope.element ? all.filter((s) => GROUND.test(s) && !/__item\b/.test(s)) : [];
+    const fillsElsewhere = /(?:^|;)\s*color:\s*var\(--color-on-accent-fill\)/.test(node.body) && !/(?:^|;)\s*background/.test(node.body);
+    const onGround = scope.element ? all.filter((s) => GROUND.test(s) && !/__item\b/.test(s) && !(fillsElsewhere && ON_FILL_STATE.test(s))) : [];
     if (onGround.length > 0 && onGround.length < all.length) {
       const rest = all.filter((s) => !onGround.includes(s));
       out.push(...scopeRules([rest, onGround].map((l) => `${l.join(",")}{${node.body}}`).join(""), scope));
@@ -336,8 +347,8 @@ export function lookCss(doc: SiteDocument): string {
       out.push(
         `${root}{${vars}}`,
         `:where(${inElement}:not(.wf-btn)){${SURFACE};isolation:isolate}`,
-        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:min(var(--radius),1.5rem);border:var(--border,0);box-shadow:var(--shadow,none)}`,
-        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:min(var(--radius),1.5rem)}`,
+        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:${boxRadius(vars)};border:var(--border,0);box-shadow:var(--shadow,none)}`,
+        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:${boxRadius(vars)}}`,
         // The shadow of a boxed text must not fall over the buttons after it.
         ":where(.wf-hero__actions,.wf-cta__actions){position:relative}",
         // Texts over a fullbleed picture take the picture's text colour, but these have a background now.
