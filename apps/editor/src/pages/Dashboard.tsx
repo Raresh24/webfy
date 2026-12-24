@@ -13,7 +13,7 @@ import Wordmark from "../components/Wordmark";
 
 const FORM_MESSAGES = { invalid_request: "Enter a name and an address." };
 const UPLOAD_HINT =
-  "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts and media; up to 2,000 files and 50 MB.";
+  "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts, audio and video; up to 2,000 files and 50 MB.";
 
 export default function Dashboard() {
   const navigate = useNavigate();

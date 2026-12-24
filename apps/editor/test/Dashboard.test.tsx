@@ -400,7 +400,7 @@ describe("Dashboard", () => {
       expect(screen.queryByRole("group", { name: "Start from" })).not.toBeInTheDocument();
       expect(
         screen.getByText(
-          "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts and media; up to 2,000 files and 50 MB.",
+          "Upload a .zip or a folder with an index.html at the top. HTML, CSS, JavaScript, images, fonts, audio and video; up to 2,000 files and 50 MB.",
         ),
       ).toBeInTheDocument();
       await userEvent.type(screen.getByLabelText("Name"), "Atlas");

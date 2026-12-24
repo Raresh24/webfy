@@ -1,5 +1,6 @@
 import { uploadContentType } from "@webfy/schema";
 import type { Env } from "./env";
+import { parseRange } from "./range";
 import { UPLOAD_CSP, securityHeaders } from "./headers";
 
 const REVALIDATE = "public, max-age=0, must-revalidate";
@@ -39,12 +40,15 @@ export async function serveUpload(
     return plain(400, "Bad request", {}, isHead);
   }
   if (p.includes("\0") || p.split("/").includes("..")) return plain(400, "Bad request", {}, isHead);
-  p = p.replace(/^\/+/, "");
+  // Stored names are NFC; a page made on macOS may link to the decomposed form.
+  p = p.replace(/^\/+/, "").normalize("NFC");
 
   const prefix = `sites/${site.id}/deploys/${site.deployId}/`;
-  // HEAD only needs metadata: head() never opens a body stream.
+  // Audio and video players ask for slices, and Safari plays nothing without them.
+  const range = isHead ? null : request.headers.get("Range");
+  // HEAD only needs metadata, and a slice needs the size first: head() never opens a body stream.
   const load = (path: string): Promise<R2Object | R2ObjectBody | null> =>
-    isHead ? env.SITES.head(prefix + path) : env.SITES.get(prefix + path);
+    isHead || range !== null ? env.SITES.head(prefix + path) : env.SITES.get(prefix + path);
 
   let path: string;
   let status = 200;
@@ -81,12 +85,32 @@ export async function serveUpload(
     if (!obj) return plain(404, "Not found", {}, isHead);
   }
 
-  const h = headers({ "Content-Type": typeOf(path, obj), ETag: obj.httpEtag });
+  const { size, httpEtag: etag } = obj;
+  const h = headers({ "Content-Type": typeOf(path, obj), ETag: etag });
   if (status === 200) {
+    h.set("Accept-Ranges", "bytes");
     const inm = request.headers.get("If-None-Match");
-    if (inm && inm.split(",").some((t) => t.trim() === obj.httpEtag || t.trim() === `W/${obj.httpEtag}`)) {
+    if (inm && inm.split(",").some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) {
       if (hasBody(obj)) obj.body.cancel();
       return new Response(null, { status: 304, headers: h });
+    }
+  }
+
+  if (range !== null) {
+    // If-Range: a slice only makes sense next to the bytes the client already has.
+    const ifRange = request.headers.get("If-Range");
+    const slice =
+      status === 200 && (ifRange === null || ifRange === etag) ? parseRange(range, size) : null;
+    if (slice === "unsatisfiable") {
+      return plain(416, "Range not satisfiable", { "Content-Range": `bytes */${size}` });
+    }
+    obj = await env.SITES.get(prefix + path, slice ? { range: slice } : {});
+    // Pruned between the two reads (a new version just went live).
+    if (!obj) return plain(404, "Not found");
+    if (slice) {
+      status = 206;
+      h.set("Content-Length", String(slice.length));
+      h.set("Content-Range", `bytes ${slice.offset}-${slice.offset + slice.length - 1}/${size}`);
     }
   }
   return new Response(hasBody(obj) && !isHead ? obj.body : null, { status, headers: h });

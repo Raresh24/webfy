@@ -46,9 +46,17 @@ function readBytes(b: Blob): Promise<Uint8Array> {
   });
 }
 
+/** Forward slashes, and accents in one form (macOS stores "î" as "i" plus a combining mark). */
 function normalizePath(p: string): string {
-  return p.replace(/\\/g, "/");
+  return p.replace(/\\/g, "/").normalize("NFC");
 }
+
+/**
+ * For zip names without the flag that marks UTF-8. macOS writes UTF-8 and forgets the flag. Any
+ * other encoding cannot be told apart, so its bytes become U+FFFD, which no upload path may hold:
+ * the file is listed as skipped instead of being stored under a wrong name.
+ */
+const decodeUnflaggedName = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 function isHidden(path: string): boolean {
   return path
@@ -114,8 +122,7 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
   const data = await readBytes(zip);
   let declared = 0;
   let overBudget = false;
-  const names: string[] = [];
-  const sizes = new Map<string, number>();
+  const listed: { raw: string; path: string; size: number }[] = [];
 
   const result = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
     try {
@@ -125,10 +132,10 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
           // Limit failures are not thrown here: oversized entries are left uninflated
           // (placeholder with the declared size) so normalizeEntries can apply the
           // folder-path check order and ignore entries whose path is skipped anyway.
+          filenameDecoder: decodeUnflaggedName,
           filter(file) {
             const name = normalizePath(file.name);
-            names.push(name);
-            sizes.set(name, file.originalSize);
+            listed.push({ raw: file.name, path: name, size: file.originalSize });
             if (name.endsWith("/") || isHidden(name) || uploadContentType(name) === null) {
               return false;
             }
@@ -150,13 +157,13 @@ export async function collectFromZip(zip: Blob): Promise<Collected> {
     throw new CollectError("bad_zip");
   });
 
-  const entries = names
-    .filter((n) => !n.endsWith("/"))
-    .map((path) => {
-      const bytes = result[path] ?? result[path.replace(/\//g, "\\")];
+  const entries = listed
+    .filter((f) => !f.path.endsWith("/"))
+    .map(({ raw, path, size }) => {
+      const bytes = result[raw];
       return bytes
         ? { path, size: bytes.length, blob: new Blob([bytes as BlobPart]) }
-        : { path, size: sizes.get(path) ?? 0, blob: EMPTY };
+        : { path, size, blob: EMPTY };
     });
   const out = normalizeEntries(entries);
   // A kept file that was left uninflated because the declared total ran over budget.

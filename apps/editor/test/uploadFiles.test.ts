@@ -11,6 +11,21 @@ const html = strToU8("<h1>hi</h1>");
 const zipBlob = (files: Record<string, Uint8Array>) =>
   new Blob([zipSync(files) as BlobPart], { type: "application/zip" });
 
+/** Clears the "names are UTF-8" flag in a zip's headers, in place; returns how many had it. */
+function clearUtf8Flag(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let cleared = 0;
+  for (let i = 0; i + 4 <= bytes.length; i++) {
+    const sig = view.getUint32(i, true);
+    const at = sig === 0x04034b50 ? i + 6 : sig === 0x02014b50 ? i + 8 : -1;
+    if (at >= 0 && view.getUint16(at, true) & 0x800) {
+      view.setUint16(at, view.getUint16(at, true) & ~0x800, true);
+      cleared++;
+    }
+  }
+  return cleared;
+}
+
 async function codeOf(p: Promise<unknown>): Promise<CollectError> {
   try {
     await p;
@@ -63,9 +78,9 @@ describe("collectFromZip", () => {
     expect((await codeOf(collectFromZip(zipBlob({ ".DS_Store": html })))).code).toBe("empty");
   });
 
-  it("refuses an entry declaring over 10 MiB without inflating it", async () => {
-    // 11 MiB of zeros deflates to ~11 KB, so the declared size is real but the archive is tiny.
-    const bytes = zipSync({ "index.html": html, "big.png": new Uint8Array(11 * 1024 * 1024) });
+  it("refuses an entry declaring over 25 MiB without inflating it", async () => {
+    // 26 MiB of zeros deflates to ~26 KB, so the declared size is real but the archive is tiny.
+    const bytes = zipSync({ "index.html": html, "big.png": new Uint8Array(26 * 1024 * 1024) });
     const created: unknown[] = [];
     const RealBlob = Blob;
     vi.stubGlobal(
@@ -94,17 +109,56 @@ describe("collectFromZip", () => {
 
   it("no index.html plus an oversized png -> no_index", async () => {
     const e = await codeOf(
-      collectFromZip(zipBlob({ "a.css": html, "big.png": new Uint8Array(11 * 1024 * 1024) })),
+      collectFromZip(zipBlob({ "a.css": html, "big.png": new Uint8Array(26 * 1024 * 1024) })),
     );
     expect(e.code).toBe("no_index");
   });
 
   it("an oversized file under a hidden path is just skipped", async () => {
     const r = await collectFromZip(
-      zipBlob({ "index.html": html, "node_modules/big.png": new Uint8Array(11 * 1024 * 1024) }),
+      zipBlob({ "index.html": html, "node_modules/big.png": new Uint8Array(26 * 1024 * 1024) }),
     );
     expect(r.files.map((f) => f.path)).toEqual(["index.html"]);
     expect(r.skipped).toEqual([{ path: "node_modules/big.png", reason: "hidden" }]);
+  });
+
+  // What macOS writes: names in decomposed form (NFD), as UTF-8, without the zip's UTF-8 flag.
+  it("reads accented audio names from a macOS zip", async () => {
+    const bytes = zipSync({
+      "site/index.html": html,
+      [`site/music/${"Ploaie în mai.mp3".normalize("NFD")}`]: strToU8("ID3x"),
+    });
+    expect(clearUtf8Flag(bytes)).toBe(2); // the local and the central header of the accented entry
+    const r = await collectFromZip(new Blob([bytes as BlobPart]));
+    expect(r.skipped).toEqual([]);
+    const song = r.files.find((f) => f.path === "music/Ploaie în mai.mp3".normalize("NFC"))!;
+    expect(song.size).toBe(4);
+    expect(song.blob.size).toBe(4);
+  });
+
+  it("keeps names that a zip already marks as UTF-8", async () => {
+    const r = await collectFromZip(zipBlob({ "index.html": html, "Ô, ăsta.mp3": html, "曲.mp3": html }));
+    expect(r.files.map((f) => f.path).sort()).toEqual(["index.html", "Ô, ăsta.mp3", "曲.mp3"].sort());
+  });
+
+  it("keeps every audio format", async () => {
+    const audio = ["mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba"].map((x) => `a.${x}`);
+    const r = await collectFromZip(
+      zipBlob({ "index.html": html, ...Object.fromEntries(audio.map((a) => [a, html])) }),
+    );
+    expect(r.files.map((f) => f.path).sort()).toEqual([...audio, "index.html"].sort());
+    expect(r.skipped).toEqual([]);
+  });
+
+  it("lists a name in an old Windows code page as skipped instead of guessing", async () => {
+    // "vară.mp3" in code page 852 is 76 61 72 C7: read as Latin-1 it would pass as "varÇ.mp3".
+    const bytes = zipSync({ "index.html": html, "varXX.mp3": html });
+    for (let i = 0; i + 5 <= bytes.length; i++) {
+      if (String.fromCharCode(...bytes.subarray(i, i + 5)) === "varXX") bytes.set([0xc7, 0x31], i + 3);
+    }
+    const r = await collectFromZip(new Blob([bytes as BlobPart]));
+    expect(r.files.map((f) => f.path)).toEqual(["index.html"]);
+    expect(r.skipped).toEqual([{ path: "var\uFFFD1.mp3", reason: "invalid_path" }]);
   });
 
   it("rejects a blob over 4x the limit without reading it", async () => {
@@ -138,6 +192,13 @@ describe("collectFromFiles", () => {
     expect(r.files[0]!.blob).toBeInstanceOf(File);
   });
 
+  it("puts accented folder names in NFC", async () => {
+    const f = new File([html as BlobPart], "index.html");
+    const g = new File(["x"], "în.mp3".normalize("NFD"));
+    const r = await collectFromFiles([f, g]);
+    expect(r.files.map((x) => x.path)).toEqual(["index.html", "în.mp3".normalize("NFC")]);
+  });
+
   it("falls back to the file name", async () => {
     const r = await collectFromFiles([new File(["x"], "index.html")]);
     expect(r.files[0]!.path).toBe("index.html");
@@ -152,7 +213,7 @@ describe("normalizeEntries limits", () => {
     expect(() => normalizeEntries(entries)).toThrow(expect.objectContaining({ code: "too_many_files" }));
   });
   it("file_too_large reports the path", () => {
-    expect(() => normalizeEntries([e("index.html"), e("v.mp4", 11 * 1024 * 1024)])).toThrow(
+    expect(() => normalizeEntries([e("index.html"), e("v.mp4", 26 * 1024 * 1024)])).toThrow(
       expect.objectContaining({ code: "file_too_large", detail: "v.mp4" }),
     );
   });

@@ -218,7 +218,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 
 ### Done in Plan 9 (uploaded sites and site deletion)
 - **Site kind.** A site is `builder` or `upload`. Only real (invited) accounts can create upload sites (10 per user); demo users get `403 demo_limit` on every upload route and never see the choice.
-- **Uploads API.** `POST /sites/:id/uploads` (start; discards older pending uploads of the site), `PUT /sites/:id/uploads/:uploadId/file?path=` (raw body streamed into R2 under `sites/{siteId}/deploys/{uploadId}/{path}`, quota counters bumped atomically in D1), `POST .../finish` (turns the upload into a normal `deploys` row and activates it), `DELETE .../:uploadId` (discard). Limits live in `packages/schema/src/upload.ts` and are shared with the editor: 2000 files, 50 MB per version, 10 MB per file, 200-character paths, 12 segments, 5 kept deploys (builder sites keep 10), pending uploads expire after 2 hours. The server stores the Content-Type from the extension allow-list, never the client's.
+- **Uploads API.** `POST /sites/:id/uploads` (start; discards older pending uploads of the site), `PUT /sites/:id/uploads/:uploadId/file?path=` (raw body streamed into R2 under `sites/{siteId}/deploys/{uploadId}/{path}`, quota counters bumped atomically in D1), `POST .../finish` (turns the upload into a normal `deploys` row and activates it), `DELETE .../:uploadId` (discard). Limits live in `packages/schema/src/upload.ts` and are shared with the editor: 2000 files, 50 MB per version, 10 MB per file (25 MB since Plan 12), 200-character paths, 12 segments, 5 kept deploys (builder sites keep 10), pending uploads expire after 2 hours. The server stores the Content-Type from the extension allow-list, never the client's.
 - **Serving.** The sites worker serves upload sites case-sensitively, with pretty URLs and an optional single-page-app fallback, under the looser upload CSP (inline and external scripts, `connect-src https: wss:`, `frame-ancestors 'none'`). Builder sites keep their CSP and HTML unchanged.
 - **Delete UI.** Site settings has `Delete site` with a dialog where the user types the slug (demo users confirm with the button alone). The API already covered deletes since Plan 1; it now also removes upload data.
 - **Upload UI.** Dashboard "Site type" choice, then `/sites/:id/upload`: `Choose .zip`, `Choose folder` or drop a zip; zips are unpacked in the browser (`fflate`) with the single top folder stripped, junk skipped and listed, oversized entries refused before inflating; `Upload and publish` with progress and Cancel, then `Live at {url}`. Upload sites show `Upload new version` instead of Edit/Publish/Messages.
@@ -232,13 +232,11 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **`_redirects` and `_headers` are ignored** (and are not in the extension allow-list, so they are skipped).
 - **Orphan R2 objects.** A file PUT racing a site delete, a new upload or a cancel can leave an unreachable R2 object (a site delete cleans them up, since it removes everything under `sites/{siteId}/`; otherwise only a manual cleanup does).
 - **Republish skips upload sites** by design: their deploys have no `document`.
-- **No HTTP Range support for uploaded media.** Safari may refuse to play or seek an mp4 served without Range.
 - **SPA fallback and trailing slashes.** The single-page-app fallback does not apply to trailing-slash deep links (`/team/42/`).
 - **Counter race.** A PUT that reserved its slot before finish ran can still write its file into the just-activated deploy (only the owner's own client can do this), and the deploy's `file_count`/`bytes` can then be off by one file.
 - **Deleting a site.** Real accounts delete from the site's Settings by typing its address; demo users delete from a button on the site's row and confirm with the button alone (demo slugs are generated), with focus starting on Cancel.
 - **Service workers on reused slugs.** Uploaded sites may register service workers (the upload CSP has `worker-src 'self' blob:`). After a site delete or a slug change, a reused slug can still be served by the previous owner's worker and caches in returning visitors' browsers. Mitigations to consider: send `Clear-Site-Data: "storage"` for a period after a slug changes hands; answer 404 to `Service-Worker: script` requests on builder sites; or a cooldown before a freed slug can be reused.
 - **Abuse and reputation.** Any invited user can host any page (e.g. phishing) on `*.webfy.page`, which can get the whole domain flagged by Safe Browsing. Needs a report/takedown path and care with whom invites go to.
-- **Non-ASCII file names** (e.g. accented letters) are skipped as invalid paths, which can break links on such sites.
 - **R2 footprint.** Up to ~3 GB per invited user (10 upload sites × 6 versions — 5 kept plus one pending — × 50 MB) against the 10 GB R2 free tier.
 - **`onlyIf: If-None-Match: *` on R2 put** (duplicate paths in one upload) was verified only in Miniflare, not against production R2.
 
@@ -275,3 +273,16 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Safari ignores `background-attachment:fixed` on iPhones:** the Spatial sky and the Spotlight light are then sized to the page, still readable.
 - **Scroll motion needs `animation-timeline`.** Browsers without it show the finished state.
 - **An element look on a fullbleed or banner primary button keeps the pack's inverted button,** which can be a pale pill without an edge on a pale page (Bento).
+
+### Done in Plan 12 (audio in uploaded sites)
+- **Formats.** `m4a`, `aac`, `flac`, `oga`, `opus` and `weba` joined `mp3`, `ogg` and `wav` on the upload allow-list. The per-file limit went from 10 MB to 25 MB; the 50 MB per version did not change.
+- **Range requests on upload sites.** `apps/sites/src/range.ts`: one range gives 206, one past the end 416, anything else (several ranges, malformed) the whole file. A request with `Range` costs one extra R2 read (`head`, then `get`). Builder sites have no Range support; they serve no audio or video files.
+- **File names.** Letters of any script, single emoji and common punctuation (`'`, `&`, `!`, brackets, dashes, curly quotes) are allowed. Paths are stored in NFC, the editor converts them, and the sites worker converts the requested address, so links written on macOS in decomposed form work. Zip names without the UTF-8 flag (macOS) are read as UTF-8 (fflate's `filenameDecoder`).
+
+### From Plan 12 (open)
+- **Names in old Windows code pages** (a zip without the UTF-8 flag whose names are not UTF-8) are still skipped, and listed as such.
+- **Names still skipped (and listed):** emoji with a skin tone, flags and joined emoji, words with zero-width joiners (Persian, Hindi), and symbols such as `♪`, `★`, `€` and `「」`.
+- **Not allowed:** AIFF, WMA, AMR and MIDI, which browsers do not play (Safari alone plays AIFF).
+- **Very long addresses give 500.** R2 keys end at 1,024 bytes; a requested path beyond that makes the sites worker throw instead of answering 404 (older than Plan 12, found in its review).
+- **Real Safari is not tested.** All nine formats were uploaded through the UI, then played and seeked in Chromium and WebKitGTK, whose media layer (GStreamer) is not the one in Safari. Raw `.aac` files play in WebKitGTK but cannot seek (they carry no duration); `.m4a` has no such limit.
+- **No audio block in the editor.** Audio works on uploaded sites only; a site built in the editor cannot hold an audio file.

@@ -479,3 +479,101 @@ describe("upload sites", () => {
     expect(res.headers.get("content-security-policy")).toBe(CSP);
   });
 });
+
+describe("audio on upload sites (Range requests)", () => {
+  const HOST = "radio.webfy.localhost:8788";
+  const SONG = "/music/song.mp3";
+  const ranged = (range: string, headers: Record<string, string> = {}) =>
+    get(HOST, SONG, { headers: { Range: range, ...headers } });
+
+  beforeAll(async () => {
+    await seedSite({
+      slug: "radio",
+      id: "s-radio",
+      deploy: "d-radio",
+      kind: "upload",
+      files: {
+        "index.html": "<audio src='music/song.mp3'></audio>",
+        "404.html": "lost",
+        "music/song.mp3": "0123456789",
+        "music/empty.mp3": "",
+        "music/Ploaie în mai.mp3": "ploaie",
+      },
+    });
+  });
+
+  it("sends the whole file and offers ranges without a Range header", async () => {
+    const res = await get(HOST, SONG);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("accept-ranges")).toBe("bytes");
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(await res.text()).toBe("0123456789");
+  });
+
+  it.each([
+    ["bytes=0-1", "bytes 0-1/10", "01"], // Safari's first question
+    ["bytes=0-", "bytes 0-9/10", "0123456789"],
+    ["bytes=4-", "bytes 4-9/10", "456789"],
+    ["bytes=-3", "bytes 7-9/10", "789"],
+    ["bytes=-99", "bytes 0-9/10", "0123456789"],
+    ["bytes=8-99", "bytes 8-9/10", "89"],
+  ])("%s gives 206", async (range, contentRange, body) => {
+    const res = await ranged(range);
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe(contentRange);
+    expect(res.headers.get("content-length")).toBe(String(body.length));
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(res.headers.get("etag")).toBeTruthy();
+    expect(await res.text()).toBe(body);
+  });
+
+  it.each(["bytes=10-", "bytes=-0"])("%s gives 416", async (range) => {
+    const res = await ranged(range);
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe("bytes */10");
+  });
+
+  it("answers 416 for a range of an empty file", async () => {
+    const res = await get(HOST, "/music/empty.mp3", { headers: { Range: "bytes=0-" } });
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe("bytes */0");
+  });
+
+  it.each(["bytes=0-1,3-4", "bytes=5-2", "bytes=-", "bytes=a-b", "items=0-1", "nonsense"])(
+    "ignores %s and sends the whole file",
+    async (range) => {
+      const res = await ranged(range);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-range")).toBeNull();
+      expect(await res.text()).toBe("0123456789");
+    },
+  );
+
+  it("honours If-Range only for the current version", async () => {
+    const etag = (await get(HOST, SONG, { method: "HEAD" })).headers.get("etag")!;
+    const same = await ranged("bytes=0-1", { "If-Range": etag });
+    expect(same.status).toBe(206);
+    expect(await same.text()).toBe("01");
+    const stale = await ranged("bytes=0-1", { "If-Range": '"older"' });
+    expect(stale.status).toBe(200);
+    expect(await stale.text()).toBe("0123456789");
+    expect((await ranged("bytes=0-1", { "If-None-Match": etag })).status).toBe(304);
+  });
+
+  it("ignores Range on HEAD and on the 404 page", async () => {
+    const head = await get(HOST, SONG, { method: "HEAD", headers: { Range: "bytes=0-1" } });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("accept-ranges")).toBe("bytes");
+    const lost = await get(HOST, "/music/none.mp3", { headers: { Range: "bytes=0-1" } });
+    expect(lost.status).toBe(404);
+    expect(await lost.text()).toBe("lost");
+  });
+
+  it("finds an accented name through either Unicode form", async () => {
+    for (const form of ["NFC", "NFD"]) {
+      const res = await get(HOST, `/music/${encodeURIComponent("Ploaie în mai.mp3".normalize(form))}`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("ploaie");
+    }
+  });
+});
