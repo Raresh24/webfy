@@ -25,7 +25,7 @@ It is a portfolio project: built end to end (editor, API, publishing pipeline, h
 
 ## Style packs
 
-Besides the five palettes, a site can use one of twenty-eight style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
+Besides the five palettes, a site can use one of forty style packs that restyle every section: colours, fonts, corners, borders and motion. The design tokens are vendored from the [Forme](https://github.com/Raresh24/forme-atlas) style atlas (pinned to one commit), each pack has its own stylesheet in the renderer, and text contrast is checked and fixed in code. Pick one in the editor's Theme tab (the picker has a filter field); "Webfy classic" keeps the palettes. Existing sites stay unchanged until their owner picks a pack and publishes.
 
 | | |
 | --- | --- |
@@ -43,8 +43,14 @@ Besides the five palettes, a site can use one of twenty-eight style packs that r
 | ![Grainy Gradient style pack](docs/images/styles/grainy-gradient.png)<br>**Grainy Gradient**: from Forme's Grainy Gradient style. | ![Organic Fluid style pack](docs/images/styles/organic-fluid.png)<br>**Organic Fluid**: from Forme's Organic Fluid style. |
 | ![Y2K Chrome style pack](docs/images/styles/y2k-chrome.png)<br>**Y2K Chrome**: from Forme's Y2K Chrome style. | ![Retro Desktop style pack](docs/images/styles/retro-desktop.png)<br>**Retro Desktop**: from Forme's Retro Desktop style. |
 | ![Skeuomorphic Hardware style pack](docs/images/styles/skeuo-hardware.png)<br>**Skeuomorphic Hardware**: from Forme's Skeuomorphic Hardware style. | ![Wabi-Sabi Minimal style pack](docs/images/styles/wabi-sabi-minimal.png)<br>**Wabi-Sabi Minimal**: from Forme's Wabi-Sabi Minimal style. |
+| ![Bento Grid style pack](docs/images/styles/bento-grid.png)<br>**Bento Grid**: from Forme's Bento Grid style. | ![Anti-Design Chaos style pack](docs/images/styles/anti-design-chaos.png)<br>**Anti-Design Chaos**: from Forme's Anti-Design Chaos style. |
+| ![Isometric World style pack](docs/images/styles/isometric-world.png)<br>**Isometric World**: from Forme's Isometric World style. | ![Scrollytelling style pack](docs/images/styles/scrollytelling.png)<br>**Scrollytelling**: from Forme's Scrollytelling style. |
+| ![Kinetic Typography style pack](docs/images/styles/kinetic-typography.png)<br>**Kinetic Typography**: from Forme's Kinetic Typography style. | ![Conversational UI style pack](docs/images/styles/conversational-ui.png)<br>**Conversational UI**: from Forme's Conversational UI style. |
+| ![Command-Palette SaaS style pack](docs/images/styles/command-palette-saas.png)<br>**Command-Palette SaaS**: from Forme's Command-Palette SaaS style. | ![Data-Dense Dashboard style pack](docs/images/styles/data-dense-dashboard.png)<br>**Data-Dense Dashboard**: from Forme's Data-Dense Dashboard style. |
+| ![RPG Quest UI style pack](docs/images/styles/rpg-quest-ui.png)<br>**RPG Quest UI**: from Forme's RPG Quest UI style. | ![Spatial UI style pack](docs/images/styles/spatial-ui.png)<br>**Spatial UI**: from Forme's Spatial UI style. |
+| ![Immersive 3D style pack](docs/images/styles/immersive-3d.png)<br>**Immersive 3D**: from Forme's Immersive 3D style. | ![Spotlight Cursor style pack](docs/images/styles/spotlight-cursor.png)<br>**Spotlight Cursor**: from Forme's Spotlight Cursor style. |
 
-Other Forme styles are not offered as packs; they are listed with the reason in [carryover](docs/superpowers/notes/carryover.md).
+That is every style of the atlas. A pack brings a style's look, layout and motion; the interactive demos of the atlas (a chat bot, a ⌘K search, an inventory) are not part of it. What differs from each demo is listed in [carryover](docs/superpowers/notes/carryover.md).
 
 ## Architecture
 
@@ -79,14 +85,14 @@ TypeScript, pnpm workspaces. React 19, Vite and react-router 7 for the editor. H
 | --- | --- |
 | `packages/schema` | Zod schema for the site document, slug and name rules |
 | `packages/renderer` | Sections, themes and templates; document to static HTML and CSS |
-| `packages/fonts` | Self-hosted font data used at publish time |
+| `packages/fonts` | Self-hosted font files, which the API reads from an assets binding at publish time |
 | `apps/api` | Auth, sites, publishing, media, messages (Worker, D1, R2) |
 | `apps/sites` | Serves published sites, handles contact form posts (Worker) |
 | `apps/editor` | The editor and dashboard (React) |
 
 ## Tests
 
-`pnpm test` runs 1565 tests, all passing: schema 60, fonts 7, renderer 755, sites worker 53, editor 473, API 178, tools 39. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 87 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, opens the Messages page, drags and styles single elements, and clicks every element of every section layout, against a mocked API; it also produces the screenshots above. `pnpm --filter editor e2e:webkit` (20 checks) clicks, writes, drags and undoes in Safari's engine on Linux. Neither is part of `pnpm test` because they need a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
+`pnpm test` runs 1731 tests, all passing: schema 60, fonts 7, renderer 898, sites worker 53, editor 494, API 179, tools 40. `pnpm typecheck` is clean. The browser smoke test (`pnpm --filter editor e2e`, 87 checks) creates a site from a template, edits, tries style packs, reorders, undoes, uploads images, adds a contact form, publishes, opens the Messages page, drags and styles single elements, and clicks every element of every section layout, against a mocked API; it also produces the screenshots above. `pnpm --filter editor e2e:webkit` (20 checks) clicks, writes, drags and undoes in Safari's engine on Linux. Neither is part of `pnpm test` because they need a browser. See [apps/editor/e2e/README.md](apps/editor/e2e/README.md).
 
 ## Deployment
 
