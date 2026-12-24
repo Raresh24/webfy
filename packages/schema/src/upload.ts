@@ -1,6 +1,6 @@
 export const UPLOAD_MAX_FILES = 2000;
 export const UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
-export const UPLOAD_MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const UPLOAD_MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const UPLOAD_MAX_PATH = 200;
 export const UPLOAD_MAX_DEPTH = 12;
 export const UPLOAD_SITES_PER_USER = 10;
@@ -42,11 +42,19 @@ export const UPLOAD_TYPES: Record<string, string> = {
   mp3: "audio/mpeg",
   ogg: "audio/ogg",
   wav: "audio/wav",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  flac: "audio/flac",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  weba: "audio/webm",
   pdf: "application/pdf",
   wasm: "application/wasm",
 };
 
-const SEGMENT_RE = /^[A-Za-z0-9_\-~()+@,][A-Za-z0-9_\-~()+@,. ]*$/;
+// Letters and digits of any script, plus punctuation that is common in file names. Left out on
+// purpose: characters with a meaning in URLs or HTML (# ? % : < > " \), controls and bidi marks.
+const SEGMENT_RE = /^[\p{L}\p{N}_\-~()+@,'’‘–—&!=;$[\]][\p{L}\p{M}\p{N}_\-~()+@,'’‘–—&!=;$[\]. ]*$/u;
 
 /** Content-Type for the file's extension (case-insensitive), or null when not allowed. */
 export function uploadContentType(path: string): string | null {
@@ -63,6 +71,8 @@ export type UploadPathResult =
 
 export function validateUploadPath(path: string): UploadPathResult {
   if (path.length > UPLOAD_MAX_PATH) return { ok: false, reason: "too_long" };
+  // One spelling per name: "î" can also be "i" plus a combining mark, which is a different R2 key.
+  if (path !== path.normalize("NFC")) return { ok: false, reason: "bad_segment" };
   const segments = path.split("/");
   if (segments.length > UPLOAD_MAX_DEPTH) return { ok: false, reason: "too_deep" };
   for (const s of segments) {

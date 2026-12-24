@@ -16,7 +16,7 @@ describe("upload constants", () => {
   it("match the plan", () => {
     expect(UPLOAD_MAX_FILES).toBe(2000);
     expect(UPLOAD_MAX_BYTES).toBe(50 * 1024 * 1024);
-    expect(UPLOAD_MAX_FILE_BYTES).toBe(10 * 1024 * 1024);
+    expect(UPLOAD_MAX_FILE_BYTES).toBe(25 * 1024 * 1024);
     expect(UPLOAD_MAX_PATH).toBe(200);
     expect(UPLOAD_MAX_DEPTH).toBe(12);
     expect(UPLOAD_SITES_PER_USER).toBe(10);
@@ -34,6 +34,10 @@ describe("validateUploadPath", () => {
     "data/features.json",
     "manifest.webmanifest",
     "sw.js",
+    "music/01 - It's My Life (feat. X & Y) [Live]!.mp3",
+    "music/It’s Mine – Part 2.mp3",
+    "music/Ploaie în mai.mp3",
+    "音楽/曲.mp3",
   ])("accepts %s", (p) => {
     expect(validateUploadPath(p)).toEqual({ ok: true });
   });
@@ -48,6 +52,17 @@ describe("validateUploadPath", () => {
     ["a/b .html ", "bad_segment"],
     ["x\\y.html", "bad_segment"],
     ["", "bad_segment"],
+    ["Ploaie i\u0302n mai.mp3", "bad_segment"], // not NFC
+    ["a\u202Egnp.mp3", "bad_segment"], // bidi override
+    ["a\u0000.mp3", "bad_segment"],
+    ["a#1.mp3", "bad_segment"],
+    ["a?.mp3", "bad_segment"],
+    ["100%.mp3", "bad_segment"],
+    ["a:b.mp3", "bad_segment"],
+    ["<b>.mp3", "bad_segment"],
+    ['"a".mp3', "bad_segment"],
+    ["a|b.mp3", "bad_segment"],
+    ["a*.mp3", "bad_segment"],
     ["_webfy/forms.html", "reserved"],
     ["_WEBFY/x.css", "reserved"],
     ["run.php", "bad_type"],
@@ -60,6 +75,20 @@ describe("validateUploadPath", () => {
 });
 
 describe("uploadContentType", () => {
+  it.each([
+    ["mp3", "audio/mpeg"],
+    ["m4a", "audio/mp4"],
+    ["aac", "audio/aac"],
+    ["ogg", "audio/ogg"],
+    ["oga", "audio/ogg"],
+    ["opus", "audio/ogg"],
+    ["wav", "audio/wav"],
+    ["flac", "audio/flac"],
+    ["weba", "audio/webm"],
+  ])("knows .%s audio", (ext, type) => {
+    expect(uploadContentType(`music/a.${ext}`)).toBe(type);
+  });
+
   it("maps extensions case-insensitively", () => {
     expect(uploadContentType("A/B.PNG")).toBe("image/png");
     expect(uploadContentType("x.wasm")).toBe("application/wasm");

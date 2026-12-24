@@ -113,6 +113,21 @@ describe("uploads", () => {
     expect((await finish(u, site, up)).status).toBe(404);
   });
 
+  it("stores audio under its own type, with accents and an apostrophe in the name", async () => {
+    const u = await realUser();
+    const site = await newSite(u);
+    const up = await start(u, site);
+    for (const [path, type] of [
+      ["music/Ploaie în mai.m4a", "audio/mp4"],
+      ["music/It's My Life.mp3", "audio/mpeg"],
+    ] as const) {
+      expect((await putFile(u, site, up, path, "abc")).status).toBe(204);
+      const obj = await env.SITES.head(`sites/${site}/deploys/${up}/${path}`);
+      expect(obj!.httpMetadata!.contentType).toBe(type);
+    }
+    expect((await putFile(u, site, up, "music/Ploaie în mai.m4a".normalize("NFD"), "abc")).status).toBe(400);
+  });
+
   it("an empty file is allowed", async () => {
     const u = await realUser();
     const site = await newSite(u);
@@ -155,12 +170,12 @@ describe("uploads", () => {
     expect(await uploadRow(up)).toEqual({ file_count: 0, bytes: 0 });
   });
 
-  it("file over 10 MiB is 413 file_too_large", async () => {
+  it("file over 25 MiB is 413 file_too_large", async () => {
     const u = await realUser();
     const site = await newSite(u);
     const up = await start(u, site);
     const spy = vi.spyOn(env.SITES, "put");
-    const res = await putFile(u, site, up, "big.png", new Uint8Array(10485761));
+    const res = await putFile(u, site, up, "big.png", new Uint8Array(25 * 1024 * 1024 + 1));
     expect(res.status).toBe(413);
     expect(await res.json()).toEqual({ error: "file_too_large" });
     expect(spy).not.toHaveBeenCalled();

@@ -18,7 +18,7 @@ const MESSAGES: Record<string, string> = {
   too_many_files: "Too many files: the limit is 2,000.",
   too_large: "This upload is over 50 MB.",
   // From the API, which names no file; the upload page adds the path for a file it read itself.
-  file_too_large: "A file is over 10 MB.",
+  file_too_large: "A file is over 25 MB.",
   bad_zip: "This .zip can't be read.",
   empty: "There are no files to upload.",
   upload_too_large: "This upload is over 50 MB.",
@@ -30,7 +30,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** `file_too_large` for a file the browser read: names the file. */
-export const fileTooLargeMessage = (path: string): string => `A file is over 10 MB: ${path}.`;
+export const fileTooLargeMessage = (path: string): string => `A file is over 25 MB: ${path}.`;
 
 // `overrides` lets a form give its own wording for generic codes (e.g. invalid_request).
 export function errorMessage(code: string, overrides?: Record<string, string>): string {
