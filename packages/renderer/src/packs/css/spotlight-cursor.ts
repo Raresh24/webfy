@@ -57,7 +57,7 @@ h1,h2,h3{letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere}
 .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1.1rem + 5.4vw, 6rem));line-height:1.1;letter-spacing:-.03em;padding-block:.14em;background:radial-gradient(circle 24rem at ${AT},var(--color-accent) 0,var(--color-text) 40%,color-mix(in srgb,var(--color-text) 62%,var(--color-bg)) 100%) fixed color-mix(in srgb,var(--color-text) 62%,var(--color-bg));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:color-mix(in srgb,var(--color-text) 62%,var(--color-bg))}
 .wf-hero__subtitle{color:var(--color-muted)}
 .wf-hero--centered{padding-block:calc(var(--space-section) * 1.15)}
-.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.375rem, 1.1rem + 4vw, 4.5rem))}
+.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.375rem, 1.05rem + 4vw, 4.5rem))}
 .wf-hero__img{border-radius:18px;border:1px solid ${mix("var(--color-text)", 14)}}
 .wf-hero__art{gap:10px;border-radius:18px;background:transparent}
 .wf-hero__shape{border-radius:18px;${PLATE}}
@@ -171,5 +171,8 @@ main.wf-404 a:hover{box-shadow:0 0 34px ${mix(GLOW, 45)}}
 
 @media (max-width:767px){
 .wf-hero__title,.wf-hero--split .wf-hero__title{font-size:clamp(2rem,.6rem + 7.4vw,3rem)}
+}
+@media (max-width:767px){
+.wf-hero--editorial .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.75rem, 10.4vw, 4rem))}
 }
 `;

@@ -135,7 +135,9 @@ h1,h2,h3{font-family:var(--font-heading);font-weight:400;letter-spacing:.005em;c
 .wf-hero--editorial .wf-hero__masthead{border-top:3px double ${GILT}}
 .wf-hero--editorial .wf-hero__title{line-height:1.1;font-size:calc(var(--heading-scale) * clamp(2.5rem, 1.4rem + 6vw, 6.5rem))}
 .wf-hero--editorial .wf-hero__img{padding:10px;${FRAME}}
+@media (min-width:900px){
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:2px solid ${BRONZE}}
+}
 
 /* Section titles: gold, with a sword-guard rule under them. */
 ${SECTION_HEADINGS.join(",")}{font-size:calc(var(--heading-scale) * clamp(1.875rem, 1.3rem + 2.4vw, 3rem));line-height:1.12}
@@ -203,7 +205,7 @@ ${RARITY}
 .wf-form__label{font-family:var(--font-heading);font-weight:400;font-size:1.125rem}
 .wf-form__input{border:2px solid ${BRONZE};border-radius:4px;background:${mix(CREAM, 60, "rgba(255,255,255,.99)")};color:${WOOD};box-shadow:inset 0 2px 4px ${SHADE(0.2)}}
 .wf-form__input:focus-visible{outline:3px solid ${WOOD};outline-offset:2px;box-shadow:none}
-.wf-form__form :focus-visible,.wf-testimonials__item :focus-visible,.wf-text__body :focus-visible{outline-color:${WOOD};box-shadow:none}
+.wf-form__form :focus-visible,.wf-form__form .wf-btn:focus-visible,.wf-testimonials__item :focus-visible,.wf-text__body :focus-visible{outline-color:${WOOD};box-shadow:none}
 .wf-form__status:empty{display:none}
 .wf-form__status{padding:.5rem .875rem;border:2px dashed ${BRONZE};border-radius:4px}
 
@@ -222,5 +224,11 @@ main.wf-404 a:active{transform:translateY(3px);box-shadow:0 1px 0 ${mix(GOLD, 52
 @media (max-width:767px){
 .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2rem, .5rem + 8vw, 3rem))}
 .wf-cards--numbered .wf-cards__item{padding-left:4.75rem}
+}
+@media (min-width:768px){
+.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.5rem, 5.4vw, 4.1rem))}
+}
+@media (max-width:767px){
+.wf-hero--editorial .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.75rem, 10.4vw, 4rem))}
 }
 `;

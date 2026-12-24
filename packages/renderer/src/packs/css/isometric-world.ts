@@ -81,7 +81,7 @@ h1,h2,h3{font-family:var(--font-heading);font-weight:700;letter-spacing:-.02em;o
 .wf-eyebrow::before{content:"";flex:none;${block("1rem", ".5rem", CORAL)}}
 .wf-prose a{color:var(--color-accent);text-decoration-thickness:2px;text-underline-offset:.2em}
 .wf-prose strong{font-weight:700}
-.wf-prose a:hover{background:${mix(YELLOW, 45, "transparent")}}
+.wf-prose a:hover{background:${mix(YELLOW, 30, "transparent")}}
 ${CYCLE}
 
 /* Keys: the demo's buttons with a lower lip that goes down when pressed. */
@@ -142,7 +142,9 @@ ${tower(".wf-hero__shape--d::after", 1, 2, 0.6, GREEN)}
 .wf-hero--editorial .wf-hero__masthead{border-top:6px solid ${INK}}
 .wf-hero--editorial .wf-hero__title{line-height:1.1;font-size:calc(var(--heading-scale) * clamp(2.25rem, 1rem + 5.4vw, 6rem))}
 .wf-hero--editorial .wf-hero__img{filter:drop-shadow(12px 14px 0 ${mix(INK, 13, "transparent")})}
+@media (min-width:900px){
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:2px solid ${EDGE}}
+}
 .wf-hero__caption{font-size:.8125rem;color:${mix(INK, 25, "var(--color-muted)")}}
 
 ${SECTION_HEADINGS.join(",")}{font-size:calc(var(--heading-scale) * clamp(1.75rem, 1.2rem + 2vw, 2.75rem));line-height:1.12}

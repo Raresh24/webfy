@@ -197,7 +197,7 @@ ${each(TEXT_ITEMS, ":hover", "transform:translateY(-3px)")}
 ${each(TEXT_ITEMS, ":first-child", ACCENT + ";border-color:transparent")}
 ${each(TEXT_ITEMS, ":nth-child(3)", ORANGE + ";border-color:transparent")}
 ${each(TEXT_ITEMS, ":nth-child(4)", INK + ";border-color:transparent")}
-${[":first-child", ":nth-child(3)", ":nth-child(4)"].map((n) => each(TEXT_ITEMS, `${n} :is(.wf-cards__text,.wf-cards__link,.wf-testimonials__role)`, "color:inherit") + each(TEXT_ITEMS, `${n} :focus-visible`, "outline-color:currentColor") + each(TEXT_ITEMS, `${n}.wf-cards__item::before`, "color:inherit")).join("\n")}
+${[":first-child", ":nth-child(3)", ":nth-child(4)"].map((n) => each(TEXT_ITEMS, `${n} :is(.wf-cards__text,.wf-cards__link,.wf-testimonials__role)`, "color:inherit") + each(TEXT_ITEMS, `${n} :focus-visible`, "outline-color:currentColor") + each(ITEMS.slice(0, 1), `${n}::before`, "color:inherit")).join("\n")}
 
 /* Cards. Boxed pictures bleed to the tile edge by exactly the tile padding. */
 .wf-cards__title{font-size:1.375rem;line-height:1.2}
@@ -211,6 +211,8 @@ ${[":first-child", ":nth-child(3)", ":nth-child(4)"].map((n) => each(TEXT_ITEMS,
 .wf-cards--numbered .wf-cards__item{padding-left:${PAD}}
 @media (min-width:900px){
 .wf-cards .wf-cards__item{justify-content:flex-end}
+.wf-cards--boxed .wf-cards__item>.wf-cards__img{flex:1 0 auto}
+.wf-cards .wf-cards__item:first-child .wf-cards__link{margin-top:0}
 .wf-cards .wf-cards__item:first-child:nth-last-child(n+3){padding:clamp(1.375rem,2.5vw,2.25rem)}
 .wf-cards .wf-cards__item:first-child:nth-last-child(n+3) .wf-cards__title{font-size:clamp(1.75rem,2.6vw,2.5rem);line-height:1.15}
 .wf-cards .wf-cards__item:first-child:nth-last-child(n+3) .wf-cards__text{max-width:36ch;font-size:1.0625rem}

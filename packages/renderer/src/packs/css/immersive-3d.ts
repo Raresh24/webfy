@@ -90,8 +90,9 @@ ${face("d", "rotateY(-90deg)")}
 .wf-hero--split .wf-hero__shape--d{background:linear-gradient(135deg,${shade(TEAL, 60)},${shade(TEAL, 30)})}
 .wf-hero--split .wf-hero__shape--d::before{inset:20%;border-radius:50%;background:rgba(255,255,255,.18)}
 @media (min-width:900px){
-.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2rem, .9rem + 2.7vw, 3.25rem))}
-.wf-hero--split .wf-hero__inner{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+/* Syne is very wide: sizes stay where "Responsabilitatea" fits on a line. */
+.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.25rem, 3.55vw, 2.7rem))}
+.wf-hero--split .wf-hero__inner{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 }
 .wf-hero--fullbleed:not(.wf-hero--with-image){background:radial-gradient(70% 90% at 80% 20%,color-mix(in srgb,${FILL} 80%,${GOLD}),${FILL} 70%);color:var(--color-on-accent-fill)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-hero__title{text-shadow:none}
@@ -103,7 +104,7 @@ ${face("d", "rotateY(-90deg)")}
 .wf-hero--fullbleed.wf-hero--with-image .wf-eyebrow,.wf-hero--fullbleed.wf-hero--with-image .wf-hero__subtitle{color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn--secondary{color:var(--color-on-scrim);background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
-.wf-hero--editorial .wf-hero__title{line-height:1.12}
+.wf-hero--editorial .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.25rem, 6.3vw, 4.8rem));line-height:1.12}
 .wf-hero--editorial .wf-hero__masthead{border-top:4px solid ${FILL}}
 .wf-hero--editorial .wf-hero__figure{padding-bottom:1rem}
 .wf-hero--editorial .wf-hero__img{border-radius:10px;box-shadow:0 12px 0 ${shade(FILL, 55)},0 40px 60px rgba(0,0,0,.5)}
@@ -138,7 +139,6 @@ ${PANELS.join(",")}{position:relative;padding:1.5rem;${PANEL};box-shadow:${CAST}
 .wf-cards__title{font-size:1.1875rem;line-height:1.2}
 /* A raised chip on cards without a picture. */
 .wf-cards--boxed .wf-cards__item:not(:has(.wf-cards__img))::before,.wf-cards--grid .wf-cards__item:not(:has(.wf-cards__img))::before{content:"";width:2.75rem;height:2.75rem;margin:0 0 1.75rem .25rem;border-radius:8px;background:${FILL};rotate:12deg;box-shadow:6px 8px 0 ${shade(FILL, 52)},0 16px 22px rgba(0,0,0,.4)}
-.wf-cards__item:nth-child(3n+2):not(:has(.wf-cards__img))::before{--chip:${TEAL}}
 .wf-cards--boxed .wf-cards__item:nth-child(3n+2):not(:has(.wf-cards__img))::before,.wf-cards--grid .wf-cards__item:nth-child(3n+2):not(:has(.wf-cards__img))::before{background:${TEAL};box-shadow:6px 8px 0 ${shade(TEAL, 45)},0 16px 22px rgba(0,0,0,.4)}
 .wf-cards--boxed .wf-cards__item:nth-child(3n):not(:has(.wf-cards__img))::before,.wf-cards--grid .wf-cards__item:nth-child(3n):not(:has(.wf-cards__img))::before{background:${GOLD};box-shadow:6px 8px 0 ${shade(GOLD, 50)},0 16px 22px rgba(0,0,0,.4)}
 .wf-cards--numbered .wf-cards__item{padding:1.5rem}
@@ -217,7 +217,8 @@ main.wf-404 a{padding:.75rem 1.5rem;border-radius:var(--radius);background:${FIL
 main.wf-404 a:active{translate:0 5px;box-shadow:${edge(FILL, 2)}}
 
 @media (max-width:767px){
-.wf-hero__title{font-size:clamp(1.75rem,.5rem + 6.6vw,2.75rem)}
+.wf-hero__title,.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(1.25rem, 6.3vw, 2.75rem))}
+.wf-text__heading,.wf-text-image__heading,.wf-cards__heading,.wf-gallery__heading,.wf-testimonials__heading,.wf-video__heading,.wf-form__heading,.wf-cta .wf-cta__heading{font-size:calc(var(--heading-scale) * clamp(1.125rem, 6.2vw, 2.25rem))}
 .wf-text-image__media{margin-inline:1rem}
 .wf-hero--split.wf-hero--with-image .wf-hero__media{margin:.75rem .5rem 1.5rem 0}
 }

@@ -172,6 +172,20 @@ function backdrop(decls: string[]): string | null {
   return `background-color:var(--color-bg)${tint ? `;background-image:linear-gradient(${color},${color})` : ""}`;
 }
 
+/**
+ * An element with a look has a background of its own, but the look's pack still sees the hero, banner or footer around
+ * it and picks colours for a backdrop that is not there. Those rules lose their ink and tints, unless they paint a whole background too.
+ */
+const GROUND = /\.wf-(?:hero|cta|footer)(?![\w]).*[\s>+~]/;
+const INK = /^(?:color|opacity|background(?:-color|-image)?|-webkit-text-fill-color|box-shadow|border(?:-color)?):/;
+const NO_PAINT = /^background(?:-color|-image)?:\s*(?:none|transparent|inherit|rgba\([^()]*\))\s*$/;
+
+function dropGroundInk(body: string): string {
+  const decls = splitTop(body, ";");
+  const paints = decls.some((d) => /^background(?:-color|-image)?:/.test(d) && !NO_PAINT.test(d));
+  return paints ? body : decls.filter((d) => !INK.test(d)).join(";");
+}
+
 interface Scope {
   where: string;
   /** Selector of the look root, or null for the page's own pack. */
@@ -180,6 +194,8 @@ interface Scope {
   globals: boolean;
   /** Set for a look: keeps its roots opaque (see `backing`), and holds the pack's own variables. */
   look?: Record<string, string>;
+  /** Set for the look of single elements (see `dropGroundInk`). */
+  element?: boolean;
 }
 
 /**
@@ -203,8 +219,17 @@ function scopeRules(css: string, scope: Scope): string[] {
       if (inner) out.push(`${node.prelude}{${inner}}`);
       continue;
     }
+    const all = splitTop(node.prelude, ",");
+    const onGround = scope.element ? all.filter((s) => GROUND.test(s) && !/__item\b/.test(s)) : [];
+    if (onGround.length > 0 && onGround.length < all.length) {
+      const rest = all.filter((s) => !onGround.includes(s));
+      out.push(...scopeRules([rest, onGround].map((l) => `${l.join(",")}{${node.body}}`).join(""), scope));
+      continue;
+    }
+    if (onGround.length > 0) node.body = dropGroundInk(node.body);
+    if (onGround.length > 0 && node.body.trim() === "") continue;
     const selectors: string[] = [];
-    for (const selector of splitTop(node.prelude, ",")) {
+    for (const selector of all) {
       if (body === null) selectors.push(scopeSelector(selector, where));
       else if (selector === "body") selectors.push(body);
       else if (selector === ":root") {
@@ -311,8 +336,10 @@ export function lookCss(doc: SiteDocument): string {
       out.push(
         `${root}{${vars}}`,
         `:where(${inElement}:not(.wf-btn)){${SURFACE};isolation:isolate}`,
-        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:var(--radius);border:var(--border,0);box-shadow:var(--shadow,none)}`,
-        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:var(--radius)}`,
+        `:where(${inElement}:not(.wf-btn,li,figure)){padding:.5em .75em;border-radius:min(var(--radius),1.5rem);border:var(--border,0);box-shadow:var(--shadow,none)}`,
+        `:where(li${inElement},figure${inElement}){padding:1.25rem;border-radius:min(var(--radius),1.5rem)}`,
+        // The shadow of a boxed text must not fall over the buttons after it.
+        ":where(.wf-hero__actions,.wf-cta__actions){position:relative}",
         // Texts over a fullbleed picture take the picture's text colour, but these have a background now.
         `.wf-hero--fullbleed :is(.wf-eyebrow,.wf-hero__subtitle):where(${inElement}){color:var(--color-text)}`,
         // The outline button takes its colours from around it: give it those of the look instead.
@@ -322,7 +349,7 @@ export function lookCss(doc: SiteDocument): string {
       if (pack) {
         const where = `:where(${inElement},${inElement} *)`;
         const globals = !used.section;
-        out.push(cached(`element ${id} ${globals}`, () => scopeRules(pack.css, { where, body: root, globals, look: pack.tokens.vars }).join("\n")));
+        out.push(cached(`element ${id} ${globals}`, () => scopeRules(pack.css, { where, body: root, globals, look: pack.tokens.vars, element: true }).join("\n")));
         // A page backdrop (a desktop, a sky) is not what a box of text sits on.
         out.push(`:where(${inElement}:not(.wf-btn)){background:var(--color-bg)}`);
       }

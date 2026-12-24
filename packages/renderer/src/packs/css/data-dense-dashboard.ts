@@ -216,10 +216,14 @@ h1,h2,h3{line-height:1.15;overflow-wrap:anywhere}
 .wf-cards--numbered .wf-cards__link{justify-self:start}
 @media (min-width:900px){
 .wf-cards--numbered .wf-cards__item:not([data-wf-el-look]){grid-template-columns:2.5rem minmax(0,14rem) minmax(0,1fr) auto;column-gap:1.25rem}
-.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__img{grid-column:2 / -1}
 .wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__title{grid-column:2}
 .wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__text{grid-column:3;margin:0}
 .wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__link{grid-column:4;margin:0}
+.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]):has(.wf-cards__img){grid-template-columns:2.5rem 9rem minmax(0,14rem) minmax(0,1fr) auto}
+.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__img{grid-column:2;grid-row:1}
+.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__img~.wf-cards__title{grid-column:3}
+.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__img~.wf-cards__text{grid-column:4}
+.wf-cards--numbered .wf-cards__item:not([data-wf-el-look]) .wf-cards__img~.wf-cards__link{grid-column:5}
 }
 
 /* Testimonials: a list with zebra rows; the person sits in the right column. */
@@ -302,7 +306,7 @@ h1,h2,h3{line-height:1.15;overflow-wrap:anywhere}
 .wf-form__status:not(:empty){padding:.5rem .625rem;border-left:3px solid var(--color-accent-fill);background:${ZEBRA}}
 @media (min-width:768px){
 .wf-form--split .wf-form__inner{column-gap:${GAP};align-items:stretch}
-.wf-form--split .wf-form__form{max-width:none}
+.wf-form--split .wf-form__form,.wf-form--simple .wf-form__form{max-width:none}
 }
 
 /* Footer: a status bar. */

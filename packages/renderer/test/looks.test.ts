@@ -169,3 +169,23 @@ describe("FONT_OPTIONS", () => {
   const families1 = (stack: string) => siteFontFaces(site([null], {}, {})).concat(allFaces()).filter((f) => stack.startsWith(`"${f.family}"`));
   const allFaces = () => STYLE_PACK_IDS.flatMap((pack) => fontFacesFor({ ...site([null]).theme, pack })).concat(["inter", "classic", "mono-accent"].flatMap((fontPair) => fontFacesFor({ ...site([null]).theme, fontPair })));
 });
+
+describe("a pack on one element", () => {
+  const css = (type: "hero" | "cta" | "footer", variant: string, path: string, pack: string) => {
+    const doc = createStarterSite("T") as SiteDocument;
+    const section = doc.pages[0]!.sections[0]!;
+    Object.assign(section, { type, variant, style: { elements: { [path]: { look: pack } } } });
+    return lookCss(doc);
+  };
+  it("does not take the ink of a banner, hero or footer that the element does not sit on", () => {
+    // The element has its own background: these colours were picked for another one.
+    expect(STYLE_PACKS["immersive-3d"]!.css).toMatch(/\.wf-cta--banner \.wf-btn--secondary\{color:/);
+    expect(css("cta", "banner", "secondary.label", "immersive-3d")).not.toMatch(/\.wf-cta--banner \.wf-btn--secondary:where\([^{]*\{color:/);
+    expect(STYLE_PACKS["bento-grid"]!.css).toMatch(/\.wf-hero--split \.wf-eyebrow/);
+    expect(css("hero", "split", "eyebrow", "bento-grid")).not.toMatch(/\.wf-hero--split \.wf-eyebrow:where\([^{]*\{[^}]*(?<!-)color:var\(--color-on-accent-fill\)/);
+    expect(css("footer", "columns", "text", "anti-design-chaos")).not.toMatch(/\.wf-footer--columns \.wf-footer__text:where\([^{]*\{[^}]*(?<!-)color:var\(--color-bg\)/);
+  });
+  it("keeps rules that paint the background as well", () => {
+    expect(css("cta", "banner", "primary.label", "immersive-3d")).toMatch(/\.wf-cta--banner \.wf-btn--primary:where\([^{]*\{background:var\(--color-bg\);color:var\(--color-text\)/);
+  });
+});

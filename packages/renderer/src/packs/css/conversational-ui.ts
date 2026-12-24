@@ -110,7 +110,7 @@ h1,h2,h3{font-family:var(--font-heading);font-weight:700;letter-spacing:-.02em;o
 .wf-hero--fullbleed .wf-eyebrow{color:var(--color-accent)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary,.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--primary:hover{background:${SURF};color:${INK}}
 .wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--secondary{background:transparent;color:${ON_GREEN};box-shadow:inset 0 0 0 1.5px ${ON_GREEN}}
-.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--secondary:hover{background:${mix(ON_GREEN, 15)}}
+.wf-hero--fullbleed:not(.wf-hero--with-image) .wf-btn--secondary:hover{background:rgba(0,0,0,.18)}
 .wf-hero--fullbleed:not(.wf-hero--with-image) :focus-visible{outline-color:${ON_GREEN}}
 .wf-hero--fullbleed.wf-hero--with-image{background:${INK};color:var(--color-on-scrim)}
 .wf-hero--fullbleed .wf-hero__img{border-radius:0}
@@ -192,7 +192,7 @@ ${inThread(".wf-cards__item:nth-child(even)")}{justify-self:end}
 .wf-cta--banner{background:${GREEN};color:${ON_GREEN}}
 .wf-cta--banner .wf-btn--primary,.wf-cta--banner .wf-btn--primary:hover{background:${SURF};color:${INK}}
 .wf-cta--banner .wf-btn--secondary{background:transparent;color:${ON_GREEN};box-shadow:inset 0 0 0 1.5px ${ON_GREEN}}
-.wf-cta--banner .wf-btn--secondary:hover{background:${mix(ON_GREEN, 15)}}
+.wf-cta--banner .wf-btn--secondary:hover{background:rgba(0,0,0,.18)}
 .wf-cta--banner :focus-visible{outline-color:${ON_GREEN}}
 .wf-cta--split .wf-cta__inner{border:0;border-radius:24px;border-bottom-left-radius:6px;background:${SURF};box-shadow:${DEEP}}
 

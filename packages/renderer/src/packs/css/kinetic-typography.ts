@@ -24,8 +24,9 @@ const MOVE = "background-color var(--dur) var(--ease),color var(--dur) var(--eas
 // for the narrower letters so lines keep their length and do not rewrap under the pointer.
 const SWAY = "font-weight:calc(650 + var(--wf-tx,1) * 150);letter-spacing:calc(-.035em + (1 - var(--wf-tx,1)) * .008em)";
 
-const STRIP_A = "MOVE \\2726  ".repeat(16);
-const STRIP_B = "KINETIC \\2726  TYPE \\2726  ".repeat(8);
+// Signs, not words: the owner of a site could not change or translate them.
+const STRIP_A = "\\2726  \\2192 \\2192 \\2192  ".repeat(16);
+const STRIP_B = "\\2726  \\2014  \\25CF  \\2014  ".repeat(16);
 const strip = (s: string) => `content:"${s}${s}";content:"${s}${s}" / "";display:block;width:max-content;white-space:pre;pointer-events:none;${H};font-size:clamp(1.75rem,4.5vw,3.75rem);line-height:1.5`;
 
 const SECTION_HEADINGS = [
@@ -78,6 +79,11 @@ html{scroll-padding-top:5.5rem}
 .wf-navbar__panel-links a{${H};font-size:2rem;line-height:1.2;border-bottom:${HAIR};transition:${MOVE}}
 .wf-navbar__panel-links a:hover{color:var(--color-accent);font-weight:400}
 
+/* Between a phone and a wide screen the links can wrap: a tall bar must not cover the page. */
+@media (min-width:768px) and (max-width:1099.98px){
+.wf-navbar{position:relative}
+}
+
 /* Hero: one huge line of type after another, then words and buttons on one baseline, picture last. */
 .wf-hero{position:relative;overflow-x:clip}
 .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.75rem, .5rem + 9vw, 9.5rem));line-height:1.12;${SWAY};transform:skewX(calc(var(--wf-tx,0) * -4deg));transition:${MOVE};animation:wf-kt-in 1.2s var(--ease) backwards;text-wrap:balance}
@@ -110,7 +116,9 @@ html{scroll-padding-top:5.5rem}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
 .wf-hero--editorial .wf-hero__masthead{border-top:${LINE}}
 .wf-hero--editorial .wf-hero__title{max-width:none;font-size:calc(var(--heading-scale) * clamp(2.75rem, .5rem + 9vw, 9.5rem));line-height:1.12}
+@media (min-width:900px){
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:${HAIR}}
+}
 .wf-hero__caption{color:var(--color-muted)}
 .wf-hero:not(.wf-hero--fullbleed){padding-bottom:calc(var(--space-section) + 6rem)}
 .wf-hero:not(.wf-hero--fullbleed)::after{${strip(STRIP_A)};position:absolute;left:0;bottom:0;border-block:${LINE}}
@@ -121,7 +129,7 @@ ${SECTION_HEADINGS}{max-width:none;font-size:calc(var(--heading-scale) * clamp(2
 .wf-cards__head,.wf-gallery__head,.wf-video__head{max-width:none}
 .wf-testimonials__heading{max-width:none}
 .wf-cards__intro,.wf-gallery__intro,.wf-video__text,.wf-form__intro{max-width:36rem;color:var(--color-muted)}
-.wf-text--two-column .wf-text__heading{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1rem + 4vw, 4.5rem))}
+.wf-text--two-column .wf-text__heading{font-size:calc(var(--heading-scale) * clamp(2.5rem, 1rem + 3vw, 3.5rem))}
 .wf-text__body--editorial{column-rule:${HAIR}}
 .wf-text__body--editorial>p:first-child::first-letter{color:var(--color-accent)}
 .wf-text-image__heading{font-size:calc(var(--heading-scale) * clamp(2.25rem, 1rem + 3.2vw, 4.25rem))}

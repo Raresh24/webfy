@@ -5,7 +5,7 @@
 // shadows; a black marquee strip; raw blue buttons that flip to yellow and swing the other way in
 // steps(2). Every corner is square.
 // Deviations: the demo's chaos slider, shuffled poster canvas and overlapping headline lines are not
-// ported (lines keep line-height 1.1 for Ș Ț and nothing may cover a control); white-on-magenta text
+// ported (lines keep line-height 1.22 for Ș Ț and nothing may cover a control); white-on-magenta text
 // becomes black on magenta for contrast; tilts stay under 3deg and phones are nearly straight.
 // Colours only through theme variables (plus black rgba). Magenta, yellow and green are fills only.
 
@@ -26,7 +26,8 @@ const JUMP = "background-color var(--dur) steps(2,end),color var(--dur) steps(2,
 const yellow = `--ad-bg:${YELLOW};--color-text:var(--color-on-accent-2);--color-muted:var(--color-on-accent-2);--color-accent:var(--color-on-accent-2)`;
 const magenta = `--ad-bg:${MAGENTA};--color-text:${ON_MAGENTA};--color-muted:${ON_MAGENTA};--color-accent:${ON_MAGENTA}`;
 
-const STRIP = "BREAK THE GRID \\2715  ".repeat(12);
+// Signs, not words: the owner of a site could not change or translate them.
+const STRIP = "/// \\2715  !!! \\2715  ??? \\2715  ".repeat(12);
 
 const SECTION_HEADINGS = [
   ".wf-text__heading",
@@ -68,7 +69,7 @@ h1,h2,h3{${H};overflow-wrap:anywhere}
 .wf-navbar__panel{background:var(--color-bg);border-bottom:${RULE}}
 .wf-navbar__panel-links a{${H};border-bottom:${RULE};padding:.75rem .5rem}
 .wf-navbar__panel-links a:hover,.wf-navbar__panel-links a[aria-current="page"]{background:${BLUE};color:${ON_BLUE}}
-@media (min-width:768px){
+@media (min-width:1100px){
 .wf-navbar__links{gap:0}
 .wf-navbar--simple .wf-navbar__links li{border-left:${RULE};display:flex;align-items:stretch}
 .wf-navbar--simple .wf-navbar__links a{display:flex;align-items:center;min-height:4.5rem;padding-inline:1.1rem}
@@ -111,7 +112,9 @@ h1,h2,h3{${H};overflow-wrap:anywhere}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
 .wf-hero--editorial .wf-hero__masthead{border-top:12px solid ${INK};padding-top:2rem}
 .wf-hero--editorial .wf-hero__title{max-width:20ch;font-size:calc(var(--heading-scale) * clamp(3.25rem, 1rem + 8vw, 8.5rem));line-height:1.22}
+@media (min-width:900px){
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:${RULE}}
+}
 .wf-hero--editorial .wf-hero__figure{border:${RULE};box-shadow:${hard(14, YELLOW)};margin-top:1rem}
 .wf-hero--editorial .wf-hero__caption{margin:0;padding:.5rem .75rem;border-top:${RULE};background:${PAPER};color:${INK};${MONO}}
 .wf-hero:not(.wf-hero--fullbleed)::after{content:"${STRIP}${STRIP}";content:"${STRIP}${STRIP}" / "";position:absolute;left:0;bottom:0;width:max-content;white-space:pre;padding-block:.35rem;background:${INK};color:var(--color-bg);${H};font-size:1.75rem;line-height:1.3;pointer-events:none}
@@ -131,6 +134,7 @@ ${SECTION_HEADINGS}{width:fit-content;max-width:100%;font-size:calc(var(--headin
 .wf-cards__intro,.wf-gallery__intro,.wf-video__text,.wf-form__intro{width:fit-content;max-width:36rem;margin-top:1.25rem;padding-left:1rem;border-left:12px solid ${MAGENTA};color:${INK};${MONO}}
 .wf-text__body{padding:1.5rem;border:${RULE};background:${PAPER};box-shadow:${hard(10)}}
 .wf-text--two-column .wf-text__body{margin-top:2rem}
+.wf-text--two-column .wf-text__heading{font-size:calc(var(--heading-scale) * clamp(2.5rem, 4vw, 4rem))}
 .wf-text__body--editorial{column-rule:${RULE}}
 .wf-text__body--editorial>p:first-child::first-letter{padding:0 .12em;background:${INK};color:var(--color-bg);font-family:var(--font-heading);font-weight:400}
 

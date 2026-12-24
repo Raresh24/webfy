@@ -114,18 +114,26 @@ html{scroll-padding-top:5.5rem}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn{border-color:var(--color-on-scrim);color:var(--color-on-scrim)}
 .wf-hero--fullbleed.wf-hero--with-image .wf-btn:hover{background:var(--color-on-scrim);color:var(--color-bg)}
 .wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}
+/* Between a phone and a wide screen the links can wrap: a tall bar must not cover the page. */
+@media (min-width:768px) and (max-width:1099.98px){
+.wf-navbar{position:relative}
+}
 .wf-navbar+.wf-hero--split,.wf-navbar+.wf-hero--centered,.wf-navbar+.wf-hero--fullbleed{display:flex;flex-direction:column;justify-content:center;min-height:min(calc(100vh - 4.5rem),50rem);padding-bottom:calc(var(--space-section) + 3rem)}
-.wf-navbar+.wf-hero--split::after,.wf-navbar+.wf-hero--centered::after,.wf-navbar+.wf-hero--fullbleed::after{content:"Scroll \\2193";content:"Scroll \\2193" / "";position:absolute;left:0;right:0;bottom:1.5rem;width:fit-content;margin-inline:auto;${LABEL};color:var(--color-muted);pointer-events:none;animation:wf-sy-bob 1.6s ease-in-out 3}
+.wf-navbar+.wf-hero--split::after,.wf-navbar+.wf-hero--centered::after,.wf-navbar+.wf-hero--fullbleed::after{content:"\\2193";content:"\\2193" / "";position:absolute;left:0;right:0;bottom:1.5rem;width:fit-content;margin-inline:auto;${LABEL};color:var(--color-muted);pointer-events:none;animation:wf-sy-bob 1.6s ease-in-out 3}
 .wf-navbar+.wf-hero--fullbleed.wf-hero--with-image::after{color:var(--color-on-scrim)}
 .wf-hero--editorial{text-align:left}
 .wf-hero--editorial .wf-hero__masthead{border-top:${LINE};padding-top:2rem}
 .wf-hero--editorial .wf-hero__title{max-width:16ch;font-size:calc(var(--heading-scale) * clamp(2.75rem, .8rem + 7.4vw, 7.5rem));line-height:1.1}
+@media (min-width:900px){
 .wf-hero--editorial .wf-hero__deck>*+*{border-left:${LINE}}
+}
 .wf-hero__caption{color:var(--color-muted)}
 
 /* Section headings: a roman chapter number, then the serif title. */
 ${HEADINGS}{font-size:calc(var(--heading-scale) * clamp(2rem, 1.2rem + 2.8vw, 3.25rem));line-height:1.15}
 ${HEADINGS_BEFORE}{counter-increment:wf-chapter;content:counter(wf-chapter,upper-roman);content:counter(wf-chapter,upper-roman) / "";display:block;margin-bottom:1rem;${LABEL};line-height:1.4;color:var(--color-accent)}
+/* One section of another page is no story, and a label above the heading is enough. */
+${SECTION_HEADINGS.map((h) => `[data-wf-look] ${h}::before`).join(",")},.wf-text-image__eyebrow+.wf-text-image__heading::before{content:none}
 .wf-cards__intro,.wf-gallery__intro,.wf-video__text,.wf-form__intro{color:var(--color-muted)}
 .wf-text__body--editorial{column-rule:${LINE}}
 .wf-text__body--editorial>p:first-child::first-letter{color:var(--color-accent)}

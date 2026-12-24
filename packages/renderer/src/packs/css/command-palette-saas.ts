@@ -214,4 +214,7 @@ main.wf-404 a:hover{background:color-mix(in srgb,var(--color-accent-fill) 86%,va
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
 .wf-navbar{background:color-mix(in srgb,var(--color-bg) 85%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 }
+@media (min-width:768px){
+.wf-hero--split .wf-hero__title{font-size:calc(var(--heading-scale) * clamp(2.375rem, 5.75vw, 4.375rem))}
+}
 `;
