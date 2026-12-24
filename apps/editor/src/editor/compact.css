@@ -1,12 +1,12 @@
 /*
- * The editor below 900 px (useCompact has the same number): the page fills the screen, the panels are
+ * The editor below 900 px, and on a big phone on its side (useCompact has the same query): the page fills the screen, the panels are
  * sheets, and a bar at the thumb opens them. Loaded last, to win over the panels' own files.
  */
 .editor__panel[hidden] {
   display: none;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
   /* ---------- Shell ---------- */
   .editor {
     --bar-pad: var(--space-2);
@@ -327,6 +327,7 @@
   }
 
   .editor[data-slide] .editor__panel {
+    --sheet-from: translateY(100%);
     animation: sheet-in 160ms var(--ease);
   }
 
@@ -586,13 +587,14 @@
   /* ---------- Dialogs ---------- */
   .modal {
     place-items: center;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    grid-template-rows: minmax(0, 1fr); /* the height that is left: 100% of it for the dialog */
+    padding: 12px;
     overflow: hidden;
   }
 
   .modal__dialog,
   .modal__dialog.media-lib {
-    max-height: calc(100dvh - 24px);
+    max-height: 100%;
   }
 
   .modal__dialog.add-section {
@@ -684,7 +686,7 @@
 }
 
 /* A phone on its side: the sheet stands next to the page, and the bars get lower. */
-@media (max-width: 899px) and (max-height: 480px) {
+@media (max-height: 480px) and (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
   .editor {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -710,7 +712,7 @@
   }
 
   .editor[data-slide] .editor__panel {
-    animation-name: sheet-in-side;
+    --sheet-from: translateX(100%); /* no animation of its own: another name would play when the phone is turned */
   }
 
   .sheet-head .sheet-head__tall {
@@ -732,13 +734,7 @@
 
 @keyframes sheet-in {
   from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes sheet-in-side {
-  from {
-    transform: translateX(100%);
+    transform: var(--sheet-from);
   }
 }
 
@@ -748,7 +744,7 @@
   }
 }
 
-@media (max-width: 899px) and (hover: hover) {
+@media (max-width: 899px) and (hover: hover), (max-height: 480px) and (pointer: coarse) and (hover: hover) {
   .ed-back::after {
     display: block;
     font-size: var(--text-xs);

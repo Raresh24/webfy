@@ -16,8 +16,6 @@ body {
   min-height: 100vh;
   /* dvh leaves out a phone's address bar, so a short page does not scroll. */
   min-height: 100dvh;
-  /* The page may use the whole screen (viewport-fit=cover); on its side, a phone's notch is left free. */
-  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   font-family: var(--font-ui);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
@@ -1146,6 +1144,13 @@ a:hover {
   }
 }
 
+/* Half of the narrowest phones: "Messages" and its number need the room of the icon, so none has one. */
+@media (max-width: 359px) {
+  .site__actions .btn svg {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1344,7 +1349,7 @@ a:hover {
 
 /* ---------- Touch sizes ---------- */
 /* Last in the file, to win over the base sizes above. */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
   .btn,
   .btn--sm {
     height: 40px;
@@ -1374,6 +1379,10 @@ a:hover {
     margin-bottom: var(--space-2);
   }
 
+  .kind-picker__option {
+    display: grid; /* both as tall as the one whose words wrap */
+  }
+
   .kind-picker__label {
     display: grid;
     place-content: center;
@@ -1382,6 +1391,19 @@ a:hover {
 
   .upload__spa {
     min-height: 40px;
+  }
+
+  /* Taller to the finger, not to the eye. */
+  .site__url {
+    min-height: 40px;
+    margin: -10px 0;
+  }
+
+  .auth__footer,
+  .auth__lede,
+  .field__hint,
+  .template-card__desc {
+    text-wrap: balance;
   }
 }
 

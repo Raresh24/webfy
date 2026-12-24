@@ -43,6 +43,12 @@ function isTypingTarget(t: EventTarget | null): boolean {
   return editable !== null && editable.getAttribute("contenteditable") !== "false";
 }
 
+/** Whether Escape does something in the field itself: it ends the composing of a letter, or empties a search. */
+function isOfField(e: KeyboardEvent): boolean {
+  if (e.isComposing || e.keyCode === 229) return true; // 229: Safari, whose composing has ended by then
+  return e.target instanceof HTMLInputElement && e.target.type === "search" && e.target.value !== "";
+}
+
 export default function EditorPage() {
   const { id = "" } = useParams();
   const onUnauthorized = useOnUnauthorized();
@@ -118,6 +124,23 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const [slide, setSlide] = useState(false); // a sheet that takes another one's place does not slide in
   const [tab, setTab] = useState<Tab>("selection");
   const barRef = useRef<HTMLElement>(null);
+  // A tablet turned upright while someone types in a side panel: that panel becomes the open sheet, in this
+  // same render. Hidden even for a moment, its field would lose the focus and a text not yet saved.
+  const [wasCompact, setWasCompact] = useState(compact);
+  if (compact !== wasCompact) {
+    setWasCompact(compact);
+    if (compact) {
+      const focused = document.activeElement?.closest("[data-sheet-of]")?.getAttribute("data-sheet-of");
+      setSheet((focused as Sheet | null | undefined) ?? null);
+      setTall(false);
+      setSlide(false);
+    }
+  }
+  // The sheet is lower than the side panel was.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (compact && field?.closest("[data-sheet-of]")) field.scrollIntoView?.({ block: "nearest" });
+  }, [compact]);
   const openSheet = (next: Sheet | null, nextTab?: Tab) => {
     if (next === null) setTall(false);
     setSlide(sheet === null);
@@ -132,11 +155,20 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   }, []);
   useEffect(() => {
     if (!compact || sheet === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) closeSheet();
+    let dragged = false;
+    // Before dnd-kit sees the key: it ends the drag without a sign on the event.
+    const before = () => {
+      dragged = document.querySelector('.editor__panel [aria-roledescription="sortable"][aria-pressed="true"]') !== null;
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !dragged && !isOfField(e)) closeSheet();
+    };
+    window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [compact, sheet, closeSheet]);
   const [addOpen, setAddOpen] = useState(false); // the add-section dialog (panel button or canvas empty state)
   // For a new section after the given one: the picker inserts after the selected section.
@@ -347,7 +379,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
             />
           }
         />
-        <aside className="editor__panel editor__panel--left" aria-label="Pages and sections" hidden={compact && sheet !== "structure"}>
+        <aside className="editor__panel editor__panel--left" aria-label="Pages and sections" data-sheet-of="structure" hidden={compact && sheet !== "structure"}>
           {compact && <SheetHead title="Pages and sections" tall={tall} onTall={setTall} onClose={closeSheet} />}
           <ErrorBoundary resetKey={resetKey}>
             <PagesPanel doc={doc} selection={selection} apply={apply} select={select} />
@@ -372,6 +404,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               pageId={selection.pageId}
               device={device}
               compact={compact}
+              sheet={compact ? sheet : null}
+              docked={dockShown}
               selectedSectionId={selection.sectionId}
               onSelect={onSelectSection}
               selectedElement={selectedElement}
@@ -425,7 +459,7 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
             )}
           </div>
         )}
-        <aside className="editor__panel editor__panel--right" aria-label="Inspector" hidden={compact && sheet !== "settings"}>
+        <aside className="editor__panel editor__panel--right" aria-label="Inspector" data-sheet-of="settings" hidden={compact && sheet !== "settings"}>
           {compact && <SheetHead title={TAB_TITLES[tab]} tall={tall} onTall={setTall} onClose={closeSheet} />}
           <ErrorBoundary resetKey={resetKey}>
             <Inspector

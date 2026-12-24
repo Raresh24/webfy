@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
@@ -73,7 +74,7 @@ import { ApiError, api } from "../src/lib/api";
 import { markDemoSession } from "../src/lib/demo";
 import EditorPage from "../src/editor/EditorPage";
 import { addSection } from "../src/editor/ops";
-import { dragBy, layOut, loadFrame, type Box } from "./canvasHarness";
+import { dragBy, layOut, loadFrame, moveTo, press, type Box } from "./canvasHarness";
 import { stubWidth } from "./screenSize";
 
 const doc = createStarterSite("Corner Cafe");
@@ -357,6 +358,73 @@ describe("EditorPage", () => {
       expect(settings()).not.toHaveAttribute("hidden");
       expect(screen.queryByRole("navigation", { name: "Editor" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    });
+
+    it("turning compact while typing in a side panel opens that panel as the sheet, with the field and its draft", async () => {
+      const size = await open(1200);
+      fireEvent.click(screen.getByRole("button", { name: /^About\b/ }));
+      const address = screen.getByRole("textbox", { name: /address/i });
+      act(() => address.focus());
+      fireEvent.change(address, { target: { value: "Not valid!" } });
+      const left = vi.fn();
+      address.addEventListener("blur", left);
+      const wasHidden: boolean[] = [];
+      const seen = new MutationObserver(() => wasHidden.push(settings().hidden));
+      seen.observe(settings(), { attributes: true });
+      size.resize(820);
+      await act(async () => {});
+      seen.disconnect();
+      expect(settings()).not.toHaveAttribute("hidden");
+      expect(wasHidden).not.toContain(true);
+      expect(structure()).toHaveAttribute("hidden");
+      expect(bar("Edit")).toHaveAttribute("aria-expanded", "true");
+      expect(address).toHaveFocus();
+      expect(address).toHaveValue("Not valid!");
+      expect(left).not.toHaveBeenCalled();
+      expect(document.querySelector(".editor")).not.toHaveAttribute("data-slide");
+    });
+
+    it("turning compact with the focus in the left panel opens that one, and with none in a panel no sheet", async () => {
+      const size = await open(1200);
+      fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+      const title = screen.getByRole("textbox", { name: "Page title" });
+      act(() => title.focus());
+      size.resize(820);
+      expect(structure()).not.toHaveAttribute("hidden");
+      expect(title).toHaveFocus();
+      size.resize(1200);
+      act(() => title.blur());
+      size.resize(820);
+      expectClosed();
+    });
+
+    it("Escape that belongs to a text being composed, a search or a dragged row does not close the sheet", async () => {
+      await open(375);
+      fireEvent.click(bar("Theme"));
+      const search = within(settings()).getByRole("searchbox");
+      fireEvent.keyDown(search, { key: "Escape", isComposing: true });
+      expect(settings()).not.toHaveAttribute("hidden");
+      fireEvent.change(search, { target: { value: "dark" } });
+      fireEvent.keyDown(search, { key: "Escape" });
+      expect(settings()).not.toHaveAttribute("hidden");
+      fireEvent.change(search, { target: { value: "" } });
+      fireEvent.keyDown(search, { key: "Escape" });
+      expectClosed();
+
+      fireEvent.click(bar("Sections"));
+      const handle = screen.getByRole("button", { name: "Reorder Hero" });
+      press(handle, 10, 10);
+      moveTo(handle, 10, 40);
+      await act(async () => {});
+      expect(handle.closest(".srow")).toHaveAttribute("data-dragging");
+      // Not in act: like in a browser, React is done with the end of the drag before the window hears of the key.
+      document.addEventListener("keydown", () => flushSync(() => {}), { once: true });
+      fireEvent.keyDown(handle, { key: "Escape", code: "Escape" });
+      await act(async () => {});
+      expect(handle.closest(".srow")).not.toHaveAttribute("data-dragging");
+      expect(structure()).not.toHaveAttribute("hidden");
+      fireEvent.keyDown(handle, { key: "Escape", code: "Escape" });
+      expectClosed();
     });
 
     it("on a wide window: no bottom bar, nothing hidden, the Desktop preview", async () => {

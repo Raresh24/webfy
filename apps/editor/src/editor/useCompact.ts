@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-/** The same number as in compact.css. */
-const QUERY = "(max-width: 899px)";
+/** The same as in compact.css. The second part: a big phone on its side is wide, but too low for the desktop layout. */
+const QUERY = "(max-width: 899px), (max-height: 480px) and (pointer: coarse)";
 
 const query = () => (typeof window.matchMedia === "function" ? window.matchMedia(QUERY) : null);
 

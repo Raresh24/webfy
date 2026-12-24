@@ -950,6 +950,72 @@ describe("PreviewFrame", () => {
       expect(calls.onAddSection).toHaveBeenCalledWith(heroId);
     });
 
+    describe("compact: when the page gets less room", () => {
+      let resize: (width: number, height: number) => void;
+      beforeEach(() => {
+        class RO {
+          constructor(cb: (e: { contentRect: { width: number; height: number } }[]) => void) {
+            resize = (width, height) => act(() => cb([{ contentRect: { width, height } }]));
+          }
+          observe() {}
+          disconnect() {}
+        }
+        vi.stubGlobal("ResizeObserver", RO);
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      function open() {
+        const m = mount({ compact: true, device: "phone", selectedSectionId: heroId, selectedElement: "title", sheet: null, docked: true });
+        resize(375, 560);
+        const win = m.d.defaultView as unknown as Window & { Element: typeof Element };
+        const into = vi.fn();
+        const by = vi.fn();
+        win.Element.prototype.scrollIntoView = into;
+        win.scrollBy = by as typeof win.scrollBy;
+        layOut(m.d, { '[data-wf-field="title"]': [0, 540, 100, 20] }); // at the very end of what shows
+        return { ...m, into, by };
+      }
+
+      it("a sheet that opens and a turned phone bring the selection back in sight", () => {
+        const { rerender, into } = open();
+        rerender({ sheet: "settings", docked: false });
+        resize(375, 300);
+        expect(into).toHaveBeenCalledTimes(1);
+        resize(667, 200);
+        expect(into).toHaveBeenCalledTimes(2);
+      });
+
+      it("a line for a save problem does not move the page, also with a sheet open", () => {
+        const { rerender, into, by } = open();
+        resize(375, 516);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled();
+        rerender({ sheet: "settings", docked: false });
+        resize(375, 300);
+        into.mockClear();
+        resize(375, 256);
+        rerender({ sheet: "structure" }); // another sheet in its place
+        resize(375, 250);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled();
+      });
+
+      it("the dock keeps what was just tapped above it", () => {
+        const { rerender, into, by } = open();
+        rerender({ docked: false });
+        resize(375, 609);
+        rerender({ docked: true });
+        resize(375, 560);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled(); // it ends right above the dock
+        rerender({ docked: false });
+        resize(375, 589);
+        rerender({ docked: true });
+        resize(375, 540);
+        expect(by).toHaveBeenCalledWith(0, 20);
+      });
+    });
+
     it("done ends the writing and keeps the text", () => {
       const canvas: { current: CanvasApi | null } = { current: null };
       const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title", canvas });

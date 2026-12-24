@@ -81,6 +81,9 @@ type Props = {
   canvas?: { current: CanvasApi | null };
   /** Small screens: the page gets all the room, without the address bar above it and controls over it. */
   compact?: boolean;
+  /** The sheet that is open, if any, and whether the dock shows: both take room from the page. */
+  sheet?: string | null;
+  docked?: boolean;
   /** Px at the bottom of the window that an on-screen keyboard, and what stands on it, cover. */
   covered?: number;
   /** Shown next to the selected element (see SelectionOverlay). */
@@ -89,9 +92,6 @@ type Props = {
 
 /** Height of the address bar above the page, in px. */
 const FRAME_BAR = 34;
-
-/** A change of the frame's height up to this, in px, is a bar that came or went, not a sheet. */
-const BAR_CHANGE = 100;
 
 /** How often in a row a lost preview document is written again before giving up. */
 const MAX_REPAIRS = 3;
@@ -664,18 +664,24 @@ export default function PreviewFrame(props: Props) {
 
   const frameHeight = box.height > 0 ? Math.max(0, box.height - (compact ? 0 : FRAME_BAR)) : 600;
 
-  // A sheet or the dock takes the lower part of the frame away: keep what is selected in sight.
-  const lastHeight = useRef(frameHeight);
+  // A sheet, the dock or a turned phone takes room from the frame: keep what is selected in sight. Anything else
+  // that does, such as the line of a save problem, leaves the page where the person scrolled it.
+  const lastRoom = useRef({ width: box.width, height: frameHeight, sheet: false, docked: false });
   useEffect(() => {
-    const lost = lastHeight.current - frameHeight;
-    lastHeight.current = frameHeight;
+    const { sheet, docked = false } = latest.current;
+    const last = lastRoom.current;
+    const now = { width: box.width, height: frameHeight, sheet: sheet != null, docked };
+    lastRoom.current = now;
+    const lost = last.height - frameHeight;
     if (!compact || lost <= 0 || isWriting() || drag.dragging()) return;
+    const reveal = now.sheet !== last.sheet ? now.sheet : now.width !== last.width;
+    if (!reveal && !(docked && !last.docked)) return;
     const d = frameDoc();
     const { selectedSectionId: id, selectedElement: path } = latest.current;
     const section = d && findSection(d, id);
     if (!section) return;
     const target = (path !== null && findElement(section, path)) || section;
-    if (lost > BAR_CHANGE) {
+    if (reveal) {
       target.scrollIntoView({ block: "nearest" });
     } else {
       // It was just tapped, so it was in sight: as much of it as before, and no jump.
@@ -684,7 +690,7 @@ export default function PreviewFrame(props: Props) {
       if (by > 0) d.defaultView?.scrollBy(0, by);
     }
     redrawRef.current();
-  }, [compact, drag, frameHeight, frameDoc, isWriting]);
+  }, [box.width, compact, drag, frameHeight, frameDoc, isWriting]);
 
   // The browser moves the caret clear of the keyboard, but knows nothing of the dock on top of it.
   useEffect(() => {
