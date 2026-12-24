@@ -727,9 +727,19 @@ export default function PreviewFrame(props: Props) {
     const over = iframe.getBoundingClientRect().top + bottom * scaleRef.current + 8 - (document.documentElement.clientHeight - covered);
     // Never past its own start: a whole text may be higher than what is left of the page.
     const by = Math.min(over / scaleRef.current, Math.max(0, top));
-    if (by > 0) el.ownerDocument.defaultView?.scrollBy(0, by);
+    // At once: a page that scrolls smoothly would stay behind the letters.
+    if (by > 0) el.ownerDocument.defaultView?.scrollBy({ top: by, behavior: "instant" });
   };
-  useEffect(() => caretClearRef.current(), [covered]);
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    const root = iframe?.contentDocument?.documentElement;
+    if (!iframe || !root) return;
+    // The frame goes on under the keyboard: without room after its last section, that could not be scrolled above it.
+    const hidden = covered === 0 ? 0 : iframe.getBoundingClientRect().bottom - (document.documentElement.clientHeight - covered);
+    if (hidden > 0) root.style.setProperty("padding-bottom", `${Math.ceil(hidden / scaleRef.current)}px`);
+    else root.style.removeProperty("padding-bottom");
+    caretClearRef.current();
+  }, [covered]);
 
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;

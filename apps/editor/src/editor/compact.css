@@ -637,7 +637,7 @@
   .media-tile__delete::before {
     content: "";
     position: absolute;
-    inset: -6px;
+    inset: -7px; /* from inside the 1 px border */
   }
 }
 

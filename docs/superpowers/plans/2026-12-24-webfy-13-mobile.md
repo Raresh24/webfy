@@ -1,6 +1,6 @@
 # Webfy on Phones Implementation Plan (Plan 13)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Every screen of the app works on a phone, the visual editor included: nothing cut off, nothing overlapping, and everything the mouse does there has a touch equivalent.
 
@@ -43,15 +43,15 @@
 
 **Files:** `apps/editor/src/styles/app.css`, `pages/upload.css`, `pages/UploadPage.tsx`, `editor/panels/RowMenu.tsx`, `editor/SaveStatus.tsx`, `editor/PublishButton.tsx`, `editor/editor.css` (only the `.ed-back::after` rules); tests next to the existing ones.
 
-- [ ] Site row: below 560 px the actions sit under the text in the one column, as a 2-column grid of equal buttons with Edit (or Upload new version) last; a lone last button spans the row. Name, badge, address and "Published ..." are fully visible.
-- [ ] `@media (max-width: 899px)`: `.btn` 40 px high, `.btn--sm` 36, `.btn--block` 44, `.icon-btn` 40 x 40, `.input`/`.select` 44; `.versions summary`, `.back-link` and the kind picker's options at least 40 px high.
-- [ ] `@media (max-width: 899px), (pointer: coarse)`: `font-size: 16px` for `input, select, textarea`, with enough specificity to beat `.input.insp-input`, `.insp-affix__input`, `.add-page__input` and the rest.
-- [ ] `@media (hover: none)`: no `[data-tooltip]::after` at all (`display: none`). Remove the now conflicting `.ed-back::after { display: block }` for such screens.
-- [ ] `100vh` page heights (`body`, `.app`, `.auth`) get a `100dvh` line after them, so that a phone's address bar causes no scroll on the login page.
-- [ ] `.auth__top` and `.auth__main` use smaller padding below 560 px; the messages head wraps when the site name is long.
-- [ ] Upload page: with `(pointer: coarse)` the drop zone does not speak of dropping. Render both titles, "Drop a .zip here" and "Choose a .zip", and let CSS show one (`display: none` on the other).
-- [ ] The three popups that close on an outside `mousedown` listen to `pointerdown` instead: iOS sends no mouse events for a tap on plain ground. Failing tests first (a `pointerdown` on `document.body` closes each).
-- [ ] `pnpm --filter editor test`, `pnpm --filter editor typecheck`; screenshots of login, register, try, dashboard (settings open, versions open), messages, upload at 320, 375 and 844 x 390. Commit.
+- [x] Site row: below 560 px the actions sit under the text in the one column, as a 2-column grid of equal buttons with Edit (or Upload new version) last; a lone last button spans the row. Name, badge, address and "Published ..." are fully visible.
+- [x] `@media (max-width: 899px)`: `.btn` 40 px high, `.btn--sm` 36, `.btn--block` 44, `.icon-btn` 40 x 40, `.input`/`.select` 44; `.versions summary`, `.back-link` and the kind picker's options at least 40 px high.
+- [x] `@media (max-width: 899px), (pointer: coarse)`: `font-size: 16px` for `input, select, textarea`, with enough specificity to beat `.input.insp-input`, `.insp-affix__input`, `.add-page__input` and the rest.
+- [x] `@media (hover: none)`: no `[data-tooltip]::after` at all (`display: none`). Remove the now conflicting `.ed-back::after { display: block }` for such screens.
+- [x] `100vh` page heights (`body`, `.app`, `.auth`) get a `100dvh` line after them, so that a phone's address bar causes no scroll on the login page.
+- [x] `.auth__top` and `.auth__main` use smaller padding below 560 px; the messages head wraps when the site name is long.
+- [x] Upload page: with `(pointer: coarse)` the drop zone does not speak of dropping. Render both titles, "Drop a .zip here" and "Choose a .zip", and let CSS show one (`display: none` on the other).
+- [x] The three popups that close on an outside `mousedown` listen to `pointerdown` instead: iOS sends no mouse events for a tap on plain ground. Failing tests first (a `pointerdown` on `document.body` closes each).
+- [x] `pnpm --filter editor test`, `pnpm --filter editor typecheck`; screenshots of login, register, try, dashboard (settings open, versions open), messages, upload at 320, 375 and 844 x 390. Commit.
 
 ### Task 2: Compact editor layout
 
@@ -67,13 +67,13 @@
 
 Layout, top to bottom, as a grid of `100dvh`: top bar, canvas (`minmax(0, 1fr)`), dock slot (Task 3), sheet (55% of the height, `tall`: 100% minus top bar and bottom bar; canvas shrinks and stays visible above the 55% sheet), bottom bar. On its side (`max-height: 480px`) the open sheet sits to the right of the canvas instead, 50% wide, and the "taller" button is hidden.
 
-- [ ] Failing tests (matchMedia stubbed to compact): both panels have `hidden` at first; Sections, Edit and Theme open the right panel and tab; the same button, Close and Escape close it and the focus goes back to the bar button; the preview starts on Phone when `innerWidth < 600`, on Tablet otherwise; `openAddSection` from the canvas shows the dialog with every sheet closed; going from compact to wide un-hides both panels; not compact: no bottom bar, no `hidden`, Desktop preview.
-- [ ] Top bar, compact: Back (icon, name "All sites"), site name over the save status, Undo, Redo, Publish. No mark, no device toggle. `.save--error` states leave the small slot and show as a full-width strip under the bar, with their button; the popovers are fixed, 8 px from both sides, under the bar.
-- [ ] Remove "The editor works best on a larger screen." and the old 899 px rules in `editor.css` and `inspector.css`.
-- [ ] Panels in a sheet: rows 44 px, reorder handle 40 px wide, row menu trigger and items 40 px, "Add" buttons 44; inspector: fields, affixes, item bars, segmented buttons, steppers and switches at least 40 px, colour dots 36. The add-section list has one column below 600 px, dialogs use the whole width with 12 px margins and at most `100dvh - 24px`; the media library too.
-- [ ] Sheets use `overscroll-behavior: contain`; a sheet that opens slides up 160 ms unless motion is reduced (no `transform` left on it afterwards).
-- [ ] Selecting a section with a sheet open scrolls it into the smaller canvas.
-- [ ] Tests, typecheck, screenshots at 320, 375, 768 and 844 x 390 of: closed, each sheet, tall, add section, media library, published popover. Commit.
+- [x] Failing tests (matchMedia stubbed to compact): both panels have `hidden` at first; Sections, Edit and Theme open the right panel and tab; the same button, Close and Escape close it and the focus goes back to the bar button; the preview starts on Phone when `innerWidth < 600`, on Tablet otherwise; `openAddSection` from the canvas shows the dialog with every sheet closed; going from compact to wide un-hides both panels; not compact: no bottom bar, no `hidden`, Desktop preview.
+- [x] Top bar, compact: Back (icon, name "All sites"), site name over the save status, Undo, Redo, Publish. No mark, no device toggle. `.save--error` states leave the small slot and show as a full-width strip under the bar, with their button; the popovers are fixed, 8 px from both sides, under the bar.
+- [x] Remove "The editor works best on a larger screen." and the old 899 px rules in `editor.css` and `inspector.css`.
+- [x] Panels in a sheet: rows 44 px, reorder handle 40 px wide, row menu trigger and items 40 px, "Add" buttons 44; inspector: fields, affixes, item bars, segmented buttons, steppers and switches at least 40 px, colour dots 36. The add-section list has one column below 600 px, dialogs use the whole width with 12 px margins and at most `100dvh - 24px`; the media library too.
+- [x] Sheets use `overscroll-behavior: contain`; a sheet that opens slides up 160 ms unless motion is reduced (no `transform` left on it afterwards).
+- [x] Selecting a section with a sheet open scrolls it into the smaller canvas.
+- [x] Tests, typecheck, screenshots at 320, 375, 768 and 844 x 390 of: closed, each sheet, tall, add section, media library, published popover. Commit.
 
 ### Task 3: Touch in the canvas
 
@@ -97,13 +97,13 @@ Layout, top to bottom, as a grid of `100dvh`: top bar, canvas (`minmax(0, 1fr)`)
 - Font size steps: in the phone and tablet preview the size is not known; there the two buttons, in the dock, say "Switch to Desktop to change the size" (`onNotice`) instead of being dead.
 - `CanvasHint`: for `(pointer: coarse)`: "Tap to select.", "Tap again to write.", "Hold a card to move it."
 
-- [ ] Failing tests: tap, tap again writes; tap on another element selects only; hold 400 ms then move swaps two cards; move at once does nothing and a following `doc` change is patched in; `pointercancel` mid-drag restores; the mouse tests stay as they are and pass. Dock: contents for section, text, image and item; Edit settings opens the sheet; Text colour opens the sheet; Done ends writing. `useKeyboardInset` with a fake `visualViewport`.
-- [ ] Implement. Tests, typecheck, `pnpm --filter @webfy/renderer test`. Commit.
+- [x] Failing tests: tap, tap again writes; tap on another element selects only; hold 400 ms then move swaps two cards; move at once does nothing and a following `doc` change is patched in; `pointercancel` mid-drag restores; the mouse tests stay as they are and pass. Dock: contents for section, text, image and item; Edit settings opens the sheet; Text colour opens the sheet; Done ends writing. `useKeyboardInset` with a fake `visualViewport`.
+- [x] Implement. Tests, typecheck, `pnpm --filter @webfy/renderer test`. Commit.
 
 ### Task 4: Browser test on a phone, docs
 
 **Files:** create `apps/editor/e2e/mobile_smoke.py`; modify `apps/editor/package.json` (`e2e:mobile`), `apps/editor/e2e/README.md`, `README.md`, `docs/superpowers/notes/carryover.md`.
 
-- [ ] Chromium with `is_mobile`, `has_touch`, 375 x 667 (real touches through CDP `Input.dispatchTouchEvent` for hold and scroll), and a layout pass at 320, 768 and 844 x 390. Checks: no horizontal scroll on any route; no overlap in the site row; every visible button in the compact editor is at least 40 px (dots and palettes 32); tap to select; tap again and type, autosaved; hold and drag swaps two cards; a swipe scrolls and changes nothing; reorder in the Sections sheet by touch; add a section; change the palette; publish and see the address; undo; no console errors.
-- [ ] README: the phone layout in the feature list, one phone screenshot (`docs/images/editor-phone.png`, written by the test) and test counts. Carryover: "Done in Plan 13", "From Plan 13 (open)" (real iPhone not tested, and what else is left), and close the touch items of Plans 3 and 10.
-- [ ] Run `pnpm test`, `pnpm typecheck`, `e2e`, `e2e:webkit`, `e2e:mobile` once each. Commit.
+- [x] Chromium with `is_mobile`, `has_touch`, 375 x 667 (real touches through CDP `Input.dispatchTouchEvent` for hold and scroll), and a layout pass at 320, 768 and 844 x 390. Checks: no horizontal scroll on any route; no overlap in the site row; every visible button in the compact editor is at least 40 px (dots and palettes 32); tap to select; tap again and type, autosaved; hold and drag swaps two cards; a swipe scrolls and changes nothing; reorder in the Sections sheet by touch; add a section; change the palette; publish and see the address; undo; no console errors.
+- [x] README: the phone layout in the feature list, one phone screenshot (`docs/images/editor-phone.png`, written by the test) and test counts. Carryover: "Done in Plan 13", "From Plan 13 (open)" (real iPhone not tested, and what else is left), and close the touch items of Plans 3 and 10.
+- [x] Run `pnpm test`, `pnpm typecheck`, `e2e`, `e2e:webkit`, `e2e:mobile` once each. Commit.

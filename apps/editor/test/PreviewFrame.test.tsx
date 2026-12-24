@@ -1116,14 +1116,28 @@ describe("PreviewFrame", () => {
       expect(by).not.toHaveBeenCalled();
       bottom = 330;
       type();
-      expect(by.mock.calls).toEqual([[0, 20]]); // 330 + 8 - (667 - 349)
+      expect(by.mock.calls).toEqual([[{ top: 20, behavior: "instant" }]]); // 330 + 8 - (667 - 349)
       bottom = 320;
       fireEvent(d, new Event("selectionchange"));
-      expect(by).toHaveBeenLastCalledWith(0, 10);
+      expect(by).toHaveBeenLastCalledWith({ top: 10, behavior: "instant" });
       canvas.current!.done();
       by.mockClear();
       fireEvent(d, new Event("selectionchange"));
       expect(by).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it("the end of the page can be scrolled above the keyboard, as long as it is open", () => {
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(667);
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const { d, rerender } = mount({ compact: true, selectedSectionId: heroId, selectedElement: "title", canvas });
+      screen.getByTitle("Site preview").getBoundingClientRect = () => new DOMRect(0, 50, 375, 560);
+      d.defaultView!.scrollBy = () => {}; // "not implemented" in jsdom
+      canvas.current!.write();
+      rerender({ covered: 349 });
+      expect(d.documentElement.style.paddingBottom).toBe("292px"); // the frame ends at 610, what is seen of it at 318
+      rerender({ covered: 0 });
+      expect(d.documentElement.style.paddingBottom).toBe("");
       vi.restoreAllMocks();
     });
 

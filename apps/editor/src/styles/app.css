@@ -1399,6 +1399,11 @@ a:hover {
     margin: -10px 0;
   }
 
+  .wordmark {
+    min-height: 40px;
+    margin: -8px 0;
+  }
+
   .auth__footer,
   .auth__lede,
   .field__hint,

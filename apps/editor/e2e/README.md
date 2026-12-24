@@ -1,9 +1,10 @@
 # Editor smoke tests
 
-Two browser tests drive the real, built editor. They are not part of `pnpm test` because they need a browser.
+Three browser tests drive the real, built editor. They are not part of `pnpm test` because they need a browser.
 
 - `pnpm --filter editor e2e`: the whole authoring flow in headless Chromium (Playwright).
 - `pnpm --filter editor e2e:webkit`: the canvas in WebKitGTK, which has Safari's engine (Selenium, Linux only). See "Safari's engine" below.
+- `pnpm --filter editor e2e:mobile`: every screen and the editor on a phone, by touch, in headless Chromium (Playwright). See "On a phone" below.
 
 ## Run it
 
@@ -64,6 +65,22 @@ pnpm --filter editor e2e:webkit
 
 Without Selenium, the driver or a display (`xvfb-run` provides one) it prints `SKIPPED: ...` with the reason and exits with 0. Selenium cannot answer requests inside the browser, so `mock_server.py` serves the built editor and the mock API from one free local port, with `X-Frame-Options: DENY` like production. When run as root, as in most containers, the script turns WebKit's process sandbox off, because it cannot start there; only the local page is opened.
 
+## On a phone
+
+`mobile_smoke.py` needs the same setup as `e2e` and uses its mock API and sample site. Chromium runs as a phone (375 x 667), and touches are sent as the browser gets them from a screen, so scrolling, holding and tapping are its own work.
+
+1. Every page, and the editor with each sheet, dialog and dock, at 320 x 568, 375 x 667, 768 x 1024, 844 x 390 and 932 x 430: nothing scrolls sideways or is off the screen, buttons are at least 40 px (colour dots and palettes 32; what counts is the area that reacts, and links in running text are left out), and letters in fields are at least 16 px. A large phone on its side gets the compact editor, a tablet of 1180 x 820 the desktop one.
+2. The hint of the first visit speaks of tapping.
+3. Tap the title to select it, tap again and write; then write in a paragraph over a keyboard (reported, not shown): the dock stands on it and the caret stays above the dock.
+4. A swipe that starts on a card only scrolls.
+5. Hold a card and swap it with the next; a second finger puts it back.
+6. Reorder in the Sections sheet by touch, and add a section.
+7. Change the palette.
+8. Publish and see the address.
+9. Undo everything back to the start.
+
+A passing run rewrites `docs/images/editor-phone.png`.
+
 ## Not covered
 
-Safari on macOS, Firefox, touch and typing with an input method (IME); see `docs/superpowers/notes/carryover.md`.
+Safari on macOS, real phones and tablets, Firefox and typing with an input method (IME); see `docs/superpowers/notes/carryover.md`.
