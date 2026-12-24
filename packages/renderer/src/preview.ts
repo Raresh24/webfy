@@ -13,11 +13,18 @@ import { RenderError, makeRenderContext, type RenderContext } from "./types";
 export const PREVIEW_CSS = `[data-wf-section]{cursor:default}
 [data-wf-section]:hover{outline:calc(2px / var(--wf-ed-scale, 1)) solid rgba(79,107,255,.7);outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
 [data-wf-selected]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
-[data-wf-field]{cursor:text}
+[data-wf-item],[data-wf-item] *{cursor:grab}
+@media (min-width:900px){[data-wf-field],[data-wf-field] *,[data-wf-box]{cursor:grab}.wf-navbar__panel [data-wf-field]{cursor:default}}
 [data-wf-field]:empty{min-height:1lh;min-width:2ch}
 a[data-wf-field]:empty,span[data-wf-field]:empty{display:inline-block}
-[data-wf-field]:hover{outline:1px dashed rgba(79,107,255,.6);outline-offset:2px}
-[contenteditable]:focus{outline:2px solid #4F6BFF;outline-offset:2px}
+[contenteditable],[contenteditable] *{cursor:text}
+[contenteditable]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(3px / var(--wf-ed-scale, 1))}
+[data-wf-busy],[data-wf-busy] *{cursor:grabbing!important}
+[data-wf-busy] [data-wf-section]:not([data-wf-selected]):hover{outline:none}
+[data-wf-drag]{transition:none!important}
+[data-wf-drag="move"],[data-wf-drag="item"]{position:relative;z-index:20}
+[data-wf-drag="item"]{opacity:.9;box-shadow:0 1rem 2.5rem rgba(20,23,28,.3)}
+[data-wf-drag="section"]{opacity:.45}
 .wf-invalid{padding:2.5rem 1.5rem;text-align:center;color:#5b6070;font:500 14px/1.5 system-ui,sans-serif;background:repeating-linear-gradient(135deg,#f3f4f8,#f3f4f8 12px,#e9ebf2 12px,#e9ebf2 24px)}
 .wf-invalid p{margin:0}
 html{scroll-behavior:auto}

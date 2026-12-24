@@ -1,18 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Plus } from "lucide-react";
-import {
-  SECTION_TYPES,
-  fieldAt,
-  isSectionType,
-  renderPreviewHtml,
-  renderPreviewParts,
-  type FieldDef,
-  type PreviewOptions,
-  type PreviewParts,
-} from "@webfy/renderer";
+import { elementStyleAt, renderPreviewHtml, renderPreviewParts, type PreviewOptions, type PreviewParts } from "@webfy/renderer";
 import type { SiteDocument } from "@webfy/schema";
 import { mediaBase } from "../../lib/api";
 import { previewFontUrl } from "../../lib/fonts";
+import { clampDelta, toDesignPx } from "./geometry";
+import {
+  asElement,
+  elementAt,
+  elementPath,
+  fieldValue,
+  findElement,
+  findSection,
+  hasRect,
+  isEditableTarget,
+  restingRect,
+  sectionOf,
+} from "./frameDom";
+import SelectionOverlay from "./SelectionOverlay";
+import { useCanvasDrag, type DragMarks } from "./useCanvasDrag";
+import { createWriter } from "./writer";
 
 export type Device = "desktop" | "tablet" | "phone";
 
@@ -25,116 +33,62 @@ type Props = {
   pageId: string;
   device: Device;
   selectedSectionId: string | null;
+  /** Path of the selected element in the selected section (`title`, `primary.label`, `items.2`), or null. */
+  selectedElement: string | null;
   onSelect: (sectionId: string | null) => void;
+  onSelectElement: (path: string | null) => void;
   onInlineEdit: (sectionId: string, path: string, value: string) => void;
-  onAddSection?: () => void;
+  /** `x` and `y`: the offset from the element's own place, in px at 1280 wide. Moves sharing `key` are one undo step. */
+  onMoveElement: (sectionId: string, path: string, x: number, y: number, key?: string) => void;
+  onMoveItem: (sectionId: string, listKey: string, from: number, to: number) => void;
+  onMoveSection: (from: number, to: number) => void;
+  onDuplicateSection?: (sectionId: string) => void;
+  onDeleteSection?: (sectionId: string) => void;
+  onNotice: (message: string) => void;
+  /** Open the section picker: for an empty page, or for a new section after the given one. */
+  onAddSection?: (afterSectionId?: string) => void;
+  /** Computed font size of the selected text in the preview; null when no text is selected. */
+  onMeasure?: (sizePx: number | null) => void;
+  /** Shown in a box that covers the selected element (see SelectionOverlay). */
+  elementControls?: ReactNode;
 };
-
-type Editing = { el: HTMLElement; sectionId: string; path: string; multiline: boolean; original: string; changed: boolean };
-
-/** The field a `data-wf-field` path (e.g. `subtitle`, `primary.label`, `items.1.text`) points at. */
-function fieldOf(doc: SiteDocument, pageId: string, sectionId: string, path: string): FieldDef | null {
-  const section = doc.pages.find((p) => p.id === pageId)?.sections.find((s) => s.id === sectionId);
-  if (!section || !isSectionType(section.type)) return null;
-  return fieldAt(SECTION_TYPES[section.type].fields, path);
-}
-
-/**
- * Whether the element at `path` holds plain text that can be edited in place. `fieldAt` resolves a
- * sub-path of a non-list field (`links.0.label`, `images.2.caption`) to the top-level field, so the
- * sub-key decides: a whole image or collection, and richtext (markup), are edited in the inspector.
- */
-function isInlineText(el: Element, field: FieldDef | null, path: string): boolean {
-  if (!field || el.tagName === "IMG") return false;
-  switch (field.kind) {
-    case "text":
-    case "textarea":
-    case "link":
-      return true;
-    case "links":
-    case "navLinks":
-    case "images":
-      return path.split(".").length > 2; // `links.0.label`, `images.0.caption`; not the collection itself
-    default:
-      return false; // image, richtext, list
-  }
-}
 
 /** How often in a row a lost preview document is written again before giving up. */
 const MAX_REPAIRS = 3;
 
+/** How long a section stays hovered after the pointer left the frame: time to reach its "+". */
+const HOVER_GRACE_MS = 250;
+/** The "+" sits half over the next section; WebKit reports that section before the button is entered. */
+const HOVER_DELAY_MS = 60;
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
 const previewOptions = (siteId: string): PreviewOptions => ({ mediaBase: mediaBase(siteId), fontUrl: previewFontUrl });
 
-/** The stored string at a dot path in a section's props (e.g. `primary.label`), or null. */
-function fieldValue(doc: SiteDocument, pageId: string, sectionId: string, path: string): string | null {
-  const section = doc.pages.find((p) => p.id === pageId)?.sections.find((s) => s.id === sectionId);
-  let v: unknown = section?.props;
-  for (const key of path.split(".")) {
-    if (v === null || typeof v !== "object") return null;
-    v = (v as Record<string, unknown>)[key];
-  }
-  return typeof v === "string" ? v : null;
-}
-
-/** Plain text of an edited element; `<br>` (inserted by some browsers for Enter) counts as a newline. */
-function readText(node: Node): string {
-  let out = "";
-  node.childNodes.forEach((child) => {
-    if (child.nodeType === 3) out += (child as Text).data;
-    else if (child.nodeName === "BR") out += "\n";
-    else out += readText(child);
+/** Put pictures that are already loaded into a section's new markup, so they do not blink. */
+function keepPictures(old: Element, fresh: Element) {
+  const loaded = Array.from(old.querySelectorAll("img"));
+  fresh.querySelectorAll("img").forEach((img) => {
+    const i = loaded.findIndex((o) => o.getAttribute("src") === img.getAttribute("src") && o.getAttribute("srcset") === img.getAttribute("srcset"));
+    const kept = loaded.splice(i, i < 0 ? 0 : 1)[0];
+    if (!kept) return;
+    for (const { name } of Array.from(kept.attributes)) if (!img.hasAttribute(name)) kept.removeAttribute(name);
+    for (const { name, value } of Array.from(img.attributes)) if (kept.getAttribute(name) !== value) kept.setAttribute(name, value);
+    img.replaceWith(kept);
   });
-  return out;
 }
 
-function placeCaret(doc: Document, el: HTMLElement, x: number, y: number) {
-  const sel = doc.getSelection();
-  if (!sel) return;
-  let range: Range | null = null;
-  const d = doc as Document & {
-    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-    caretRangeFromPoint?: (x: number, y: number) => Range | null;
-  };
-  if (d.caretPositionFromPoint) {
-    const pos = d.caretPositionFromPoint(x, y);
-    if (pos && el.contains(pos.offsetNode)) {
-      range = doc.createRange();
-      range.setStart(pos.offsetNode, pos.offset);
-    }
-  } else if (d.caretRangeFromPoint) {
-    const r = d.caretRangeFromPoint(x, y);
-    if (r && el.contains(r.startContainer)) range = r;
-  }
-  if (!range) {
-    range = doc.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-  }
-  range.collapse(true);
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-/** The element an event targets. Iframe nodes belong to another realm, so `instanceof Element` is always false. */
-function asElement(t: EventTarget | null): Element | null {
-  const n = t as Node | null;
-  if (!n || typeof n.nodeType !== "number") return null;
-  if (n.nodeType === 1) return n as Element;
-  return n.parentElement;
-}
-
-function isEditableTarget(t: EventTarget | null): boolean {
-  return asElement(t)?.closest("[contenteditable]") != null;
-}
-
-export default function PreviewFrame({ siteId, doc, pageId, device, selectedSectionId, onSelect, onInlineEdit, onAddSection }: Props) {
+export default function PreviewFrame(props: Props) {
+  const { siteId, doc, pageId, device, selectedSectionId, selectedElement, onAddSection } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const [lost, setLost] = useState(false); // the frame could not be repaired
+  const [hovered, setHovered] = useState<string | null>(null); // section under the pointer
 
   // Latest props for the iframe's event listeners, which live as long as the iframe document.
-  const latest = useRef({ siteId, doc, pageId, selectedSectionId, onSelect, onInlineEdit });
-  latest.current = { siteId, doc, pageId, selectedSectionId, onSelect, onInlineEdit };
+  const latest = useRef(props);
+  latest.current = props;
 
   const deviceWidth = DEVICE_WIDTHS[device];
   const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
@@ -144,13 +98,60 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
   const loadedRef = useRef(false); // the iframe document for the current srcdoc is ready
   const renderedRef = useRef<{ css: string; html: Map<string, string> }>({ css: "", html: new Map() });
   const pendingRef = useRef<PreviewParts | null>(null); // the parts written into srcdoc, awaiting load
-  const editingRef = useRef<Editing | null>(null);
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
-  const pointerDownRef = useRef(false); // a mouse button is down inside the frame
-  const catchUpRef = useRef(false); // a catch-up patch is deferred until the click is handled
+  const catchUpRef = useRef(false); // a patch waits until the click or drag is over
+  const revealRef = useRef(false); // scroll to the selected section after the next patch
+  const writtenRef = useRef<{ sectionId: string; path: string; original: string } | null>(null); // to check after the next patch
   const repairsRef = useRef(0); // documents written again since the last good load
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hoveredElement = useRef<HTMLElement | null>(null);
+  const redrawRef = useRef<() => void>(() => {});
+  const marks = useRef<DragMarks>({ dragging: null, guides: null, line: null }).current;
 
-  const frameDoc = () => (loadedRef.current ? (iframeRef.current?.contentDocument ?? null) : null);
+  const frameDoc = useCallback(() => (loadedRef.current ? (iframeRef.current?.contentDocument ?? null) : null), []);
+  const getScale = useCallback(() => scaleRef.current, []);
+
+  const [writer] = useState(() =>
+    createWriter({
+      section: (id) => sectionOf(latest.current.doc, latest.current.pageId, id),
+      onInlineEdit: (...args) => latest.current.onInlineEdit(...args),
+      onNotice: (message) => latest.current.onNotice(message),
+    }),
+  );
+  const isWriting = useCallback(() => writer.current() !== null, [writer]);
+
+  /** Select from the canvas: nothing scrolls. */
+  const selectHere = useCallback((sectionId: string | null, path: string | null) => {
+    const { selectedSectionId: current, selectedElement: element, onSelect, onSelectElement } = latest.current;
+    if (sectionId !== current) {
+      fromCanvasRef.current = sectionId !== null;
+      onSelect(sectionId);
+    }
+    if (path !== element || sectionId !== current) onSelectElement(path);
+  }, []);
+
+  const flushRef = useRef<() => void>(() => {});
+  const drag = useCanvasDrag({
+    iframe: () => iframeRef.current,
+    frameDoc,
+    scale: getScale,
+    frameWidth: () => DEVICE_WIDTHS[latest.current.device],
+    canMove: () => latest.current.device === "desktop",
+    doc: () => latest.current.doc,
+    pageId: () => latest.current.pageId,
+    marks,
+    redraw: () => redrawRef.current(),
+    onSelect: selectHere,
+    onMoveElement: (...args) => latest.current.onMoveElement(...args),
+    onMoveItem: (...args) => latest.current.onMoveItem(...args),
+    onMoveSection: (from, to) => {
+      revealRef.current = true;
+      latest.current.onMoveSection(from, to);
+    },
+    onNotice: (message) => latest.current.onNotice(message),
+    // The click (if any) is dispatched right after the pointer comes up; catch up once it has been handled.
+    onRelease: () => setTimeout(() => flushRef.current(), 0),
+  });
 
   // Selection/hover outlines are drawn at 2 / scale CSS px so they stay 2 px on screen (CSSOM, never a style attribute in HTML).
   const applyScale = useCallback(() => {
@@ -160,18 +161,39 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
   const markSelection = useCallback(() => {
     const d = frameDoc();
     if (!d) return null;
-    d.querySelectorAll("[data-wf-selected]").forEach((el) => el.removeAttribute("data-wf-selected"));
-    const id = latest.current.selectedSectionId;
-    if (id === null) return null;
-    const el = Array.from(d.querySelectorAll<HTMLElement>("[data-wf-section]")).find((e) => e.dataset.wfSection === id) ?? null;
+    const el = findSection(d, latest.current.selectedSectionId);
+    d.querySelectorAll("[data-wf-selected]").forEach((other) => other !== el && other.removeAttribute("data-wf-selected"));
     el?.setAttribute("data-wf-selected", "");
     return el;
+  }, [frameDoc]);
+
+  /** After writing, once the page shows the result: an empty text may be gone or may have broken its section. */
+  const checkWritten = useCallback((d: Document) => {
+    const written = writtenRef.current;
+    if (!written) return;
+    writtenRef.current = null;
+    const { doc: current, pageId: page, onNotice, onInlineEdit } = latest.current;
+    const { sectionId, path, original } = written;
+    const section = findSection(d, sectionId);
+    if (!section || fieldValue(sectionOf(current, page, sectionId), path)?.trim() !== "") return;
+    if (section.hasAttribute("data-wf-invalid")) {
+      onInlineEdit(sectionId, path, original);
+      onNotice("This text can't be empty, so it was put back.");
+    } else if (!findElement(section, path)) {
+      onNotice("Empty text removed. Undo to bring it back.");
+    }
   }, []);
 
   /** Bring the live iframe document in line with the latest document without reloading it. */
   const patch = useCallback(() => {
     const d = frameDoc();
     if (!d) return;
+    if (drag.pressed()) {
+      // Replacing what is under the pointer would lose the click or the drag.
+      catchUpRef.current = true;
+      return;
+    }
+    catchUpRef.current = false;
     const parts = renderPreviewParts(latest.current.doc, latest.current.pageId, previewOptions(latest.current.siteId));
     const rendered = renderedRef.current;
     if (parts.css !== rendered.css) {
@@ -188,20 +210,18 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
       else child.remove();
     }
     const wanted = new Set(parts.sections.map((s) => s.id));
-    // A panel edit deleted or moved the section being edited inline: stop editing first, so the
+    // Undo or a panel changed the text being written, or deleted or moved its section: stop editing first, so the
     // editing state never points at a detached (or relocated, no longer focused) element.
-    const editing = editingRef.current;
+    const editing = writer.current();
     if (editing) {
       const before = [...existing.keys()].filter((id) => wanted.has(id));
       const after = parts.sections.map((s) => s.id).filter((id) => existing.has(id));
-      if (!wanted.has(editing.sectionId) || before.indexOf(editing.sectionId) !== after.indexOf(editing.sectionId)) {
-        editingRef.current = null;
-        editing.el.removeAttribute("contenteditable");
-        d.getSelection()?.removeAllRanges();
+      if (writer.outdated() || !wanted.has(editing.sectionId) || before.indexOf(editing.sectionId) !== after.indexOf(editing.sectionId)) {
+        writer.stop();
         rendered.html.delete(editing.sectionId); // re-render it from the document below
       }
     }
-    const editingId = editingRef.current?.sectionId ?? null;
+    const editingId = writer.current()?.sectionId ?? null;
     for (const [id, el] of existing) {
       if (!wanted.has(id)) {
         el.remove();
@@ -221,6 +241,7 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
         const fresh = build(html);
         if (fresh) {
           el.replaceWith(fresh);
+          keepPictures(el, fresh);
           if (cursor === el) cursor = fresh;
           el = fresh;
           rendered.html.set(id, html);
@@ -233,56 +254,69 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
       if (el !== cursor) main.insertBefore(el, cursor);
       cursor = el.nextElementSibling;
     }
-    markSelection();
-  }, [markSelection]);
+    const selected = markSelection();
+    if (revealRef.current) selected?.scrollIntoView({ block: "nearest" });
+    revealRef.current = false;
+    if (!editingId) {
+      checkWritten(d);
+      // An element that is not on the page any more (removed, emptied, another layout) cannot stay selected.
+      const { selectedElement: path, onSelectElement } = latest.current;
+      if (selected && path !== null && !findElement(selected, path)) onSelectElement(null);
+    }
+    redrawRef.current();
+  }, [checkWritten, drag, frameDoc, markSelection, writer]);
 
   /**
-   * Stop editing. The section was frozen while editing, so it is re-rendered from the document.
-   * `deferPatch`: when editing ends because a click inside the frame moved focus (blur fires on
-   * mousedown), re-rendering now would detach the element under the pointer and swallow the click
-   * (e.g. on another field of the same section), so the catch-up waits until the click is handled.
+   * Stop writing. The section was frozen meanwhile, so it is re-rendered from the document.
+   * `deferPatch`: when writing ends because of a press inside the frame, re-rendering now would detach the
+   * element under the pointer and swallow the click, so the catch-up waits until the click is handled.
    */
   const endEditing = useCallback(
     (opts?: { deferPatch?: boolean }) => {
-      const editing = editingRef.current;
-      if (!editing) return;
-      editingRef.current = null;
-      editing.el.removeAttribute("contenteditable");
-      editing.el.ownerDocument.getSelection()?.removeAllRanges();
-      renderedRef.current.html.delete(editing.sectionId); // force a re-render from the document
+      const was = writer.stop();
+      if (!was) return;
+      if (was.changed) writtenRef.current = { sectionId: was.sectionId, path: was.path, original: was.original };
+      renderedRef.current.html.delete(was.sectionId); // force a re-render from the document
       if (opts?.deferPatch) catchUpRef.current = true;
       else patch();
     },
-    [patch],
+    [patch, writer],
   );
 
   const flushCatchUp = useCallback(() => {
-    if (!catchUpRef.current) return;
-    catchUpRef.current = false;
-    patch();
+    if (catchUpRef.current) patch();
   }, [patch]);
+  flushRef.current = flushCatchUp;
 
   /** Load a whole new frame document from the latest document. */
   const writeDocument = useCallback(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
     const { siteId: site, doc: current, pageId: page } = latest.current;
-    editingRef.current = null;
+    writer.stop();
+    drag.cancel();
     loadedRef.current = false;
-    pointerDownRef.current = false;
     catchUpRef.current = false;
+    writtenRef.current = null;
     const opts = previewOptions(site);
     pendingRef.current = renderPreviewParts(current, page, opts);
     iframe.setAttribute("srcdoc", renderPreviewHtml(current, page, opts));
-  }, []);
+  }, [drag, writer]);
+
+  /** Load the frame from scratch, with a fresh count of repairs. */
+  const reload = useCallback(() => {
+    repairsRef.current = 0;
+    setLost(false);
+    writeDocument();
+  }, [writeDocument]);
 
   // A fresh document on mount and on page change; everything else is patched in place.
   useLayoutEffect(() => {
-    repairsRef.current = 0;
-    writeDocument();
-  }, [siteId, pageId, writeDocument]);
+    reload();
+  }, [siteId, pageId, reload]);
 
-  useEffect(() => {
+  // Before the browser paints: a dropped element must not show at its old place first.
+  useLayoutEffect(() => {
     patch();
   }, [doc, patch]);
 
@@ -296,6 +330,13 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
     if (loadedRef.current) applyScale();
   }, [scale, applyScale]);
 
+  const hoverSection = useCallback((id: string | null, delay: number) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHovered(id), delay);
+  }, []);
+  const leaveHover = useCallback(() => hoverSection(null, HOVER_GRACE_MS), [hoverSection]);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
   const onLoad = useCallback(() => {
     const iframe = iframeRef.current;
     const d = iframe?.contentDocument;
@@ -307,100 +348,127 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
       if (repairsRef.current < MAX_REPAIRS) {
         repairsRef.current += 1;
         writeDocument();
+      } else {
+        drag.cancel();
+        setLost(true);
       }
       return;
     }
     repairsRef.current = 0;
+    setLost(false);
     loadedRef.current = true;
     applyScale();
     renderedRef.current = { css: parts.css, html: new Map(parts.sections.map((s) => [s.id, s.html])) };
 
-    /** The field under `target` that can be edited in place, or null (e.g. an image). */
-    const inlineField = (target: Element | null, section: HTMLElement): HTMLElement | null => {
-      const el = target?.closest<HTMLElement>("[data-wf-field]") ?? null;
-      if (!el || !section.contains(el)) return null;
-      const { doc: current, pageId: page } = latest.current;
-      const field = fieldOf(current, page, section.dataset.wfSection ?? "", el.dataset.wfField ?? "");
-      return isInlineText(el, field, el.dataset.wfField ?? "") ? el : null;
+    /** Write in the text at an element; false when there is nothing to write in. */
+    const write = (el: HTMLElement | null, point: { x: number; y: number } | null): boolean => {
+      const id = el?.closest<HTMLElement>("[data-wf-section]")?.dataset.wfSection;
+      if (!el || id === undefined) return false;
+      if (writer.current()?.el === el) return true;
+      endEditing();
+      // Ending re-renders the section it was in: find the element again.
+      const section = findSection(d, id);
+      const target = el.isConnected ? el : section && findElement(section, elementPath(el));
+      if (!target || !writer.start(target, id, point)) return false;
+      redrawRef.current();
+      return true;
     };
 
-    const startEditing = (el: HTMLElement, sectionId: string, e: MouseEvent) => {
-      const path = el.dataset.wfField ?? "";
-      const { doc: current, pageId: page } = latest.current;
-      const multiline = fieldOf(current, page, sectionId, path)?.kind === "textarea";
-      const original = fieldValue(current, page, sectionId, path) ?? readText(el);
-      editingRef.current = { el, sectionId, path, multiline, original, changed: false };
-      el.setAttribute("contenteditable", "plaintext-only");
-      el.setAttribute("spellcheck", "true");
-      el.focus({ preventScroll: true });
-      placeCaret(d, el, e.clientX, e.clientY);
-    };
-
-    d.addEventListener(
-      "mousedown",
-      () => {
-        pointerDownRef.current = true;
-      },
-      true,
-    );
-    d.addEventListener("mouseup", () => {
-      pointerDownRef.current = false;
-      // The click (if any) is dispatched right after mouseup; catch up once it has been handled.
+    d.addEventListener("pointerdown", (e) => {
+      if (writer.has(e.target)) return; // the browser places the caret
+      endEditing({ deferPatch: true });
+      if (e.button !== 0 || e.pointerType === "touch") return; // touch scrolls the page
+      // No text selection, no focus on fields and links of the page; keys go to the frame.
+      e.preventDefault();
+      d.defaultView?.focus();
+      drag.pressFrame(e, asElement(e.target));
+    });
+    d.addEventListener("mousedown", (e) => {
+      if (!writer.has(e.target)) e.preventDefault();
+    });
+    d.addEventListener("pointermove", drag.move);
+    d.addEventListener("pointerup", (e) => {
+      drag.release(e);
       setTimeout(flushCatchUp, 0);
     });
+    d.addEventListener("pointercancel", () => {
+      drag.cancel();
+      setTimeout(flushCatchUp, 0);
+    });
+
+    const hoverElement = (el: HTMLElement | null) => {
+      if (hoveredElement.current === el) return;
+      hoveredElement.current = el;
+      redrawRef.current();
+    };
+    d.addEventListener("pointerover", (e) => {
+      if (drag.pressed()) return;
+      const target = asElement(e.target);
+      hoverElement(elementAt(target));
+      hoverSection(target?.closest<HTMLElement>("[data-wf-section]")?.dataset.wfSection ?? null, HOVER_DELAY_MS);
+    });
+    d.documentElement.addEventListener("pointerleave", () => {
+      hoverElement(null);
+      leaveHover();
+    });
+    d.addEventListener("scroll", () => redrawRef.current(), { passive: true });
 
     d.addEventListener("click", (e) => {
       const target = asElement(e.target);
       // No navigation and no form submission; menu toggles (<summary>) still open and close.
-      if (!target?.closest("summary")) e.preventDefault();
-      const editing = editingRef.current;
-      if (editing && target && editing.el.contains(target)) return;
-      const section = target?.closest<HTMLElement>("[data-wf-section]") ?? null;
-      if (!section) {
-        endEditing();
-        latest.current.onSelect(null);
-        return;
-      }
-      const id = section.dataset.wfSection ?? "";
-      const field = inlineField(target, section);
-      if (field && id === latest.current.selectedSectionId) {
-        endEditing();
-        startEditing(field, id, e);
-        return;
-      }
+      if (!target?.closest("summary") || drag.ignoresClick()) e.preventDefault();
+      if (drag.ignoresClick() || writer.has(target)) return;
       endEditing();
-      if (id !== latest.current.selectedSectionId) {
-        fromCanvasRef.current = true;
-        latest.current.onSelect(id);
-      }
+      const section = target?.closest<HTMLElement>("[data-wf-section]") ?? null;
+      const el = elementAt(target);
+      selectHere(section?.dataset.wfSection ?? null, el ? elementPath(el) : null);
+    });
+    d.addEventListener("dblclick", (e) => {
+      if (drag.ignoresClick() || writer.has(e.target)) return;
+      // The first click may have re-rendered the section under the pointer.
+      const target = asElement(e.target);
+      const at = target?.isConnected ? target : d.elementFromPoint(e.clientX, e.clientY);
+      const el = elementAt(at);
+      if (write(el, { x: e.clientX, y: e.clientY })) e.preventDefault();
     });
     d.addEventListener("auxclick", (e) => e.preventDefault());
     d.addEventListener("submit", (e) => e.preventDefault());
     d.addEventListener("dragstart", (e) => e.preventDefault());
 
-    d.addEventListener("input", (e) => {
-      const editing = editingRef.current;
-      if (!editing || e.target !== editing.el) return;
-      const text = readText(editing.el);
-      editing.changed = true;
-      latest.current.onInlineEdit(editing.sectionId, editing.path, editing.multiline ? text : text.replace(/\r?\n/g, " "));
-    });
+    d.addEventListener("beforeinput", writer.beforeInput);
+    d.addEventListener("input", writer.input);
+    d.addEventListener("paste", writer.paste);
+
+    /** Move the selected element by 1 px (10 with Shift), inside its section; false when it does not move freely. */
+    const nudge = ([dx, dy]: [number, number], step: number): boolean => {
+      const { doc: current, pageId: page, device: on, selectedSectionId: id, selectedElement: path } = latest.current;
+      if (on !== "desktop" || id === null || path === null || /\.\d+(\.|$)/.test(path)) return false;
+      const section = findSection(d, id);
+      const el = section && findElement(section, path);
+      const stored = sectionOf(current, page, id);
+      if (!section || !el || !stored || el.closest(".wf-navbar__panel") || !hasRect(el)) return false;
+      const { x = 0, y = 0 } = elementStyleAt(stored, path);
+      const by = clampDelta(restingRect(el), section.getBoundingClientRect(), dx * step, dy * step);
+      const limit = (n: number) => Math.max(-1200, Math.min(1200, toDesignPx(n, DEVICE_WIDTHS[on])));
+      const to = { x: limit(x + by.dx), y: limit(y + by.dy) };
+      // At once: the next key press of a held key measures the page again.
+      if (to.x !== x || to.y !== y) flushSync(() => latest.current.onMoveElement(id, path, to.x, to.y, `nudge:${id}:${path}`));
+      return true;
+    };
 
     d.addEventListener("keydown", (e) => {
-      const editing = editingRef.current;
-      if (editing && e.target === editing.el) {
-        if (e.key === "Escape") {
-          // Escape reverts: put the value from edit start back (same coalesce key, so a quick
-          // revert folds into the typing step), then stop editing.
-          e.preventDefault();
-          if (editing.changed) latest.current.onInlineEdit(editing.sectionId, editing.path, editing.original);
-          endEditing();
-          editing.el.blur();
-        } else if (e.key === "Enter" && !editing.multiline && !e.isComposing) {
-          e.preventDefault();
-          endEditing();
-          editing.el.blur();
-        }
+      if (drag.dragging()) {
+        e.preventDefault(); // no undo or scrolling in the middle of a drag
+        if (e.key === "Escape") drag.cancel();
+        return;
+      }
+      if (writer.has(e.target)) {
+        const end = writer.key(e);
+        if (!end) return;
+        e.preventDefault();
+        if (end === "revert") writer.revert();
+        endEditing();
+        d.defaultView?.focus();
         return;
       }
       if (isEditableTarget(e.target)) return;
@@ -417,13 +485,24 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
           cancelable: true,
         });
         if (!window.dispatchEvent(forwarded)) e.preventDefault();
+        return;
+      }
+      const { selectedSectionId: id, selectedElement: path } = latest.current;
+      const arrow = ARROWS[e.key];
+      if (e.key === "Escape") {
+        selectHere(path !== null ? id : null, null);
+      } else if (e.key === "Enter" && path !== null) {
+        const section = findSection(d, id);
+        if (section && write(findElement(section, path), null)) e.preventDefault();
+      } else if (arrow && !e.altKey && nudge(arrow, e.shiftKey ? 10 : 1)) {
+        e.preventDefault();
       }
     });
 
     d.addEventListener(
       "blur",
       (e) => {
-        if (editingRef.current && e.target === editingRef.current.el) endEditing({ deferPatch: pointerDownRef.current });
+        if (writer.current()?.el === e.target) endEditing({ deferPatch: drag.pressed() });
       },
       true,
     );
@@ -431,7 +510,7 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [applyScale, endEditing, flushCatchUp, markSelection, patch, writeDocument]);
+  }, [applyScale, drag, endEditing, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
 
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
@@ -458,22 +537,57 @@ export default function PreviewFrame({ siteId, doc, pageId, device, selectedSect
           style={{ width: deviceWidth * scale, height: frameHeight }}
           data-device={device}
         >
-          <iframe
-            ref={iframeRef}
-            className="canvas__iframe"
-            title="Site preview"
-            // allow-scripts: WebKit (Safari) runs no event listener in a frame without it, not even the ones
-            // attached from here, so clicks were never seen and followed links. Scripts in the document are
-            // still blocked by its CSP (`script-src 'none'`) and by renderer escaping.
-            sandbox="allow-same-origin allow-scripts"
-            onLoad={onLoad}
-            style={{ width: deviceWidth, height: frameHeight / scale, transform: scale === 1 ? undefined : `scale(${scale})` }}
-          />
-          {isEmpty && (
+          <div className="canvas__viewport">
+            <iframe
+              ref={iframeRef}
+              className="canvas__iframe"
+              title="Site preview"
+              // allow-scripts: WebKit (Safari) runs no event listener in a frame without it, not even the ones
+              // attached from here, so clicks were never seen and followed links. Scripts in the document are
+              // still blocked by its CSP (`script-src 'none'`) and by renderer escaping.
+              sandbox="allow-same-origin allow-scripts"
+              onLoad={onLoad}
+              style={{ width: deviceWidth, height: frameHeight / scale, transform: scale === 1 ? undefined : `scale(${scale})` }}
+            />
+          </div>
+          {!lost && (
+            <SelectionOverlay
+              frameDoc={frameDoc}
+              scale={getScale}
+              marks={marks}
+              isWriting={isWriting}
+              redrawRef={redrawRef}
+              sections={page?.sections ?? []}
+              selectedSectionId={selectedSectionId}
+              selectedElement={selectedElement}
+              hoveredSectionId={hovered}
+              hoveredElement={hoveredElement}
+              onHoverControls={(inside) => (inside ? clearTimeout(hoverTimer.current) : leaveHover())}
+              onHandleDown={drag.pressSection}
+              onMoveSection={(from, to) => {
+                revealRef.current = true;
+                props.onMoveSection(from, to);
+              }}
+              onDuplicateSection={(id) => props.onDuplicateSection?.(id)}
+              onDeleteSection={(id) => props.onDeleteSection?.(id)}
+              onAddAfter={(id) => onAddSection?.(id)}
+              onMeasure={props.onMeasure}
+              elementControls={props.elementControls}
+            />
+          )}
+          {lost && (
+            <div className="canvas__lost" role="alert">
+              <p>The preview stopped working. Your site is safe.</p>
+              <button type="button" className="btn btn--primary" onClick={reload}>
+                Reload preview
+              </button>
+            </div>
+          )}
+          {isEmpty && !lost && (
             <div className="canvas__empty">
               <h2 className="canvas__empty-title">This page is empty</h2>
               <p className="canvas__empty-text">Add a section to start building it.</p>
-              <button type="button" className="btn btn--primary" onClick={onAddSection} disabled={!onAddSection}>
+              <button type="button" className="btn btn--primary" onClick={() => onAddSection?.()} disabled={!onAddSection}>
                 <Plus size={14} aria-hidden="true" />
                 Add a section
               </button>

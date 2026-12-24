@@ -174,8 +174,9 @@ function rules(doc: SiteDocument, section: Section, path: string, style: Element
   // The number sits in the corner of the item: move it inside the new padding.
   if (padding === "number") rule(`${selector}::before`, ["top:1.25rem", "left:1.25rem"]);
   if (x !== 0 || y !== 0) {
+    // On top of what it was moved over: a picture later in the section would hide it.
     out.push(
-      `@media (min-width:900px){${selector}{translate:${offsetCss(x)} ${offsetCss(y)}!important}` +
+      `@media (min-width:900px){${selector}{translate:${offsetCss(x)} ${offsetCss(y)}!important;position:relative;z-index:1}` +
         `[data-wf-section="${section.id}"]{overflow-x:clip}}`,
     );
   }

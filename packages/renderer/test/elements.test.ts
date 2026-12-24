@@ -79,7 +79,7 @@ describe("elementCss", () => {
   });
   it("applies offsets from 900px only and clips the section", () => {
     expect(css({ title: { x: -64, y: 32 } })).toBe(
-      '@media (min-width:900px){[data-wf-el="hero1:title"]{translate:max(-64px, -5vw) min(32px, 2.5vw)!important}[data-wf-section="hero1"]{overflow-x:clip}}',
+      '@media (min-width:900px){[data-wf-el="hero1:title"]{translate:max(-64px, -5vw) min(32px, 2.5vw)!important;position:relative;z-index:1}[data-wf-section="hero1"]{overflow-x:clip}}',
     );
     expect(css({ title: { y: 32 } })).toContain("translate:0 min(32px, 2.5vw)");
   });
