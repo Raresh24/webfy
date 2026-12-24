@@ -4,7 +4,7 @@ import { elementCss } from "./elements";
 import { fontAssetPath, fontFaceRules, siteFontFaces, type FontFace } from "./fonts";
 import { sha256Hex } from "./hash";
 import { faviconAsset, faviconTag, headTags, robotsTxt, sitemapXml } from "./seo";
-import { siteJs } from "./js";
+import { POINTER_CSS, siteJs } from "./js";
 import { DEMO_BADGE_CSS, NOT_FOUND_CSS, renderFormSentHtml, renderNotFoundHtml, renderPageHtml } from "./page";
 import { SECTION_TYPES, isSectionType } from "./sections/index";
 import { STYLE_CSS, sectionBackground } from "./style";
@@ -54,6 +54,7 @@ export function renderSiteCss(
     editorial.has("hero") ? HERO_EDITORIAL_CSS : "",
     editorial.has("text") ? TEXT_EDITORIAL_CSS : "",
     usesBackground ? STYLE_CSS : "",
+    usesPointer(doc) ? POINTER_CSS : "",
     pagePackCss(doc),
     lookCss(doc),
     elementCss(doc),

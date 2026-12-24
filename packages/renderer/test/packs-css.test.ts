@@ -4,10 +4,37 @@ import { STYLE_PACKS } from "../src/index";
 /** Packs whose stylesheet is done; each pack task appends its id here and its checks to PACK_CHECKS. */
 const PACKS_DONE = ["neo-brutalism", "swiss-grid", "liquid-glass", "terminal-tui", "accessible-calm", "risograph-duotone", "editorial-magazine", "soft-neumorphism", "claymorphism", "memphis-pop", "dopamine-playful", "comic-halftone", "paper-collage", "botanical-earth", "synthwave-grid", "neon-maximalism", "dark-futuristic", "noir-cinematic", "art-deco-luxe", "blueprint-technical", "pixel-art", "aurora-gradient", "grainy-gradient", "organic-fluid", "y2k-chrome", "retro-desktop", "skeuo-hardware", "wabi-sabi-minimal", "bento-grid", "anti-design-chaos", "isometric-world", "scrollytelling", "kinetic-typography", "conversational-ui", "command-palette-saas", "data-dense-dashboard", "rpg-quest-ui", "spatial-ui", "immersive-3d", "spotlight-cursor"] as const;
 
+/** For every declaration of a property, the preludes of the blocks around it, joined with " | ". */
+function declarationParents(css: string, property: string): string[] {
+  const out: string[] = [];
+  const open: string[] = [];
+  let start = 0;
+  let quote = "";
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i]!;
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"') quote = ch;
+    else if (ch === "{" || ch === "}" || ch === ";") {
+      const text = css.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, "").trim();
+      if (ch === "{") open.push(text);
+      else if (new RegExp(`^(?:-webkit-)?${property}:`).test(text) && !/:none$/.test(text)) out.push(open.join(" | "));
+      if (ch === "}") open.pop();
+      start = i + 1;
+    }
+  }
+  return out;
+}
+
+it("declarationParents finds declarations and the blocks around them", () => {
+  const css = '@media (a){@supports (x:view()){.b{content:"{;";x:view();y:1}}}.c{x:1;x:none}';
+  expect(declarationParents(css, "x")).toEqual(["@media (a) | @supports (x:view()) | .b", ".c"]);
+});
+
 /** What every pack of Plan 11 keeps, whatever it looks like. */
 function commonChecks(css: string): void {
   expect(css).toContain(".wf-form__status:empty{display:none}");
-  expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline:[^;}]*\b([2-9]|\d{2,})px/);
+  expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline:(?:[^;}]*[^.\d;}])?([2-9]|\d{2,})px/);
   // Romanian comma-below needs line-height >= 1.1, also where the base rules are more specific.
   for (const m of css.matchAll(/\.wf-hero__title\{[^}]*?line-height:([\d.]+)/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(1.1);
   expect(css).toMatch(/\.wf-hero--editorial \.wf-hero__title\{[^}]*?line-height:1\.[1-9]/);
@@ -15,12 +42,14 @@ function commonChecks(css: string): void {
   // The scrim over a fullbleed picture belongs to the base stylesheet.
   expect(css).not.toMatch(/\.wf-hero--fullbleed[^{},]*\.wf-hero__media::after/);
   expect(css).toContain(".wf-hero--fullbleed.wf-hero--with-image :focus-visible{outline-color:var(--color-on-scrim)}");
-  // The page has its own reduced-motion rule for timed animations; scroll timelines ignore durations.
-  for (const part of css.split("animation-timeline:").slice(0, -1)) expect(part).toMatch(/@media \(prefers-reduced-motion:no-preference\)/);
-  if (css.includes("animation-timeline:")) expect(css).toContain("@supports (animation-timeline:");
+  // The page's reduced-motion rule shortens timed animations; scroll timelines ignore durations.
+  for (const parents of declarationParents(css, "animation-timeline")) {
+    expect(parents).toMatch(/@media \(prefers-reduced-motion:no-preference\)/);
+    expect(parents).toContain("@supports (animation-timeline:");
+  }
   // Pointer variables always have a fallback: touch, keyboard and the editor preview never set them.
   expect(css).not.toMatch(/var\(--wf-(?:px|py|mx|my|tx|ty)\)/);
-  if (css.includes("backdrop-filter")) expect(css.split("@supports")[0]).not.toMatch(/backdrop-filter:/);
+  for (const parents of declarationParents(css, "backdrop-filter")) expect(parents).toMatch(/@supports[^|]*backdrop-filter/);
 }
 
 /** Pack-specific assertions, keyed by pack id. */
@@ -53,7 +82,7 @@ const PACK_CHECKS: Record<(typeof PACKS_DONE)[number], (css: string) => void> = 
   },
   "kinetic-typography": (css) => {
     commonChecks(css);
-    expect(css).toMatch(/@keyframes [\w-]+\{[^@]*font-weight:/);
+    expect(declarationParents(css, "font-weight").some((p) => p.includes("@keyframes"))).toBe(true);
     expect(css).toContain("var(--wf-tx,0)");
   },
   "conversational-ui": (css) => {

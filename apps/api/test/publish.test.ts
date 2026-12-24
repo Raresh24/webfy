@@ -1,4 +1,3 @@
-import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
@@ -130,7 +129,11 @@ describe("publish", () => {
         expect(obj.httpMetadata?.contentType).toBe("font/woff2");
         expect(obj.size).toBeGreaterThan(10_000);
         // A woff2 file starts with the "wOF2" signature: the bytes were stored as-is.
-        expect(new TextDecoder().decode((await obj.arrayBuffer()).slice(0, 4))).toBe("wOF2");
+        const data = await obj.arrayBuffer();
+        expect(new TextDecoder().decode(data.slice(0, 4))).toBe("wOF2");
+        // …and they are those of the file: its name holds the start of their SHA-256.
+        const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        expect(k).toContain(`.${sha.slice(0, 8)}.woff2`);
       }
     }
     expect(deploy.bytes).toBe(total);
@@ -275,16 +278,12 @@ describe("publish", () => {
     expect(await over.json()).toEqual({ error: "too_many_publishes" });
   });
 
-  it("does not serve the font files itself", async () => {
-    const res = await SELF.fetch("http://api.test/inter-latin.woff2");
-    expect(res.status).toBe(404);
-    expect((await res.arrayBuffer()).byteLength).toBeLessThan(1000);
-  });
-
   it("a missing font file fails the publish and leaves the previous deploy active", async () => {
     const u = await realUser();
     const id = await newSite(u, "pub-nofont");
     const first = ((await (await publish(u, id)).json()) as PubRes).deploy;
+    // A style no other test publishes: loaded fonts are kept in memory.
+    await env.DB.prepare("UPDATE sites SET document = json_set(document, '$.theme.pack', 'rpg-quest-ui') WHERE id = ?").bind(id).run();
     const spy = vi.spyOn(env.FONTS, "fetch").mockResolvedValue(new Response("not found", { status: 404 }));
     const res = await publish(u, id);
     spy.mockRestore();

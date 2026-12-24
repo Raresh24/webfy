@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStarterSite, type SiteDocument } from "@webfy/schema";
-import { STYLE_PACKS } from "../src/index";
+import { STYLE_PACKS, renderSite } from "../src/index";
 import { POINTER_JS } from "../src/js";
 import { usesPointer } from "../src/looks";
 
@@ -48,6 +48,15 @@ describe("POINTER_JS", () => {
     move(document.body, 500, 500);
     expect(card().style.getPropertyValue("--wf-tx")).toBe("");
   });
+  it("lets it fall back on scroll and when the mouse leaves the page", () => {
+    move(card(), 150, 175);
+    document.dispatchEvent(new Event("scroll"));
+    expect(card().style.getPropertyValue("--wf-tx")).toBe("");
+    move(card(), 150, 175);
+    root.dispatchEvent(new Event("pointerleave"));
+    expect(card().style.getPropertyValue("--wf-tx")).toBe("");
+    expect(root.style.getPropertyValue("--wf-px")).toBe("");
+  });
   it("does nothing for touch or with reduced motion", () => {
     move(card(), 150, 175, "touch");
     reduced = true;
@@ -69,6 +78,13 @@ describe("usesPointer", () => {
     expect(usesPointer(doc("neo-brutalism", "bento-grid"))).toBe(false);
     expect(usesPointer(doc("spotlight-cursor"))).toBe(true);
     expect(usesPointer(doc("neo-brutalism", "immersive-3d"))).toBe(true);
+  });
+  it("decides whether a site gets the script and its reset", () => {
+    const text = (d: SiteDocument) =>
+      renderSite(d, { isDemo: false, fontBytes: () => new Uint8Array(), siteUrl: "https://a.example.com" }).map((f) => (typeof f.body === "string" ? f.body : "")).join("\n");
+    expect(text(doc("spotlight-cursor"))).toContain("pointermove");
+    expect(text(doc("spotlight-cursor"))).toContain("--wf-tx:initial");
+    expect(text(doc("bento-grid"))).not.toContain("--wf-tx");
   });
   it("covers exactly the four packs whose stylesheets read the variables", () => {
     const ids = Object.values(STYLE_PACKS).filter((p) => p.pointer).map((p) => p.id);
