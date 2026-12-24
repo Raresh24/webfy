@@ -20,6 +20,9 @@
   --grey-800: #242932;
   --grey-900: #14171c;
 
+  /* The logo's black: only the logo uses it */
+  --brand: #111111;
+
   /* The one accent */
   --accent: #3446d4;
   --accent-hover: #2937b4;
