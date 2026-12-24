@@ -185,9 +185,134 @@
     height: 40px;
   }
 
+  /* ---------- Dock: the controls of what is selected, one row between the page and the bottom bar ---------- */
   .editor__dock {
     grid-area: dock;
+    position: relative;
+    z-index: 4; /* over the "+" at the end of the page */
     min-width: 0;
+  }
+
+  .dock {
+    height: 49px; /* EditorPage has the same number */
+  }
+
+  .dock__row {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--space-1);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .dock .overlay__tools {
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dock__row > .overlay__tools {
+    flex: 1;
+    min-width: 0;
+    padding-left: var(--space-2);
+  }
+
+  .dock .overlay__name {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .dock .overlay__btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+  }
+
+  .dock .overlay__btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dock .overlay__btn.eltools__named {
+    width: auto;
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .dock .eltools__done {
+    color: var(--accent-text);
+  }
+
+  .dock .eltools__line {
+    flex: none;
+    height: 20px;
+    margin: 0 var(--space-1);
+  }
+
+  .dock .eltools__size {
+    flex: none;
+    font-size: var(--text-sm);
+  }
+
+  .dock .eltools__dot {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* The way back to the section and the way to all settings stay; what is between them scrolls. */
+  .dock__section .tile {
+    background: var(--type-ink);
+    color: var(--on-accent);
+  }
+
+  .dock__section .tile svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dock__scroll {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: solid var(--border);
+    border-width: 0 1px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .dock__scroll .overlay__tools {
+    width: max-content;
+  }
+
+  /* The row would cut it off, and its height would scroll. */
+  .dock [data-tooltip]::after {
+    display: none;
+  }
+
+  /* While writing: on top of the keyboard, over the bars. */
+  .editor[data-keyboard] .editor__dock {
+    z-index: 7;
+  }
+
+  .editor[data-keyboard] .dock__row {
+    position: fixed;
+    right: 0;
+    bottom: var(--keyboard);
+    left: 0;
+    height: 49px;
+    padding: 0 max(var(--space-1), env(safe-area-inset-right)) 0 max(var(--space-1), env(safe-area-inset-left));
+  }
+
+  .editor[data-keyboard] .canvas__float {
+    position: fixed;
+    bottom: calc(var(--keyboard) + 49px + var(--space-3));
   }
 
   /* ---------- Sheets ---------- */

@@ -11,13 +11,15 @@ import { RenderError, makeRenderContext, type RenderContext } from "./types";
  * Editor-only: it never appears in published HTML.
  */
 export const PREVIEW_CSS = `[data-wf-section]{cursor:default}
-[data-wf-section]:hover{outline:calc(2px / var(--wf-ed-scale, 1)) solid rgba(79,107,255,.7);outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
+@media (hover:hover){[data-wf-section]:hover{outline:calc(2px / var(--wf-ed-scale, 1)) solid rgba(79,107,255,.7);outline-offset:calc(-2px / var(--wf-ed-scale, 1))}}
 [data-wf-selected]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(-2px / var(--wf-ed-scale, 1))}
 [data-wf-item],[data-wf-item] *{cursor:grab}
 @media (min-width:900px){[data-wf-field],[data-wf-field] *,[data-wf-box]{cursor:grab}.wf-navbar__panel [data-wf-field]{cursor:default}}
 [data-wf-field]:empty{min-height:1lh;min-width:2ch}
 a[data-wf-field]:empty,span[data-wf-field]:empty{display:inline-block}
+html{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 [contenteditable],[contenteditable] *{cursor:text}
+[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}
 [contenteditable]{outline:calc(2px / var(--wf-ed-scale, 1)) solid #4F6BFF;outline-offset:calc(3px / var(--wf-ed-scale, 1))}
 [data-wf-busy],[data-wf-busy] *{cursor:grabbing!important}
 [data-wf-busy] [data-wf-section]:not([data-wf-selected]):hover{outline:none}

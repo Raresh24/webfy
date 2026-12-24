@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import type { SiteDocument } from "@webfy/schema";
 import { ApiError, api, type SiteSummary } from "../lib/api";
@@ -9,6 +10,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 import Wordmark from "../components/Wordmark";
 import CanvasHint, { useCanvasHint } from "./canvas/CanvasHint";
 import ElementToolbar from "./canvas/ElementToolbar";
+import TouchDock from "./canvas/TouchDock";
 import PreviewFrame, { type CanvasApi, type Device, type Measured, type WritingState } from "./canvas/PreviewFrame";
 import BottomBar, { type Sheet } from "./BottomBar";
 import Inspector, { type Tab } from "./inspector/Inspector";
@@ -21,6 +23,7 @@ import TopBar from "./TopBar";
 import { duplicateSection, moveItem, moveSection, removeSection, setElementStyle, updateSectionProp } from "./ops";
 import { useAutosave } from "./useAutosave";
 import { useCompact } from "./useCompact";
+import { useKeyboardInset } from "./useKeyboardInset";
 import { useEditor } from "./useEditor";
 import { useSelectedElement } from "./useSelectedElement";
 import "./editor.css";
@@ -29,6 +32,8 @@ import "./compact.css"; // last: it overrides the panels' own files
 type LoadedSite = SiteSummary & { document: SiteDocument };
 
 const NOTICE_MS = 5000;
+/** The dock, its border included (`.dock` in compact.css). */
+const DOCK_HEIGHT = 49;
 const TAB_TITLES: Record<Tab, string> = { selection: "Edit", site: "Site", theme: "Theme" };
 
 function isTypingTarget(t: EventTarget | null): boolean {
@@ -152,6 +157,26 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
   const canvas = useRef<CanvasApi | null>(null);
   const [focusColour, setFocusColour] = useState(false); // the toolbar asked for the text colour
   const onColourFocused = useCallback(() => setFocusColour(false), []);
+  const isWriting = writing !== null;
+  // The dock is the way to Bold, Italic and Done, and a sheet would take its place.
+  useEffect(() => {
+    if (!compact || !isWriting) return;
+    setSheet(null);
+    setTall(false);
+  }, [compact, isWriting]);
+  const keyboard = useKeyboardInset(compact && isWriting);
+  // The dock waits until a drag is over: the page must not change its height under the finger.
+  const [dragging, setDragging] = useState(false);
+  const wantsDock = compact && section !== undefined && sheet === null;
+  const hadDock = useRef(false);
+  if (!dragging) hadDock.current = wantsDock;
+  const dockShown = wantsDock && hadDock.current;
+  const settingsFromDock = () => {
+    canvas.current?.done();
+    // The button that was pressed goes away with the dock.
+    flushSync(() => openSheet("settings", "selection"));
+    barRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+  };
   const [hintShown, dismissHint] = useCanvasHint();
   useEffect(() => {
     if (writing) dismissHint();
@@ -266,6 +291,27 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
     [select, selection.pageId],
   );
 
+  const index = section && page ? page.sections.indexOf(section) : -1;
+  const elementControls = section && selectedElement !== null && (
+    <ElementToolbar
+      key={elementPick}
+      doc={doc}
+      section={section}
+      pageId={selection.pageId}
+      path={selectedElement}
+      measuredSize={measuredSize}
+      shown={measured}
+      writing={writing}
+      canvas={canvas}
+      apply={apply}
+      onColour={() => {
+        setFocusColour(true);
+        if (compact) openSheet("settings", "selection");
+      }}
+      onNotice={compact ? showNotice : undefined}
+    />
+  );
+
   // A failed panel tries again as soon as there is something new to show (an edit, an undo, another selection).
   const resetKey = useMemo(() => ({ doc, selection }), [doc, selection]);
 
@@ -276,6 +322,8 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
         data-sheet={(compact && sheet) || undefined}
         data-tall={(compact && tall) || undefined}
         data-slide={slide || undefined}
+        data-keyboard={keyboard > 0 || undefined}
+        style={keyboard > 0 ? ({ "--keyboard": `${keyboard}px` } as CSSProperties) : undefined}
       >
         <TopBar
           siteName={doc.name}
@@ -335,32 +383,14 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
               onDuplicateSection={onDuplicateSection}
               onDeleteSection={onDeleteSection}
               onDragged={dismissHint}
+              onDragging={setDragging}
               onNotice={showNotice}
               onAddSection={openAddSection}
               onMeasure={setMeasured}
               onWriting={setWriting}
               canvas={canvas}
-              elementControls={
-                section &&
-                selectedElement !== null && (
-                  <ElementToolbar
-                    key={elementPick}
-                    doc={doc}
-                    section={section}
-                    pageId={selection.pageId}
-                    path={selectedElement}
-                    measuredSize={measuredSize}
-                    shown={measured}
-                    writing={writing}
-                    canvas={canvas}
-                    apply={apply}
-                    onColour={() => {
-                      setFocusColour(true);
-                      if (compact) openSheet("settings", "selection");
-                    }}
-                  />
-                )
-              }
+              covered={keyboard > 0 ? keyboard + DOCK_HEIGHT : 0}
+              elementControls={compact ? null : elementControls}
             />
           </ErrorBoundary>
           <div className="canvas__float">
@@ -370,7 +400,31 @@ function EditorBody({ site, onUnauthorized }: { site: LoadedSite; onUnauthorized
             {hintShown && page !== undefined && page.sections.length > 0 && <CanvasHint onDismiss={dismissHint} />}
           </div>
         </main>
-        {compact && <div className="editor__dock" />}
+        {compact && (
+          <div className="editor__dock">
+            {dockShown && (
+              <TouchDock
+                section={section}
+                index={index}
+                count={page!.sections.length}
+                element={selectedElement}
+                elementControls={elementControls}
+                writing={isWriting}
+                onSelectSection={() => {
+                  canvas.current?.done();
+                  selectElement(null);
+                }}
+                onMove={(to) => {
+                  canvas.current?.reveal();
+                  onMoveSection(index, to);
+                }}
+                onDuplicate={() => onDuplicateSection(section.id)}
+                onDelete={() => onDeleteSection(section.id)}
+                onSettings={settingsFromDock}
+              />
+            )}
+          </div>
+        )}
         <aside className="editor__panel editor__panel--right" aria-label="Inspector" hidden={compact && sheet !== "settings"}>
           {compact && <SheetHead title={TAB_TITLES[tab]} tall={tall} onTall={setTall} onClose={closeSheet} />}
           <ErrorBoundary resetKey={resetKey}>
