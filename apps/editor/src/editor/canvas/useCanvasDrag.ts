@@ -7,6 +7,10 @@ import { ELEMENT_SELECTOR, elementAt, elementPath, findSection, hasRect, resting
 
 /** Screen px the pointer travels before a press becomes a drag, so a click never moves anything. */
 const DRAG_THRESHOLD = 4;
+/** A finger that keeps still this long picks up what is under it; until then its moves scroll the page. */
+const HOLD_MS = 400;
+/** Screen px a finger may travel and still be still. */
+const HOLD_TRAVEL = 8;
 const SNAP_TOLERANCE = 6;
 /** Screen px from the top and bottom edge of the frame where a drag scrolls it. */
 const SCROLL_EDGE = 48;
@@ -35,13 +39,14 @@ export type DragEnv = {
   pageId: () => string;
   marks: DragMarks;
   redraw: () => void;
+  onDragging: (dragging: boolean) => void;
   onSelect: (sectionId: string, path: string | null) => void;
   onMoveElement: (sectionId: string, path: string, x: number, y: number) => void;
   onMoveItem: (sectionId: string, listKey: string, from: number, to: number) => void;
   onMoveSection: (from: number, to: number) => void;
   onNotice: (message: string) => void;
-  /** The pointer is up or the drag is off: page changes that waited can be shown. */
-  onRelease: () => void;
+  /** The pointer is up or the drag is off: page changes that waited can be shown, after a tap once its click is over. */
+  onRelease: (tap: boolean) => void;
 };
 
 type Point = { x: number; y: number };
@@ -56,6 +61,20 @@ type Drag = {
   restore: () => void;
   /** Hand the result to the document. */
   commit: () => void;
+};
+
+type Press = {
+  pointerId: number;
+  touch: boolean;
+  start: Point;
+  startScroll: number;
+  begin: () => Drag | null;
+  /** There is nothing to drag here. */
+  dead: boolean;
+  /** The pointer travelled far enough: what it holds follows it. */
+  moved: boolean;
+  /** A finger: waits until it was held still, and then `onStill` if there was nothing to pick up. */
+  hold?: { timer: ReturnType<typeof setTimeout>; onStill: () => void };
 };
 
 const setLive = (el: HTMLElement, x: number, y: number) =>
@@ -75,8 +94,9 @@ function surfaceBehind(el: Element): string {
 }
 
 export function createCanvasDrag(env: DragEnv) {
-  let press: { pointerId: number; start: Point; startScroll: number; begin: () => Drag | null; dead: boolean } | null = null;
+  let press: Press | null = null;
   let drag: Drag | null = null;
+  let held = false; // the last touch was held: a click it still makes does not count, however late
   let pointer: Point = { x: 0, y: 0 };
   let frame = 0;
   let suppressClick = false;
@@ -246,6 +266,7 @@ export function createCanvasDrag(env: DragEnv) {
   function setBusy(el: HTMLElement | null, kind: DragMarks["dragging"]) {
     const root = env.frameDoc()?.documentElement;
     env.marks.dragging = kind;
+    env.onDragging(kind !== null);
     if (el && kind) {
       root?.setAttribute("data-wf-busy", "");
       el.setAttribute("data-wf-drag", kind);
@@ -257,6 +278,7 @@ export function createCanvasDrag(env: DragEnv) {
 
   function stop(): Drag | null {
     const done = drag;
+    clearTimeout(press?.hold?.timer);
     cancelAnimationFrame(frame);
     drag = null;
     press = null;
@@ -271,41 +293,66 @@ export function createCanvasDrag(env: DragEnv) {
   }
 
   /** The click of a press, if any, comes right after the pointer is up: from then on clicks count again. */
-  const settle = () => void setTimeout(() => (suppressClick = false), 0);
+  const settle = () => void setTimeout(() => (suppressClick = held), 0);
 
   function cancel() {
     if (!press) return;
     stop();
     // The button is still down; it may come up over the page or over the frame (see `release`).
     if (suppressClick) window.addEventListener("pointerup", settle, { capture: true, once: true });
-    env.onRelease();
+    env.onRelease(false);
   }
 
   function track(e: PointerEvent, at: Point) {
     if (!press || e.pointerId !== press.pointerId) return;
     if (e.buttons === 0) return cancel(); // the button came up where nobody could see it
     pointer = at;
-    if (!drag) {
-      if (press.dead || Math.hypot(at.x - press.start.x, at.y - press.start.y) * env.scale() < DRAG_THRESHOLD) return;
-      drag = press.begin();
+    if (!press.moved) {
+      const way = Math.hypot(at.x - press.start.x, at.y - press.start.y) * env.scale();
+      if (press.hold && !drag) {
+        if (way > HOLD_TRAVEL) cancel(); // it scrolls the page
+        return;
+      }
+      if (press.dead || way < DRAG_THRESHOLD) return;
+      drag ??= press.begin();
       if (!drag) {
         press.dead = true;
         return;
       }
+      press.moved = true;
       suppressClick = true;
       frame = requestAnimationFrame(tick);
     }
     update();
   }
 
+  /** The finger was held still: pick up what is under it. It follows once the finger moves. */
+  function pickUp() {
+    if (!press) return;
+    held = true;
+    suppressClick = true;
+    // The drag is measured from here.
+    press.start = pointer;
+    press.startScroll = scroller()?.scrollTop ?? 0;
+    drag = press.begin();
+    if (!drag) {
+      press.dead = true;
+      return;
+    }
+    navigator.vibrate?.(10);
+    env.redraw();
+  }
+
   function release(e: PointerEvent) {
     if (!press) return settle();
     if (e.pointerId !== press.pointerId) return;
+    const { moved, dead, hold, touch } = press;
     const done = stop();
     // At once, so the page never shows the old place for a frame.
-    if (done) flushSync(() => done.commit());
+    if (done && moved) flushSync(() => done.commit());
+    if (dead) hold?.onStill();
     settle();
-    env.onRelease();
+    env.onRelease(touch && !held && !moved);
   }
 
   // The parent page sees the pointer once it leaves the frame in browsers that do not keep sending it there.
@@ -314,6 +361,10 @@ export function createCanvasDrag(env: DragEnv) {
     return { x: (e.clientX - (r?.left ?? 0)) / env.scale(), y: (e.clientY - (r?.top ?? 0)) / env.scale() };
   };
   const host = {
+    // A second finger outside the frame; one inside it comes to `pressFrame`.
+    pointerdown: (e: PointerEvent) => {
+      if (press?.touch && e.pointerId !== press.pointerId) cancel();
+    },
     pointermove: (e: PointerEvent) => track(e, fromHost(e)),
     pointerup: release,
     pointercancel: (e: PointerEvent) => {
@@ -333,11 +384,18 @@ export function createCanvasDrag(env: DragEnv) {
     }
   }
 
-  function start(e: PointerEvent, at: Point, begin: () => Drag | null) {
+  /** A new press: what the last one left behind does not count any more. */
+  function forget() {
     cancel();
     suppressClick = false;
+    held = false;
+  }
+
+  function start(e: PointerEvent, at: Point, begin: () => Drag | null, onStill?: () => void) {
+    forget();
     pointer = at;
-    press = { pointerId: e.pointerId, start: at, startScroll: scroller()?.scrollTop ?? 0, begin, dead: false };
+    press = { pointerId: e.pointerId, touch: e.pointerType === "touch", start: at, startScroll: scroller()?.scrollTop ?? 0, begin, dead: false, moved: false };
+    if (onStill) press.hold = { timer: setTimeout(pickUp, HOLD_MS), onStill };
     listen(true);
     const target = e.target as Element;
     try {
@@ -350,9 +408,15 @@ export function createCanvasDrag(env: DragEnv) {
   const inFrame = (e: PointerEvent): Point => ({ x: e.clientX, y: e.clientY });
 
   return {
-    /** A press inside the frame: may become a drag of the element or item under it. */
+    /** A press inside the frame: may become a drag of the element or item under it, by touch after a hold. */
     pressFrame(e: PointerEvent, target: Element | null) {
-      start(e, inFrame(e), () => {
+      const touch = e.pointerType === "touch";
+      const onStill = () => {
+        const section = target?.closest<HTMLElement>("[data-wf-section]");
+        const el = elementAt(target);
+        if (section) env.onSelect(section.dataset.wfSection ?? "", el && elementPath(el));
+      };
+      const begin = () => {
         const el = elementAt(target);
         const section = el?.closest<HTMLElement>("[data-wf-section]");
         if (!el || !section || !el.isConnected) return null;
@@ -377,11 +441,12 @@ export function createCanvasDrag(env: DragEnv) {
           env.onSelect(section.dataset.wfSection ?? "", path);
         }
         return d;
-      });
+      };
+      start(e, inFrame(e), begin, touch ? onStill : undefined);
     },
     /** A press on the section handle, in the parent page. */
     pressSection(e: ReactPointerEvent, sectionId: string) {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || (e.pointerType === "touch" && !e.isPrimary)) return;
       e.preventDefault();
       start(e.nativeEvent, fromHost(e.nativeEvent), () => {
         const d = env.frameDoc();
@@ -394,10 +459,13 @@ export function createCanvasDrag(env: DragEnv) {
     move: (e: PointerEvent) => track(e, inFrame(e)),
     release,
     cancel,
+    forget,
     pressed: () => press !== null,
     dragging: () => drag !== null,
     /** Whether the click being handled is the end of a drag. */
     ignoresClick: () => suppressClick,
+    /** Whether the touch that ends now was a hold, not a tap. */
+    held: () => held,
   };
 }
 

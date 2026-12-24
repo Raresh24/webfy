@@ -91,6 +91,7 @@
 /* ---------- Groups ---------- */
 .lpanel__group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long page title is cut, it does not widen the panel */
   gap: var(--space-1);
   padding: var(--space-4) var(--space-3) var(--space-3);
 }
@@ -165,6 +166,7 @@
 .prows,
 .srows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   margin: 0;
   padding: 0;

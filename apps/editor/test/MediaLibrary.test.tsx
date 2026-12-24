@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -296,6 +296,18 @@ describe("MediaLibrary", () => {
     await act(flush);
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("a tap on the ground around the library closes it, at the click", async () => {
+    vi.mocked(listMedia).mockResolvedValue([]);
+    const { onClose } = setup();
+    await act(flush);
+    const ground = dialog().parentElement!;
+    fireEvent.pointerDown(ground);
+    fireEvent.mouseDown(ground);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(ground);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("a failed list load offers a retry", async () => {

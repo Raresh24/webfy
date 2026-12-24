@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "VITE_API_URL=http://api.test VITE_TURNSTILE_SITE_KEY=test vite build && python3 -I e2e/editor_smoke.py",
+    "e2e:mobile": "VITE_API_URL=http://api.test VITE_TURNSTILE_SITE_KEY=test vite build && python3 -I e2e/mobile_smoke.py",
     "e2e:webkit": "VITE_API_URL=http://api.test VITE_TURNSTILE_SITE_KEY=test vite build && python3 -I e2e/webkit_smoke.py"
   },
   "dependencies": {

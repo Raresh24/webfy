@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import SaveStatus from "../src/editor/SaveStatus";
 
@@ -20,6 +20,15 @@ describe("SaveStatus", () => {
     rerender(<SaveStatus status="saved" issues={[]} />);
     expect(screen.getByRole("status")).toHaveTextContent("");
     expect(screen.getByText("Saved")).toBeInTheDocument();
+  });
+
+  // iOS sends no mouse events for a tap on plain ground, only pointer events.
+  it("closes the problem list on a press outside", () => {
+    render(<SaveStatus status="invalid" issues={[{ path: "a", message: "Too long" }]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Fix 1 problem/ }));
+    expect(screen.getByText("Too long")).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByText("Too long")).not.toBeInTheDocument();
   });
 
   it("announces problems", () => {

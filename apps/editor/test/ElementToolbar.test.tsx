@@ -13,7 +13,7 @@ const { doc: withCards, sectionId: cardsId } = addSection(start, home.id, "cards
 const { doc: site, sectionId: textId } = addSection(withCards, home.id, "text", 2);
 
 function setup(id: string, path: string, { doc = site, writing = null as WritingState | null } = {}) {
-  const canvas = { write: vi.fn(), format: vi.fn() };
+  const canvas = { write: vi.fn(), format: vi.fn(), done: vi.fn(), reveal: vi.fn() };
   const onColour = vi.fn();
   const at = (d: SiteDocument) => d.pages[0]!.sections.find((s) => s.id === id)!;
   const env = setupEditor(

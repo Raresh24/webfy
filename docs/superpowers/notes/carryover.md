@@ -65,8 +65,8 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
     - Delete inside an input;
     - the wf-bg class across all section variants.
   - Control border contrast against WCAG 1.4.11: done in Plan 10 for fields (`--border-control`, 3.1:1). `slugifyPage` drops letters with no NFKD decomposition (ß, ø, ł).
-- **Smoke tests are not in CI.** `pnpm --filter editor e2e` (Chromium) and `e2e:webkit` (WebKitGTK, since Plan 10) need Python packages and a browser; wire it into CI when a runner with browsers exists.
-- **Not tested:** touch devices and screen readers (the editor is desktop-first; under 900 px it only shows a notice).
+- **Smoke tests are not in CI.** `pnpm --filter editor e2e` (Chromium), `e2e:webkit` (WebKitGTK, since Plan 10) and `e2e:mobile` (Chromium as a phone, since Plan 13) need Python packages and a browser; wire it into CI when a runner with browsers exists.
+- **Not tested:** screen readers. Touch: done in Plan 13 (the notice under 900 px is gone, the editor has a phone layout); real devices are under "From Plan 13 (open)".
 
 ### Done in Plan 4 (media)
 - Images have their own URL allow-list: `https:` and `/media/` only.
@@ -256,7 +256,7 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Liquid Glass as a look has no background orbs.** They belong to the page body, so a single section or card in that look shows the glass without them.
 - **A moved text leaves its place empty** and can cover its neighbours. By design; phones and tablets get the natural order.
 - **The element toolbar can cover a neighbour** of the selected element, never the element itself.
-- **Not in scope:** moving a text to another section, new loose text boxes, resizing boxes, dragging by touch.
+- **Not in scope:** moving a text to another section, new loose text boxes, resizing boxes. Dragging by touch: done in Plan 13.
 
 ### Done in Plan 11 (the last twelve Forme styles)
 - **Twelve packs, 40 in total: the whole atlas.** Bento Grid, Anti-Design Chaos, Isometric World, Scrollytelling, Kinetic Typography, Conversational UI, Command-Palette SaaS, Data-Dense Dashboard, RPG Quest UI, Spatial UI, Immersive 3D, Spotlight Cursor. No new section types: tiles are grid spans on the existing lists, bubbles are cards, cubes are gradients. Plan 8 had ruled them out because their widgets need markup.
@@ -286,3 +286,22 @@ Decisions and open items each later plan must pick up, grouped by the plan that 
 - **Very long addresses give 500.** R2 keys end at 1,024 bytes; a requested path beyond that makes the sites worker throw instead of answering 404 (older than Plan 12, found in its review).
 - **Real Safari is not tested.** All nine formats were uploaded through the UI, then played and seeked in Chromium and WebKitGTK, whose media layer (GStreamer) is not the one in Safari. Raw `.aac` files play in WebKitGTK but cannot seek (they carry no duration); `.m4a` has no such limit.
 - **No audio block in the editor.** Audio works on uploaded sites only; a site built in the editor cannot hold an audio file.
+
+### Done in Plan 13 (Webfy on phones)
+- **App pages** fit from 320 px up: the buttons of a site's row no longer lie over its name, controls are at least 40 px high, letters in fields are 16 px (an iPhone zooms in below that), and tooltips do not stay after a tap.
+- **Compact editor.** Up to 899 px wide, and on a big phone on its side (`(max-height: 480px) and (max-width: 1000px) and (pointer: coarse)`). The same query is in `useCompact.ts`, `compact.css` and `app.css`: change all three together. The panels are sheets over a bottom bar and stay mounted; the old "use a larger screen" notice is gone.
+- **Touch in the canvas**, in both layouts, chosen by `pointerType`: tap selects, a second tap writes, holding for 400 ms picks up what the mouse would drag. More travel, a second finger or a cancelled touch puts everything back. Page changes that arrive in the middle of a tap wait for its click.
+- **Dock.** In the compact layout the controls of the selection are a row above the bottom bar, and on top of the keyboard while writing. The preview gets extra room at its end while the keyboard is open, so that the last text of a page can be scrolled above it.
+- **Browser test.** `e2e:mobile` measures every screen at five sizes and drives the editor with touch events; it writes `docs/images/editor-phone.png`.
+
+### From Plan 13 (open)
+- **No real iPhone or Android was used.** Everything ran in Chromium's phone emulation, with a keyboard that is only reported, not shown. Check on devices: that the keyboard opens on the second tap, the dock above a real keyboard, a hold against a scroll in Safari, and the short vibration at pick-up (Android only).
+- **Fields in a sheet and the keyboard** were not checked on a device either: the sheet does not move for it, the browser has to scroll the field into sight.
+- **The bars do not use the area around the notch and the home indicator.** `viewport-fit=cover` was tried and taken out, so the browser keeps the page clear of them.
+- **Free moves only in the Desktop preview.** On a phone, holding a text says "Switch to Desktop to move this freely"; the size buttons say the same when the size is not known.
+- **Narrow phones scroll the dock sideways** to reach the last controls of a text (at 320 px Italic and Text colour).
+- **A pen works like a mouse:** it writes with a double tap.
+- **A tablet with the desktop layout** keeps the small controls of the desktop, for example the kind picker (29 and 46 px).
+- **Presses in the preview do not reach the editor's page.** `PreviewFrame` repeats each one as a `pointerdown` on the iframe element; a new menu or popup must close on that event (not on `mousedown` or `click`).
+- **Deleting from the dock with a keyboard** drops the focus to the page body, and deleting from the tall Sections sheet shows no notice (the canvas with it is covered). Undo works in both.
+- **`e2e:webkit` has no touch:** Safari's engine was tested with a mouse only.

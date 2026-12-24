@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Section } from "@webfy/schema";
-import { SectionTile, sectionLabel } from "../panels/sectionMeta";
+import { sectionLabel } from "../panels/sectionMeta";
 import { backgroundBehind } from "./cssColor";
 import { findElement, findSection, visibleRect } from "./frameDom";
 import { BAR_HEIGHT, barTop, placeBeside, type Rect } from "./geometry";
 import type { Measured } from "./PreviewFrame";
+import SectionToolbar from "./SectionToolbar";
 import type { DragMarks } from "./useCanvasDrag";
 import "./canvas.css";
 
 type Props = {
+  /** Marks and "+" only: the controls are in the dock (TouchDock). */
+  compact?: boolean;
   frameDoc: () => Document | null;
   scale: () => number;
   marks: DragMarks;
@@ -224,53 +227,26 @@ export default function SelectionOverlay(props: Props) {
       </div>
       {plusButton("plusHovered", hovered)}
       {plusButton("plusSelected", selected)}
-      <div ref={set("bar")} className="overlay__bar" style={{ height: BAR_HEIGHT }} hidden {...hover}>
-        {selected && (
-          <div className="overlay__tools" role="toolbar" aria-label={`${sectionLabel(selected.type)} section`}>
-            <button
-              type="button"
-              className="overlay__btn overlay__handle"
-              tabIndex={-1} // the arrows do the same from the keyboard
-              aria-label={`Drag to reorder ${sectionLabel(selected.type)}`}
-              data-tooltip="Drag to reorder"
-              onPointerDown={(e) => props.onHandleDown(e, selected.id)}
-            >
-              <GripVertical size={14} aria-hidden="true" />
-            </button>
-            <SectionTile type={selected.type} size="sm" />
-            <span className="overlay__name">{sectionLabel(selected.type)}</span>
-            <button
-              type="button"
-              className="overlay__btn"
-              aria-label="Move section up"
-              data-tooltip="Move up"
-              disabled={index === 0}
-              onClick={() => props.onMoveSection(index, index - 1)}
-            >
-              <ArrowUp size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="overlay__btn"
-              aria-label="Move section down"
-              data-tooltip="Move down"
-              disabled={index === sections.length - 1}
-              onClick={() => props.onMoveSection(index, index + 1)}
-            >
-              <ArrowDown size={14} aria-hidden="true" />
-            </button>
-            <button type="button" className="overlay__btn" aria-label="Duplicate section" data-tooltip="Duplicate" onClick={() => props.onDuplicateSection(selected.id)}>
-              <Copy size={14} aria-hidden="true" />
-            </button>
-            <button type="button" className="overlay__btn" aria-label="Delete section" data-tooltip="Delete" onClick={() => props.onDeleteSection(selected.id)}>
-              <Trash2 size={14} aria-hidden="true" />
-            </button>
+      {!props.compact && (
+        <>
+          <div ref={set("bar")} className="overlay__bar" style={{ height: BAR_HEIGHT }} hidden {...hover}>
+            {selected && (
+              <SectionToolbar
+                section={selected}
+                index={index}
+                count={sections.length}
+                handle={(e) => props.onHandleDown(e, selected.id)}
+                onMove={(to) => props.onMoveSection(index, to)}
+                onDuplicate={() => props.onDuplicateSection(selected.id)}
+                onDelete={() => props.onDeleteSection(selected.id)}
+              />
+            )}
           </div>
-        )}
-      </div>
-      <div ref={set("controls")} className="overlay__controls" style={{ height: BAR_HEIGHT }}>
-        {props.elementControls}
-      </div>
+          <div ref={set("controls")} className="overlay__controls" style={{ height: BAR_HEIGHT }}>
+            {props.elementControls}
+          </div>
+        </>
+      )}
     </div>
   );
 }

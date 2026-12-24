@@ -50,6 +50,14 @@ describe("the first-time hint", () => {
     for (const line of ["Click to select.", "Double-click to write.", "Drag to move."]) expect(hint()).toHaveTextContent(line);
   });
 
+  it("says what a finger does where there is one", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} }));
+    await open();
+    for (const line of ["Tap to select.", "Tap again to write.", "Hold a card to move it."]) expect(hint()).toHaveTextContent(line);
+    expect(hint()).not.toHaveTextContent("lick");
+    vi.unstubAllGlobals();
+  });
+
   it("goes away with Got it, for good", async () => {
     const view = await open();
     await userEvent.click(screen.getByRole("button", { name: "Got it" }));

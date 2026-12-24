@@ -5,26 +5,14 @@
   --panel-right: 320px;
   display: grid;
   grid-template-columns: var(--panel-left) minmax(0, 1fr) var(--panel-right);
-  grid-template-rows: auto var(--topbar-height) minmax(0, 1fr);
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
   grid-template-areas:
-    "notice notice notice"
     "top top top"
     "left canvas right";
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--grey-100);
-}
-
-.editor__small-screen {
-  grid-area: notice;
-  display: none;
-  padding: var(--space-2) var(--space-4);
-  background: var(--accent-soft);
-  border-bottom: 1px solid var(--accent-soft-border);
-  color: var(--accent-text);
-  font-size: var(--text-sm);
-  text-align: center;
 }
 
 /* ---------- Top bar: the same three columns as the body below it ---------- */
@@ -68,7 +56,7 @@
     color var(--duration) var(--ease);
 }
 
-/* The label is visible on wide screens; the tooltip is only for the icon-only (narrow) form. */
+/* The label is in sight; the tooltip is for the icon alone (compact.css). */
 .ed-back::after {
   display: none;
 }
@@ -408,29 +396,6 @@
 
 .ed-missing .btn {
   margin-top: var(--space-3);
-}
-
-/* ---------- Small screens: usable, with a notice ---------- */
-@media (max-width: 899px) {
-  .editor {
-    --panel-left: 200px;
-    --panel-right: 240px;
-    min-width: 760px;
-    overflow-x: auto;
-  }
-
-  .editor__small-screen {
-    display: block;
-  }
-
-  .ed-back {
-    font-size: 0;
-    gap: 0;
-  }
-
-  .ed-back::after {
-    display: block;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -10,7 +10,7 @@ import SiteForm from "./SiteForm";
 import ThemeForm from "./ThemeForm";
 import "./inspector.css";
 
-type Tab = "selection" | "site" | "theme";
+export type Tab = "selection" | "site" | "theme";
 const TABS: { value: Tab; label: string }[] = [
   { value: "selection", label: "Selection" },
   { value: "site", label: "Site" },
@@ -32,12 +32,17 @@ type Props = {
   /** Bring the element's text colour forward, then call `onColourFocused`. */
   focusColour?: boolean;
   onColourFocused?: () => void;
+  /** The open tab, and how to open another one. The inspector keeps it itself when these are left out. */
+  tab?: Tab;
+  onTab?: (tab: Tab) => void;
 };
 
 export default function Inspector(props: Props) {
   const { doc, selection, apply, selectedElement = null, elementPick = 0, measuredSize = null, shown = null, onSelectElement, focusColour = false, onColourFocused } = props;
   const base = useId();
-  const [tab, setTab] = useState<Tab>("selection");
+  const [ownTab, setOwnTab] = useState<Tab>("selection");
+  const tab = props.tab ?? ownTab;
+  const setTab = props.onTab ?? setOwnTab;
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ selection: null, site: null, theme: null });
 
   // Picking a page, a section or an element (in the preview or the panels) brings its settings forward.

@@ -110,6 +110,13 @@ describe("preview rendering", () => {
     expect(PREVIEW_CSS).toMatch(/\[data-wf-section\]:hover\{outline:calc\(2px \/ var\(--wf-ed-scale, 1\)\) solid rgba\(79,107,255,\.7\)/);
   });
 
+  it("a finger on the page selects no text and opens no menu, except in the text being written", () => {
+    expect(PREVIEW_CSS).toContain("html{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}");
+    expect(PREVIEW_CSS).toContain("[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}");
+    // A tap leaves :hover behind.
+    expect(PREVIEW_CSS).toMatch(/@media \(hover:hover\)\{\[data-wf-section\]:hover\{/);
+  });
+
   it("keeps an emptied inline field clickable", () => {
     expect(PREVIEW_CSS).toMatch(/\[data-wf-field\]:empty\{[^}]*min-height:/);
   });

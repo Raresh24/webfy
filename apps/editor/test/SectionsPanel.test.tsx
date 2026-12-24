@@ -61,6 +61,15 @@ describe("SectionsPanel", () => {
     expect(types()).toEqual(["navbar", "hero", "text", "footer"]);
   });
 
+  // iOS sends no mouse events for a tap on plain ground, only pointer events.
+  it("closes the row menu on a press outside", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Options for Hero" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("Duplicate adds a copy right after and selects it", async () => {
     const { ed, types, user, home } = setup();
     await user.click(screen.getByRole("button", { name: "Options for Hero" }));
@@ -148,6 +157,32 @@ describe("SectionsPanel", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     expect(types()).toHaveLength(4);
+  });
+
+  // Closed by the click, the last event of a tap: closed any earlier, the click would land on what is under it.
+  it("a tap on the ground around the dialog closes it, at the click", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Add section" }));
+    const ground = screen.getByRole("dialog").parentElement!;
+    fireEvent.pointerDown(ground);
+    fireEvent.mouseDown(ground);
+    fireEvent.pointerUp(ground);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(ground);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a press in the dialog that ends on the ground around it does not close it", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Add section" }));
+    const ground = screen.getByRole("dialog").parentElement!;
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "Add a section" }));
+    fireEvent.pointerUp(ground);
+    fireEvent.click(ground); // the browser's click goes to what both have in common
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.pointerDown(ground);
+    fireEvent.click(ground);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows an empty state for a page with no sections", () => {

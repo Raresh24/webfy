@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ImageOff, ImageUp, LoaderCircle, RotateCw, Trash2, TriangleAlert, X } from "lucide-react";
 import { ApiError, type MediaItem } from "../../lib/api";
 import { errorMessage } from "../../lib/errors";
+import { useBackdropClose } from "../panels/useBackdropClose";
 import { thumbUrl, UnsavedChangesError, useMediaContext, type UploadEntry } from "./useMedia";
 import "../panels/panels.css";
 import "./media.css";
@@ -48,6 +49,7 @@ function LibraryDialog({ mode, limit, onPick, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLUListElement>(null);
   const mounted = useRef(true);
+  const backdrop = useBackdropClose(onClose);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -172,9 +174,7 @@ function LibraryDialog({ mode, limit, onPick, onClose }: Props) {
   return createPortal(
     <div
       className="modal"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...backdrop}
       onDragOver={onDragOver}
       onDragLeave={(e) => {
         if (!dialogRef.current?.contains(e.relatedTarget as Node | null)) setDragging(false);

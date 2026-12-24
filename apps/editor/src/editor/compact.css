@@ -1,0 +1,752 @@
+/*
+ * The editor below 900 px, and on a big phone on its side (useCompact has the same query): the page fills the screen, the panels are
+ * sheets, and a bar at the thumb opens them. Loaded last, to win over the panels' own files.
+ */
+.editor__panel[hidden] {
+  display: none;
+}
+
+@media (max-width: 899px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
+  /* ---------- Shell ---------- */
+  .editor {
+    --bar-pad: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "top"
+      "canvas"
+      "dock"
+      "sheet"
+      "bar";
+    overflow: clip; /* not hidden: focus in a sheet that slides in must not scroll the whole editor */
+  }
+
+  /* The dock slot, between the page and the sheet, is for the controls of what is selected. */
+  .editor[data-sheet] {
+    grid-template-rows: auto minmax(0, 1fr) auto 55% auto;
+  }
+
+  /* ---------- Top bar: back, name over status, undo, redo, publish; a save problem below ---------- */
+  .ed-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 26px 22px;
+    column-gap: var(--space-1);
+    padding: 0 var(--bar-pad) 0 var(--space-1);
+  }
+
+  .ed-topbar__start,
+  .ed-topbar__center,
+  .ed-topbar__end {
+    display: contents;
+  }
+
+  .ed-topbar__start .mark {
+    display: none;
+  }
+
+  .ed-back,
+  .ed-topbar__history,
+  .pub {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+
+  /* The icon alone; the name stays for screen readers. */
+  .ed-back {
+    grid-column: 1;
+    justify-content: center;
+    gap: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .ed-back svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ed-topbar__name {
+    grid-area: 1 / 2;
+    align-self: end;
+    line-height: 20px;
+  }
+
+  .ed-topbar .save-status {
+    position: static;
+    grid-area: 2 / 2;
+    align-self: start;
+    line-height: 16px;
+  }
+
+  .ed-topbar .save {
+    min-width: 0;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+  }
+
+  .ed-topbar .save svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .ed-topbar__history {
+    grid-column: 3;
+    gap: 0;
+  }
+
+  .ed-topbar__history svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pub {
+    position: static;
+    grid-column: 4;
+  }
+
+  .ed-topbar[data-problem] .ed-topbar__name {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+
+  .ed-topbar[data-problem] .save-status {
+    grid-area: 3 / 1 / auto / -1;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0 calc(var(--bar-pad) * -1) 0 calc(var(--space-1) * -1);
+    padding: 2px var(--space-3);
+    border-top: 1px solid var(--danger-soft-border);
+    background: var(--danger-soft);
+  }
+
+  .ed-topbar[data-problem] .save {
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .ed-topbar[data-problem] .save svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ed-topbar .save__toggle {
+    height: 40px;
+    padding: 0 var(--space-3);
+    background: var(--surface);
+  }
+
+  /* Placed by the top bar, so that it starts under it, the line of a save problem included. */
+  .save__popover {
+    top: calc(100% + var(--space-2));
+    right: var(--space-2);
+    left: var(--space-2);
+    width: auto;
+    max-width: 420px;
+    max-height: calc(100dvh - 180px);
+    margin-left: auto;
+    overflow-y: auto;
+  }
+
+  .save-status .save__popover {
+    margin-right: auto; /* under its button, in the middle */
+  }
+
+  .pub__url {
+    min-height: 44px;
+  }
+
+  /* ---------- Canvas ---------- */
+  .canvas__stage {
+    margin: 0;
+  }
+
+  .canvas__device,
+  .canvas__page {
+    border-radius: 0;
+  }
+
+  .canvas__device {
+    box-shadow: 0 0 0 1px var(--canvas-dot);
+  }
+
+  .canvas__float {
+    right: var(--space-3);
+    bottom: var(--space-3);
+    left: var(--space-3);
+  }
+
+  .canvas-hint {
+    align-self: center;
+  }
+
+  .canvas-hint__done {
+    height: 40px;
+  }
+
+  /* ---------- Dock: the controls of what is selected, one row between the page and the bottom bar ---------- */
+  .editor__dock {
+    grid-area: dock;
+    position: relative;
+    z-index: 4; /* over the "+" at the end of the page */
+    min-width: 0;
+  }
+
+  .dock {
+    height: 49px; /* EditorPage has the same number */
+  }
+
+  .dock__row {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--space-1);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .dock .overlay__tools {
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dock__row > .overlay__tools {
+    flex: 1;
+    min-width: 0;
+    padding-left: var(--space-2);
+  }
+
+  .dock .overlay__name {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .dock .overlay__btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+  }
+
+  .dock .overlay__btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dock .overlay__btn.eltools__named {
+    width: auto;
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .dock .eltools__done {
+    color: var(--accent-text);
+  }
+
+  .dock .eltools__line {
+    flex: none;
+    height: 20px;
+    margin: 0 var(--space-1);
+  }
+
+  .dock .eltools__size {
+    flex: none;
+    font-size: var(--text-sm);
+  }
+
+  .dock .eltools__dot {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* The way back to the section and the way to all settings stay; what is between them scrolls. */
+  .dock__section .tile {
+    background: var(--type-ink);
+    color: var(--on-accent);
+  }
+
+  .dock__section .tile svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dock__scroll {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: solid var(--border);
+    border-width: 0 1px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .dock__scroll .overlay__tools {
+    width: max-content;
+  }
+
+  /* The row would cut it off, and its height would scroll. */
+  .dock [data-tooltip]::after {
+    display: none;
+  }
+
+  /* While writing: on top of the keyboard, over the bars. */
+  .editor[data-keyboard] .editor__dock {
+    z-index: 7;
+  }
+
+  .editor[data-keyboard] .dock__row {
+    position: fixed;
+    right: 0;
+    bottom: var(--keyboard);
+    left: 0;
+    height: 49px;
+    padding: 0 max(var(--space-1), env(safe-area-inset-right)) 0 max(var(--space-1), env(safe-area-inset-left));
+  }
+
+  .editor[data-keyboard] .canvas__float {
+    position: fixed;
+    bottom: calc(var(--keyboard) + 49px + var(--space-3));
+  }
+
+  /* ---------- Sheets ---------- */
+  .editor__panel {
+    position: relative;
+    z-index: 5; /* over the canvas and its toolbars (3), under the bars, menus (60) and dialogs (70) */
+    grid-area: sheet;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+    overscroll-behavior: contain;
+    scroll-padding: 60px 0 var(--space-4); /* the head stays in place over what scrolls */
+  }
+
+  .editor[data-slide] .editor__panel {
+    --sheet-from: translateY(100%);
+    animation: sheet-in 160ms var(--ease);
+  }
+
+  .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    height: 52px;
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .sheet-head__title {
+    flex: 1;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+
+  /* The inspector's tabs say where you are, so its head is only two buttons, on the line of the tabs. */
+  .editor__panel--right .sheet-head {
+    justify-content: flex-end;
+    width: max-content;
+    margin: 0 0 -52px auto;
+    padding-left: 0;
+    border: 0;
+    background: none;
+  }
+
+  .editor__panel--right .sheet-head__title {
+    display: none;
+  }
+
+  .editor__panel--right .insp-tabs-bar {
+    height: 52px;
+    padding: 4px 96px 4px var(--space-3);
+  }
+
+  /* ---------- Bottom bar ---------- */
+  .ed-bottombar {
+    grid-area: bar;
+    position: relative;
+    z-index: 6; /* a sheet slides in behind it */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) env(safe-area-inset-bottom) var(--space-1);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .ed-bottombar__items {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 336px;
+  }
+
+  .ed-bottombar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 48px;
+    margin: 4px 1px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 14px;
+    cursor: pointer;
+    transition:
+      background-color var(--duration) var(--ease),
+      color var(--duration) var(--ease);
+  }
+
+  .ed-bottombar__item[aria-expanded="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .ed-bottombar__item:focus-visible {
+    outline: 2px solid transparent; /* forced colors */
+    box-shadow: var(--focus-ring);
+  }
+
+  .ed-bottombar .segmented {
+    flex: none;
+  }
+
+  .ed-bottombar .segmented__btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ed-bottombar .segmented__btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* ---------- Pages and sections ---------- */
+  .prow,
+  .srow {
+    min-height: 44px;
+  }
+
+  .prow__main,
+  .srow__main {
+    font-size: var(--text-md);
+  }
+
+  .prow__main {
+    gap: var(--space-3);
+  }
+
+  .srow__handle {
+    width: 40px;
+    margin-left: 0;
+  }
+
+  .srow__handle svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .row-menu__trigger {
+    width: 40px;
+    height: 40px;
+  }
+
+  .row-menu__item {
+    height: 40px;
+    font-size: var(--text-md);
+  }
+
+  .lpanel__add,
+  .insp-add {
+    height: 44px;
+    padding: 0 var(--space-3);
+  }
+
+  .add-page__input {
+    height: 44px;
+  }
+
+  .add-page .btn--sm {
+    height: 44px;
+  }
+
+  /* ---------- Inspector ---------- */
+  .insp-tabs__tab,
+  .insp-seg__btn {
+    height: 40px;
+  }
+
+  .insp-seg__btn {
+    font-size: var(--text-sm);
+  }
+
+  .insp-seg--stacked .insp-seg__btn {
+    height: 48px;
+  }
+
+  .input.insp-input,
+  .insp-affix {
+    height: 44px;
+  }
+
+  .insp-switch {
+    min-height: 40px;
+  }
+
+  .insp-mini {
+    width: 40px;
+    height: 40px;
+  }
+
+  .insp-list__item {
+    padding-top: 2px;
+  }
+
+  .insp-item__bar,
+  .insp-picker {
+    min-height: 44px;
+  }
+
+  .insp-item__toggle {
+    height: 44px;
+  }
+
+  .insp-back {
+    height: 40px;
+  }
+
+  /* Taller to the finger, not to the eye. */
+  .insp-same {
+    margin: -10px 0;
+    padding: 10px 0;
+  }
+
+  .insp-stepper {
+    grid-template-columns: 44px 1fr 44px;
+    height: 44px;
+  }
+
+  .insp-dot {
+    width: 36px;
+    height: 36px;
+  }
+
+  .insp-colors {
+    max-width: 420px;
+  }
+
+  .insp-fontlist {
+    max-height: 220px; /* five rows: less than the sheet, so there is always something else to scroll by */
+  }
+
+  .insp-fontlist__item {
+    height: 44px;
+    line-height: 44px;
+    contain-intrinsic-height: 44px;
+  }
+
+  /* The styles in two rows that scroll sideways: a tall list in a sheet would catch the scrolling finger. */
+  .insp-styles-scroll,
+  .insp-picker__panel .insp-styles-scroll {
+    grid-template-rows: auto auto;
+    grid-template-columns: none;
+    grid-auto-columns: 84px;
+    grid-auto-flow: column;
+    max-height: none;
+    margin: 0 calc(var(--space-4) * -1);
+    padding: 4px var(--space-4) 8px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+  }
+
+  .img-field__disclose {
+    min-height: 40px;
+  }
+
+  .img-row__handle {
+    width: 40px;
+    height: 44px;
+    margin-left: -8px;
+  }
+
+  /* ---------- Dialogs ---------- */
+  .modal {
+    place-items: center;
+    grid-template-rows: minmax(0, 1fr); /* the height that is left: 100% of it for the dialog */
+    padding: 12px;
+    overflow: hidden;
+  }
+
+  .modal__dialog,
+  .modal__dialog.media-lib {
+    max-height: 100%;
+  }
+
+  .modal__dialog.add-section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .add-section__list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal__head {
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  }
+
+  .modal__head .icon-btn {
+    flex: none;
+  }
+
+  .media-lib__bar {
+    padding: 0 var(--space-4) var(--space-3);
+  }
+
+  .media-lib__uploads {
+    margin: 0 var(--space-4) var(--space-3);
+  }
+
+  .media-lib__body {
+    min-height: 0;
+    padding: var(--space-1) var(--space-4) var(--space-4);
+    overscroll-behavior: contain;
+  }
+
+  .media-lib__foot {
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  /* 28 px to the eye, 40 px to the finger. */
+  .media-tile__delete::before {
+    content: "";
+    position: absolute;
+    inset: -7px; /* from inside the 1 px border */
+  }
+}
+
+@media (max-width: 599px) {
+  .add-section__list {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 var(--space-1) var(--space-2);
+  }
+
+  .add-section__option {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .add-section__count {
+    display: none; /* its column would leave the description four words a line */
+  }
+
+  .modal__dialog,
+  .modal__dialog.add-section,
+  .modal__dialog.media-lib {
+    width: 100%;
+  }
+}
+
+/* Narrow phones: the words of Publish matter more than its icon, and so does the site's name. */
+@media (max-width: 389px) {
+  .pub .btn {
+    padding: 0 var(--space-3);
+  }
+
+  .pub .btn svg:not(.save__spin),
+  .ed-topbar:not([data-problem]) .lucide-circle-dashed {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) and (min-height: 481px), (max-width: 519px) {
+  /* Over the canvas, which keeps its size and place under it. */
+  .editor[data-tall][data-sheet] .editor__panel {
+    grid-row: canvas-start / sheet-end;
+  }
+
+  .editor[data-tall][data-sheet] .editor__canvas {
+    visibility: hidden;
+  }
+}
+
+/* A phone on its side: the sheet stands next to the page, and the bars get lower. */
+@media (max-height: 480px) and (min-width: 520px) and (max-width: 899px), (max-height: 480px) and (min-width: 520px) and (max-width: 1000px) and (pointer: coarse) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "top top"
+      "canvas sheet"
+      "dock sheet"
+      "bar bar";
+  }
+
+  .editor[data-sheet] {
+    grid-template-columns: minmax(0, 1fr) 50%;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+
+  .ed-topbar {
+    grid-template-rows: 23px 21px;
+  }
+
+  .editor__panel {
+    border-top: 0;
+    border-left: 1px solid var(--border-strong);
+  }
+
+  .editor[data-slide] .editor__panel {
+    --sheet-from: translateX(100%); /* no animation of its own: another name would play when the phone is turned */
+  }
+
+  .sheet-head .sheet-head__tall {
+    display: none;
+  }
+
+  .editor__panel--right .insp-tabs-bar {
+    padding-right: 56px;
+  }
+
+  .ed-bottombar__item {
+    flex-direction: row;
+    gap: 6px;
+    height: 40px;
+    margin: 2px 1px;
+    font-size: var(--text-sm);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: var(--sheet-from);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor[data-slide] .editor__panel {
+    animation: none;
+  }
+}
+
+@media (max-width: 899px) and (hover: hover), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) and (hover: hover) {
+  .ed-back::after {
+    display: block;
+    font-size: var(--text-xs);
+  }
+}

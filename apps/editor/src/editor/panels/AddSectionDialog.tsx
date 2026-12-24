@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { SECTION_TYPES, type SectionType } from "@webfy/renderer";
+import { useBackdropClose } from "./useBackdropClose";
 import "./panels.css";
 
 type Props = {
@@ -39,6 +40,7 @@ export default function AddSectionDialog({ onPick, onClose, hint }: Props) {
   const hintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
+  const backdrop = useBackdropClose(onClose);
 
   // Focus the first option on open; give focus back to whatever opened the dialog on close.
   useEffect(() => {
@@ -74,9 +76,7 @@ export default function AddSectionDialog({ onPick, onClose, hint }: Props) {
   return createPortal(
     <div
       className="modal"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...backdrop}
     >
       <div
         ref={dialogRef}

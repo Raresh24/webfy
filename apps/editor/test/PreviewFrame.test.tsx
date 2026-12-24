@@ -1,12 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fontFacesFor } from "@webfy/renderer";
 import { createEmptySite, createStarterSite, type SiteDocument } from "@webfy/schema";
 import PreviewFrame, { type CanvasApi } from "../src/editor/canvas/PreviewFrame";
 import { addSection, moveSection, removeSection, setElementStyle, updateSectionProp } from "../src/editor/ops";
 import { mediaBase } from "../src/lib/api";
 import { previewFontUrl } from "../src/lib/fonts";
-import { dragBy, frameCallbacks, layOut, loadFrame, moveTo, pointer, press, release, type Box } from "./canvasHarness";
+import { dragBy, frameCallbacks, layOut, loadFrame, moveTo, pointer, press, release, touch, type Box } from "./canvasHarness";
 
 const site = createStarterSite("Cafe");
 const home = site.pages[0]!;
@@ -699,6 +699,457 @@ describe("PreviewFrame", () => {
       expect(title).toHaveAttribute("data-wf-el", `${heroId}:title`);
       rerender({ doc: withCards });
       expect(title).not.toHaveAttribute("data-wf-el");
+    });
+
+    describe("by touch", () => {
+      beforeEach(() => void vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+      const wait = (ms = 0) => act(() => void vi.advanceTimersByTime(ms));
+      const card = "items.0.title";
+
+      it("a tap selects, a tap on the text that is selected writes there", () => {
+        const { d, get, calls, rerender } = mount();
+        touch.tap(get(heroId, "title"));
+        expect(calls.onSelect).toHaveBeenLastCalledWith(heroId);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("title");
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+        rerender({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "title"));
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable", "plaintext-only");
+      });
+
+      it("a tap on the caret's own text only moves the caret; one on another element ends the writing and selects", () => {
+        const { d, get, calls, rerender } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "title"));
+        const title = get(heroId, "title");
+        expect(touch.tap(title)).toBe(true);
+        expect(title).toHaveAttribute("contenteditable");
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        touch.tap(get(heroId, "subtitle"));
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("subtitle");
+        rerender({ selectedElement: "subtitle" });
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+      });
+
+      it("a tap on a selected card or section selects only", () => {
+        const { d, get } = mount({ selectedSectionId: cardsId, selectedElement: "items.0" });
+        touch.tap(get(cardsId, "items.0", "item"));
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+      });
+
+      it("a click of the mouse on a selected text still does not write, also after a tap", () => {
+        const { d, get } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "subtitle"));
+        press(get(heroId, "title"), 110, 210);
+        release(get(heroId, "title"), 110, 210);
+        fireEvent.click(get(heroId, "title"));
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+      });
+
+      it("holding a card for 400 ms picks it up, and moving swaps it", () => {
+        const vibrate = vi.fn();
+        vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { vibrate }));
+        const { get, calls } = mount({ device: "phone" });
+        const el = get(cardsId, card);
+        touch.hold(el, 110, 820, 399);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        wait(1);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("items.0");
+        expect(get(cardsId, "items.0", "item")).toHaveAttribute("data-wf-drag", "item");
+        expect(vibrate.mock.calls).toEqual([[10]]);
+        expect(touch.move(el, 112, 820)).toBe(false); // the very first move must not scroll
+        touch.move(el, 910, 840);
+        expect(touch.up(el, 910, 840)).toBe(false); // no click follows
+        expect(calls.onMoveItem.mock.calls).toEqual([[cardsId, "items", 0, 2]]);
+        expect(calls.onSelectElement).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
+      });
+
+      it("a held card that is not moved stays where it is, selected, and nothing is written", () => {
+        const { d, get, calls, rerender } = mount();
+        const el = get(cardsId, card);
+        touch.hold(el, 110, 820, 1500);
+        rerender({ selectedSectionId: cardsId, selectedElement: "items.0" });
+        touch.move(el, 111, 821);
+        expect(touch.up(el, 111, 821)).toBe(false);
+        expect(calls.onMoveItem).not.toHaveBeenCalled();
+        expect(calls.onSelectElement.mock.calls).toEqual([["items.0"]]);
+        expect(d.querySelector("[data-wf-drag], [contenteditable]")).toBeNull();
+        wait();
+        expect(touch.tap(get(cardsId, card))).toBe(true); // the next tap counts again
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith(card);
+      });
+
+      it("a held title moves in the desktop preview, from where the finger was when it was picked up", () => {
+        const { get, calls } = mount();
+        const title = get(heroId, "title");
+        touch.down(title, 110, 210);
+        touch.move(title, 114, 213); // within what a still finger does
+        wait(400);
+        touch.move(title, 174, 243);
+        touch.up(title, 174, 243);
+        expect(calls.onMoveElement.mock.calls).toEqual([[heroId, "title", 60, 30]]);
+      });
+
+      it("in the phone preview a held title gives the notice, and is selected like a slow tap", () => {
+        const { d, get, calls } = mount({ device: "phone" });
+        const title = get(heroId, "title");
+        touch.hold(title, 110, 210);
+        expect(calls.onNotice.mock.calls).toEqual([["Switch to Desktop to move this freely"]]);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        expect(touch.up(title, 110, 210)).toBe(false);
+        expect(calls.onSelectElement.mock.calls).toEqual([["title"]]);
+        expect(calls.onMoveElement).not.toHaveBeenCalled();
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+      });
+
+      it("a finger that moves at once scrolls: nothing is picked up, and a change that waited is shown", () => {
+        const { get, calls, rerender } = mount();
+        const el = get(cardsId, card);
+        touch.down(el, 110, 820);
+        rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", "Changed meanwhile") });
+        expect(get(heroId, "title")).not.toHaveTextContent("Changed meanwhile");
+        expect(touch.move(el, 110, 811)).toBe(true); // the browser may scroll
+        wait();
+        expect(get(heroId, "title")).toHaveTextContent("Changed meanwhile");
+        wait(1000);
+        touch.move(el, 110, 500);
+        touch.cancel(el);
+        wait();
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        expect(calls.onMoveItem).not.toHaveBeenCalled();
+        rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", "Later") });
+        expect(get(heroId, "title")).toHaveTextContent("Later");
+      });
+
+      it("the 8 px of travel are px of the screen, not of the page", () => {
+        class RO {
+          constructor(private cb: (e: { contentRect: { width: number; height: number } }[]) => void) {}
+          observe() {
+            this.cb([{ contentRect: { width: 320, height: 500 } }]); // a quarter of 1280
+          }
+          disconnect() {}
+        }
+        vi.stubGlobal("ResizeObserver", RO);
+        const { get, calls } = mount();
+        touch.down(get(cardsId, card), 110, 820);
+        touch.move(get(cardsId, card), 134, 820); // 6 px on the screen
+        wait(400);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("items.0");
+        vi.unstubAllGlobals();
+      });
+
+      it.each([
+        ["a cancelled touch", (el: Element) => void touch.cancel(el)],
+        ["a second finger", (el: Element) => void touch.secondFinger(el, 300, 900)],
+      ])("%s during a hold or a drag puts everything back, and later edits show", (_, stop) => {
+        const { d, get, calls, rerender } = mount();
+        const el = get(cardsId, card);
+        const change = (title: string) => {
+          rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", title) });
+          wait();
+        };
+        touch.down(el, 110, 820);
+        stop(el);
+        wait(1000);
+        expect(d.querySelector("[data-wf-drag]")).toBeNull();
+        change("One");
+        expect(get(heroId, "title")).toHaveTextContent("One");
+
+        touch.hold(el, 110, 820);
+        touch.move(el, 910, 840);
+        change("Two");
+        expect(get(heroId, "title")).not.toHaveTextContent("Two");
+        stop(el);
+        wait();
+        expect(d.querySelector("[data-wf-drag], [data-wf-busy]")).toBeNull();
+        expect(get(cardsId, "items.0", "item").getAttribute("style") ?? "").toBe("");
+        expect(get(heroId, "title")).toHaveTextContent("Two");
+        touch.move(el, 200, 840);
+        pointer(el, "pointerup", 200, 840, 0, { pointerId: 7, pointerType: "touch" });
+        expect(calls.onMoveItem).not.toHaveBeenCalled();
+        expect(touch.tap(get(heroId, "subtitle"))).toBe(true);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("subtitle");
+      });
+
+      it("a second finger does not start a hold of its own", () => {
+        const { get, calls } = mount();
+        touch.down(get(heroId, "title"), 110, 210);
+        touch.move(get(heroId, "title"), 110, 180);
+        touch.secondFinger(get(cardsId, card), 110, 820);
+        wait(1000);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+      });
+
+      it("a second finger in the text being written ends the hold of the first one", () => {
+        const { get, calls, rerender } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "title"));
+        touch.down(get(cardsId, card), 110, 820);
+        rerender({ doc: updateSectionProp(withCards, home.id, cardsId, "heading", "Waited") });
+        touch.secondFinger(get(heroId, "title"), 110, 210);
+        wait(1000);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable");
+        expect(get(cardsId, "heading")).toHaveTextContent("Waited");
+      });
+
+      it("a second finger ends the drag of a section by its handle, and starts none", () => {
+        const { d, calls } = mount({ selectedSectionId: heroId });
+        const handle = screen.getByRole("button", { name: "Drag to reorder Hero", hidden: true });
+        const finger = (type: string, y: number, fields = {}) =>
+          act(() => void pointer(handle, type, 10, y, type === "pointerup" ? 0 : 1, { pointerId: 7, pointerType: "touch", ...fields }));
+        finger("pointerdown", 100);
+        finger("pointermove", 1000);
+        expect(d.querySelector("[data-wf-drag=section]")).not.toBeNull();
+        finger("pointerdown", 110, { pointerId: 8, isPrimary: false });
+        expect(d.querySelector("[data-wf-drag]")).toBeNull();
+        finger("pointermove", 1000, { pointerId: 8, isPrimary: false });
+        finger("pointermove", 1050, { pointerId: 8, isPrimary: false });
+        expect(d.querySelector("[data-wf-drag]")).toBeNull();
+        finger("pointerup", 1000);
+        expect(calls.onMoveSection).not.toHaveBeenCalled();
+      });
+
+      it("a change that arrives in the middle of a tap waits for its click", () => {
+        const { get, calls, rerender } = mount();
+        const change = (title: string) => rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", title) });
+        const lift = (el: Element) => void pointer(el, "pointerup", 110, 210, 0, { pointerId: 7, pointerType: "touch" });
+        const title = get(heroId, "title");
+        touch.down(title, 110, 210);
+        change("One");
+        lift(title);
+        wait(100); // the click of a touch comes in its own time
+        change("Two");
+        expect(title.isConnected).toBe(true);
+        fireEvent.click(title);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("title");
+        expect(get(heroId, "title")).toHaveTextContent("Two");
+
+        const next = get(heroId, "title");
+        touch.down(next, 110, 210);
+        change("Three");
+        lift(next);
+        wait(349);
+        expect(next.isConnected).toBe(true);
+        wait(1); // no click came
+        expect(get(heroId, "title")).toHaveTextContent("Three");
+      });
+
+      it("a tap that starts to write shows a change that waited first", () => {
+        const { get, rerender } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        const title = get(heroId, "title");
+        touch.down(title, 110, 210);
+        rerender({ doc: updateSectionProp(withCards, home.id, heroId, "title", "New") });
+        touch.up(title, 110, 210);
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable");
+        expect(get(heroId, "title")).toHaveTextContent("New");
+      });
+
+      it("a click that still comes after a drag or a hold does nothing, however late", () => {
+        const { get, calls } = mount();
+        for (const to of [910, 110]) {
+          const el = get(cardsId, card);
+          touch.hold(el, 110, 820);
+          touch.move(el, to, 820);
+          pointer(el, "pointerup", to, 820, 0, { pointerId: 7, pointerType: "touch" }); // its touchend was lost
+          wait(300);
+          calls.onSelectElement.mockClear();
+          fireEvent.click(get(heroId, "title"));
+          expect(calls.onSelectElement).not.toHaveBeenCalled();
+          touch.tap(get(heroId, "subtitle"));
+          expect(calls.onSelectElement).toHaveBeenLastCalledWith("subtitle");
+        }
+      });
+
+      it("scrolling while writing goes on writing; picking something up ends it", () => {
+        const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.tap(get(heroId, "title"));
+        const el = get(cardsId, card);
+        touch.down(el, 110, 820);
+        touch.move(el, 110, 780);
+        touch.cancel(el);
+        wait();
+        expect(get(heroId, "title")).toHaveAttribute("contenteditable");
+        touch.hold(el, 110, 820);
+        expect(d.querySelector("[contenteditable]")).toBeNull();
+        touch.up(el, 110, 820);
+        expect(calls.onSelectElement).toHaveBeenLastCalledWith("items.0");
+      });
+
+      it("a hold in the text being written is the browser's: it selects words", () => {
+        const { get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title" });
+        touch.hold(get(cardsId, card), 110, 820);
+        touch.up(get(cardsId, card), 110, 820);
+        wait();
+        calls.onSelectElement.mockClear();
+        touch.tap(get(heroId, "title"));
+        const title = get(heroId, "title");
+        touch.hold(title, 110, 210);
+        expect(fireEvent.contextMenu(title)).toBe(true);
+        expect(touch.up(title, 110, 210)).toBe(true);
+        expect(calls.onSelectElement).not.toHaveBeenCalled();
+      });
+
+      it("opens no menu of the browser on a held element, and leaves the one of the mouse", () => {
+        const { get } = mount();
+        touch.down(get(heroId, "title"), 110, 210);
+        expect(fireEvent.contextMenu(get(heroId, "title"))).toBe(false);
+        touch.cancel(get(heroId, "title"));
+        press(get(heroId, "title"), 110, 210);
+        release(get(heroId, "title"), 110, 210);
+        expect(fireEvent.contextMenu(get(heroId, "title"))).toBe(true);
+      });
+
+      it("shows nothing as hovered under a finger", () => {
+        const { get } = mount();
+        const over = (type: string) => {
+          pointer(get(heroId, "title"), "pointerover", 110, 210, 0, { pointerType: type });
+          wait(500);
+          return screen.queryByRole("button", { name: "Add a section after Hero", hidden: true });
+        };
+        expect(over("touch")).toBeNull();
+        expect(over("mouse")).not.toBeNull();
+      });
+
+      it("a tap on the menu button of the page opens the menu", () => {
+        const { d, calls } = mount();
+        const summary = d.querySelector("summary")!;
+        touch.down(summary, 1, 1);
+        pointer(summary, "pointerup", 1, 1, 0, { pointerId: 7, pointerType: "touch" });
+        expect(fireEvent.click(summary)).toBe(true); // not prevented
+        expect(calls.onSelect).toHaveBeenLastCalledWith(home.sections[0]!.id);
+      });
+    });
+
+    it("compact: only the marks and the + are drawn over the page", () => {
+      const { calls } = mount({ compact: true, selectedSectionId: heroId, selectedElement: "title", elementControls: <button>Bold</button> });
+      expect(screen.queryByText("Bold")).toBeNull();
+      expect(screen.queryByRole("toolbar", { hidden: true })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add a section after Hero", hidden: true }));
+      expect(calls.onAddSection).toHaveBeenCalledWith(heroId);
+    });
+
+    describe("compact: when the page gets less room", () => {
+      let resize: (width: number, height: number) => void;
+      beforeEach(() => {
+        class RO {
+          constructor(cb: (e: { contentRect: { width: number; height: number } }[]) => void) {
+            resize = (width, height) => act(() => cb([{ contentRect: { width, height } }]));
+          }
+          observe() {}
+          disconnect() {}
+        }
+        vi.stubGlobal("ResizeObserver", RO);
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      function open() {
+        const m = mount({ compact: true, device: "phone", selectedSectionId: heroId, selectedElement: "title", sheet: null, docked: true });
+        resize(375, 560);
+        const win = m.d.defaultView as unknown as Window & { Element: typeof Element };
+        const into = vi.fn();
+        const by = vi.fn();
+        win.Element.prototype.scrollIntoView = into;
+        win.scrollBy = by as typeof win.scrollBy;
+        layOut(m.d, { '[data-wf-field="title"]': [0, 540, 100, 20] }); // at the very end of what shows
+        return { ...m, into, by };
+      }
+
+      it("a sheet that opens and a turned phone bring the selection back in sight", () => {
+        const { rerender, into } = open();
+        rerender({ sheet: "settings", docked: false });
+        resize(375, 300);
+        expect(into).toHaveBeenCalledTimes(1);
+        resize(667, 200);
+        expect(into).toHaveBeenCalledTimes(2);
+      });
+
+      it("a line for a save problem does not move the page, also with a sheet open", () => {
+        const { rerender, into, by } = open();
+        resize(375, 516);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled();
+        rerender({ sheet: "settings", docked: false });
+        resize(375, 300);
+        into.mockClear();
+        resize(375, 256);
+        rerender({ sheet: "structure" }); // another sheet in its place
+        resize(375, 250);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled();
+      });
+
+      it("the dock keeps what was just tapped above it", () => {
+        const { rerender, into, by } = open();
+        rerender({ docked: false });
+        resize(375, 609);
+        rerender({ docked: true });
+        resize(375, 560);
+        expect(into).not.toHaveBeenCalled();
+        expect(by).not.toHaveBeenCalled(); // it ends right above the dock
+        rerender({ docked: false });
+        resize(375, 589);
+        rerender({ docked: true });
+        resize(375, 540);
+        expect(by).toHaveBeenCalledWith(0, 20);
+      });
+    });
+
+    it("keeps the caret above the dock on the keyboard, also while it moves", () => {
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(667);
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const { d, get, rerender } = mount({ compact: true, selectedSectionId: heroId, selectedElement: "title", canvas });
+      const win = d.defaultView as unknown as Window & { Range: typeof Range };
+      let bottom = 300;
+      win.Range.prototype.getBoundingClientRect = () => new DOMRect(0, bottom - 20, 0, 20);
+      const by = vi.fn();
+      win.scrollBy = by as typeof win.scrollBy;
+      canvas.current!.write();
+      const type = () => fireEvent.input(get(heroId, "title"));
+      bottom = 500;
+      type(); // no keyboard: nothing covers it
+      expect(by).not.toHaveBeenCalled();
+      bottom = 300;
+      rerender({ covered: 349 });
+      type();
+      expect(by).not.toHaveBeenCalled();
+      bottom = 330;
+      type();
+      expect(by.mock.calls).toEqual([[{ top: 20, behavior: "instant" }]]); // 330 + 8 - (667 - 349)
+      bottom = 320;
+      fireEvent(d, new Event("selectionchange"));
+      expect(by).toHaveBeenLastCalledWith({ top: 10, behavior: "instant" });
+      canvas.current!.done();
+      by.mockClear();
+      fireEvent(d, new Event("selectionchange"));
+      expect(by).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it("the end of the page can be scrolled above the keyboard, as long as it is open", () => {
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(667);
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const { d, rerender } = mount({ compact: true, selectedSectionId: heroId, selectedElement: "title", canvas });
+      screen.getByTitle("Site preview").getBoundingClientRect = () => new DOMRect(0, 50, 375, 560);
+      d.defaultView!.scrollBy = () => {}; // "not implemented" in jsdom
+      canvas.current!.write();
+      rerender({ covered: 349 });
+      expect(d.documentElement.style.paddingBottom).toBe("292px"); // the frame ends at 610, what is seen of it at 318
+      rerender({ covered: 0 });
+      expect(d.documentElement.style.paddingBottom).toBe("");
+      vi.restoreAllMocks();
+    });
+
+    it("done ends the writing and keeps the text", () => {
+      const canvas: { current: CanvasApi | null } = { current: null };
+      const { d, get, calls } = mount({ selectedSectionId: heroId, selectedElement: "title", canvas });
+      canvas.current!.write();
+      get(heroId, "title").textContent = "Typed";
+      fireEvent.input(get(heroId, "title"));
+      canvas.current!.done();
+      expect(d.querySelector("[contenteditable]")).toBeNull();
+      expect(calls.onInlineEdit.mock.calls).toEqual([[heroId, "title", "Typed"]]);
     });
   });
 });

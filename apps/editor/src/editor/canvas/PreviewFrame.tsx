@@ -10,6 +10,7 @@ import { clampDelta, toDesignPx } from "./geometry";
 import {
   ELEMENT_SELECTOR,
   asElement,
+  caretRect,
   elementAt,
   elementPath,
   fieldValue,
@@ -41,6 +42,10 @@ export type CanvasApi = {
   write: () => void;
   /** Make the selected words of the paragraph text being written bold or italic, or plain again. */
   format: (mark: "bold" | "italic") => void;
+  /** Stop writing and keep the text. */
+  done: () => void;
+  /** Scroll to the selected section once the page shows the next change. */
+  reveal: () => void;
 };
 
 type Props = {
@@ -64,6 +69,8 @@ type Props = {
   onDeleteSection?: (sectionId: string) => void;
   /** Something was dragged to another place. */
   onDragged?: () => void;
+  /** Something was picked up, or is let go. */
+  onDragging?: (dragging: boolean) => void;
   onNotice: (message: string) => void;
   /** Open the section picker: for an empty page, or for a new section after the given one. */
   onAddSection?: (afterSectionId?: string) => void;
@@ -73,6 +80,13 @@ type Props = {
   onWriting?: (writing: WritingState | null) => void;
   /** Filled with what controls outside the frame can do in it. */
   canvas?: { current: CanvasApi | null };
+  /** Small screens: the page gets all the room, without the address bar above it and controls over it. */
+  compact?: boolean;
+  /** The sheet that is open, if any, and whether the dock shows: both take room from the page. */
+  sheet?: string | null;
+  docked?: boolean;
+  /** Px at the bottom of the window that an on-screen keyboard, and what stands on it, cover. */
+  covered?: number;
   /** Shown next to the selected element (see SelectionOverlay). */
   elementControls?: ReactNode;
 };
@@ -87,6 +101,8 @@ const MAX_REPAIRS = 3;
 const HOVER_GRACE_MS = 250;
 /** The "+" sits half over the next section; WebKit reports that section before the button is entered. */
 const HOVER_DELAY_MS = 60;
+/** The click of a tap comes a moment after the finger is up; when none came by then, there is none. */
+const TAP_CLICK_MS = 350;
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -120,7 +136,7 @@ function updateHooks(live: Element, fresh: Element) {
 }
 
 export default function PreviewFrame(props: Props) {
-  const { siteId, siteUrl, doc, pageId, device, selectedSectionId, selectedElement, onAddSection } = props;
+  const { siteId, siteUrl, doc, pageId, device, selectedSectionId, selectedElement, onAddSection, compact = false, covered = 0 } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -141,6 +157,8 @@ export default function PreviewFrame(props: Props) {
   const pendingRef = useRef<PreviewParts | null>(null); // the parts written into srcdoc, awaiting load
   const fromCanvasRef = useRef(false); // the current selection came from a click in the canvas
   const catchUpRef = useRef(false); // a patch waits until the click or drag is over
+  const tapRef = useRef(false); // a tap is over, and its click is still to come
+  const catchUpTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const revealRef = useRef(false); // scroll to the selected section after the next patch
   const writtenRef = useRef<{ sectionId: string; path: string } | null>(null); // to check after the next patch
   const repairsRef = useRef(0); // documents written again since the last good load
@@ -161,6 +179,7 @@ export default function PreviewFrame(props: Props) {
   );
   const isWriting = useCallback(() => writer.current() !== null, [writer]);
   const writeRef = useRef<(el: HTMLElement | null) => boolean>(() => false); // from the loaded document
+  const caretClearRef = useRef<() => void>(() => {});
   const reported = useRef("null");
   const reportWriting = useCallback(() => {
     const now = writer.current();
@@ -183,6 +202,7 @@ export default function PreviewFrame(props: Props) {
   }, []);
 
   const flushRef = useRef<() => void>(() => {});
+  const endRef = useRef<(opts: { deferPatch: boolean }) => void>(() => {});
   const drag = useCanvasDrag({
     iframe: () => iframeRef.current,
     frameDoc,
@@ -193,7 +213,11 @@ export default function PreviewFrame(props: Props) {
     pageId: () => latest.current.pageId,
     marks,
     redraw: () => redrawRef.current(),
-    onSelect: selectHere,
+    onDragging: (dragging) => latest.current.onDragging?.(dragging),
+    onSelect: (...args) => {
+      endRef.current({ deferPatch: true }); // a touch does not end the writing before it is a tap or a hold
+      selectHere(...args);
+    },
     onMoveElement: (...args) => {
       latest.current.onMoveElement(...args);
       latest.current.onDragged?.();
@@ -208,8 +232,12 @@ export default function PreviewFrame(props: Props) {
       latest.current.onDragged?.();
     },
     onNotice: (message) => latest.current.onNotice(message),
-    // The click (if any) is dispatched right after the pointer comes up; catch up once it has been handled.
-    onRelease: () => setTimeout(() => flushRef.current(), 0),
+    // The click (if any) is dispatched right after the pointer comes up, that of a tap later; catch up once it has been handled.
+    onRelease: (tap) => {
+      tapRef.current = tap;
+      clearTimeout(catchUpTimer.current);
+      catchUpTimer.current = setTimeout(() => flushRef.current(), tap ? TAP_CLICK_MS : 0);
+    },
   });
 
   // Selection/hover outlines are drawn at 2 / scale CSS px so they stay 2 px on screen (CSSOM, never a style attribute in HTML).
@@ -242,7 +270,7 @@ export default function PreviewFrame(props: Props) {
   const patch = useCallback(() => {
     const d = frameDoc();
     if (!d) return;
-    if (drag.pressed()) {
+    if (drag.pressed() || tapRef.current) {
       // Replacing what is under the pointer would lose the click or the drag.
       catchUpRef.current = true;
       return;
@@ -345,10 +373,19 @@ export default function PreviewFrame(props: Props) {
     [patch, writer],
   );
 
+  endRef.current = endEditing;
+
   const flushCatchUp = useCallback(() => {
     if (catchUpRef.current) patch();
   }, [patch]);
-  flushRef.current = flushCatchUp;
+  /** No click of a tap is waited for any more. */
+  const endTap = useCallback(() => {
+    tapRef.current = false;
+    clearTimeout(catchUpTimer.current);
+    flushCatchUp();
+  }, [flushCatchUp]);
+  flushRef.current = endTap;
+  useEffect(() => () => clearTimeout(catchUpTimer.current), []);
 
   /** Load a whole new frame document from the latest document. */
   const writeDocument = useCallback(() => {
@@ -359,6 +396,7 @@ export default function PreviewFrame(props: Props) {
     drag.cancel();
     loadedRef.current = false;
     catchUpRef.current = false;
+    tapRef.current = false;
     writtenRef.current = null;
     const opts = previewOptions(site);
     pendingRef.current = renderPreviewParts(current, page, opts);
@@ -384,7 +422,11 @@ export default function PreviewFrame(props: Props) {
 
   useEffect(() => {
     const el = markSelection();
-    if (el && !fromCanvasRef.current) el.scrollIntoView({ block: "nearest" });
+    if (el && !fromCanvasRef.current) {
+      // Above a sheet the frame is lower than most sections: show where the section starts.
+      const higher = latest.current.compact && el.getBoundingClientRect().height > (el.ownerDocument.defaultView?.innerHeight ?? 0);
+      el.scrollIntoView({ block: higher ? "start" : "nearest" });
+    }
     fromCanvasRef.current = false;
   }, [selectedSectionId, markSelection]);
 
@@ -438,10 +480,18 @@ export default function PreviewFrame(props: Props) {
 
     writeRef.current = (el) => write(el, null);
 
+    let touch = false; // the last press was a finger's; not every browser says so of a click
     d.addEventListener("pointerdown", (e) => {
+      // Presses in the frame never reach the editor's page: tell it, so that an open menu or popup there closes.
+      iframeRef.current?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      touch = e.pointerType === "touch";
+      if (touch && !e.isPrimary) return drag.cancel(); // a second finger: zooming, or a mistake
+      if (touch) drag.forget();
       if (writer.has(e.target)) return; // the browser places the caret
+      // A finger may be about to scroll: nothing changes before it is a tap (`click`) or was held.
+      if (touch) return drag.pressFrame(e, asElement(e.target));
       endEditing({ deferPatch: true });
-      if (e.button !== 0 || e.pointerType === "touch") return; // touch scrolls the page
+      if (e.button !== 0) return;
       // No text selection, no focus on fields and links of the page; keys go to the frame.
       e.preventDefault();
       d.defaultView?.focus();
@@ -460,13 +510,20 @@ export default function PreviewFrame(props: Props) {
       setTimeout(flushCatchUp, 0);
     });
 
+    // Not passive: a drag must not scroll the page. The browser asks at every move until it starts to scroll.
+    d.addEventListener("touchmove", (e) => drag.dragging() && e.cancelable && e.preventDefault(), { passive: false });
+    d.addEventListener("touchend", (e) => drag.held() && e.cancelable && e.preventDefault(), { passive: false });
+    d.addEventListener("contextmenu", (e) => {
+      if (touch && !writer.has(e.target)) e.preventDefault();
+    });
+
     const hoverElement = (el: HTMLElement | null) => {
       if (hoveredElement.current === el) return;
       hoveredElement.current = el;
       redrawRef.current();
     };
     d.addEventListener("pointerover", (e) => {
-      if (drag.pressed()) return;
+      if (drag.pressed() || e.pointerType === "touch") return;
       const target = asElement(e.target);
       hoverElement(elementAt(target));
       hoverSection(target?.closest<HTMLElement>("[data-wf-section]")?.dataset.wfSection ?? null, HOVER_DELAY_MS);
@@ -482,11 +539,21 @@ export default function PreviewFrame(props: Props) {
       // No navigation and no form submission; menu toggles (<summary>) still open and close.
       if (!target?.closest("summary") || drag.ignoresClick()) e.preventDefault();
       if (drag.ignoresClick() || writer.has(target)) return;
-      endEditing();
-      const section = target?.closest<HTMLElement>("[data-wf-section]") ?? null;
+      const id = target?.closest<HTMLElement>("[data-wf-section]")?.dataset.wfSection ?? null;
       const el = elementAt(target);
-      selectHere(section?.dataset.wfSection ?? null, el ? elementPath(el) : null);
+      const path = el && elementPath(el);
+      const { selectedSectionId, selectedElement: selectedPath } = latest.current;
+      // The page under the finger is not needed any more, except by a menu button, which opens after this.
+      if (tapRef.current && !target?.closest("summary")) endTap();
+      endEditing();
+      if (touch) {
+        d.defaultView?.focus(); // a field outside the frame saves its text, and its keyboard goes
+        // In here: iOS opens the keyboard only for something the person just did.
+        if (path !== null && id === selectedSectionId && path === selectedPath && write(el, { x: e.clientX, y: e.clientY })) return;
+      }
+      selectHere(id, path);
     });
+    d.addEventListener("click", () => tapRef.current && setTimeout(endTap, 0));
     d.addEventListener("dblclick", (e) => {
       if (drag.ignoresClick() || writer.has(e.target)) return;
       // The first click may have re-rendered the section under the pointer.
@@ -500,7 +567,11 @@ export default function PreviewFrame(props: Props) {
     d.addEventListener("dragstart", (e) => e.preventDefault());
 
     d.addEventListener("beforeinput", writer.beforeInput);
-    d.addEventListener("input", writer.input);
+    d.addEventListener("input", (e) => {
+      writer.input(e);
+      caretClearRef.current();
+    });
+    d.addEventListener("selectionchange", () => caretClearRef.current());
     d.addEventListener("paste", writer.paste);
 
     /** Move the selected element by 1 px (10 with Shift), inside its section; false when it does not move freely. */
@@ -574,7 +645,7 @@ export default function PreviewFrame(props: Props) {
     patch();
     const el = markSelection();
     el?.scrollIntoView({ block: "nearest" });
-  }, [applyScale, drag, endEditing, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
+  }, [applyScale, drag, endEditing, endTap, flushCatchUp, hoverSection, leaveHover, markSelection, patch, selectHere, writeDocument, writer]);
 
   const { canvas } = props;
   useEffect(() => {
@@ -593,11 +664,19 @@ export default function PreviewFrame(props: Props) {
         frameDoc()?.execCommand(mark);
         redrawRef.current();
       },
+      done() {
+        if (!writer.current()) return;
+        endEditing();
+        frameDoc()?.defaultView?.focus();
+      },
+      reveal() {
+        revealRef.current = true;
+      },
     };
     return () => {
       canvas.current = null;
     };
-  }, [canvas, frameDoc, writer]);
+  }, [canvas, endEditing, frameDoc, writer]);
 
   // Fit the device width into the stage: scale down, never up.
   useLayoutEffect(() => {
@@ -611,7 +690,64 @@ export default function PreviewFrame(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  const frameHeight = box.height > 0 ? Math.max(0, box.height - FRAME_BAR) : 600;
+  const frameHeight = box.height > 0 ? Math.max(0, box.height - (compact ? 0 : FRAME_BAR)) : 600;
+
+  // A sheet, the dock or a turned phone takes room from the frame: keep what is selected in sight. Anything else
+  // that does, such as the line of a save problem, leaves the page where the person scrolled it.
+  const lastRoom = useRef({ width: box.width, height: frameHeight, sheet: false, docked: false });
+  useEffect(() => {
+    const { sheet, docked = false } = latest.current;
+    const last = lastRoom.current;
+    const now = { width: box.width, height: frameHeight, sheet: sheet != null, docked };
+    lastRoom.current = now;
+    const lost = last.height - frameHeight;
+    if (!compact || lost <= 0 || drag.dragging()) return;
+    if (isWriting()) {
+      // Turned while writing: the text may be below the edge now.
+      if (now.width !== last.width) writer.current()?.el.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const reveal = now.sheet !== last.sheet ? now.sheet : now.width !== last.width;
+    if (!reveal && !(docked && !last.docked)) return;
+    const d = frameDoc();
+    const { selectedSectionId: id, selectedElement: path } = latest.current;
+    const section = d && findSection(d, id);
+    if (!section) return;
+    const target = (path !== null && findElement(section, path)) || section;
+    if (reveal) {
+      target.scrollIntoView({ block: "nearest" });
+    } else {
+      // It was just tapped, so it was in sight: as much of it as before, and no jump.
+      const { top, bottom } = target.getBoundingClientRect();
+      const by = Math.min(lost / scaleRef.current, bottom - frameHeight / scaleRef.current, top);
+      if (by > 0) d.defaultView?.scrollBy(0, by);
+    }
+    redrawRef.current();
+  }, [box.width, compact, drag, frameHeight, frameDoc, isWriting, writer]);
+
+  // The browser moves the caret clear of the keyboard, but knows nothing of the dock on top of it.
+  caretClearRef.current = () => {
+    const el = writer.current()?.el;
+    const iframe = iframeRef.current;
+    if (covered === 0 || !el || !iframe) return;
+    const { top, bottom } = caretRect(el) ?? el.getBoundingClientRect();
+    const over = iframe.getBoundingClientRect().top + bottom * scaleRef.current + 8 - (document.documentElement.clientHeight - covered);
+    // Never past its own start: a whole text may be higher than what is left of the page.
+    const by = Math.min(over / scaleRef.current, Math.max(0, top));
+    // At once: a page that scrolls smoothly would stay behind the letters.
+    if (by > 0) el.ownerDocument.defaultView?.scrollBy({ top: by, behavior: "instant" });
+  };
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    const root = iframe?.contentDocument?.documentElement;
+    if (!iframe || !root) return;
+    // The frame goes on under the keyboard: without room after its last section, that could not be scrolled above it.
+    const hidden = covered === 0 ? 0 : iframe.getBoundingClientRect().bottom - (document.documentElement.clientHeight - covered);
+    if (hidden > 0) root.style.setProperty("padding-bottom", `${Math.ceil(hidden / scaleRef.current)}px`);
+    else root.style.removeProperty("padding-bottom");
+    caretClearRef.current();
+  }, [covered]);
+
   const page = doc.pages.find((p) => p.id === pageId);
   const isEmpty = page !== undefined && page.sections.length === 0;
   const address = [siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, ""), page?.slug].filter(Boolean).join("/");
@@ -625,14 +761,16 @@ export default function PreviewFrame(props: Props) {
           style={{ width: deviceWidth * scale }}
           data-device={device}
         >
-          <div className="frame-bar" style={{ height: FRAME_BAR }}>
-            <span className="frame-bar__dots" aria-hidden="true" />
-            <span className="frame-bar__address">{address}</span>
-            <span className="frame-bar__size">
-              <span className="sr-only">{DEVICE_LABELS[device]}, </span>
-              {deviceWidth} px{percent < 100 ? `, ${percent}%` : ""}
-            </span>
-          </div>
+          {!compact && (
+            <div className="frame-bar" style={{ height: FRAME_BAR }}>
+              <span className="frame-bar__dots" aria-hidden="true" />
+              <span className="frame-bar__address">{address}</span>
+              <span className="frame-bar__size">
+                <span className="sr-only">{DEVICE_LABELS[device]}, </span>
+                {deviceWidth} px{percent < 100 ? `, ${percent}%` : ""}
+              </span>
+            </div>
+          )}
           <div className="canvas__page" style={{ height: frameHeight }}>
             <div className="canvas__viewport">
               <iframe
@@ -649,6 +787,7 @@ export default function PreviewFrame(props: Props) {
             </div>
             {!lost && (
               <SelectionOverlay
+                compact={compact}
                 frameDoc={frameDoc}
                 scale={getScale}
                 marks={marks}
